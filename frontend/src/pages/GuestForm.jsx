@@ -871,23 +871,6 @@ const GuestForm = () => {
                     </span>
                   </div>
 
-                  {/* Estimasi Barang Bawaan Keluar */}
-                  <div className="form-group" style={{ gridColumn: '1 / -1' }}>
-                    <label className="form-label" style={{ fontWeight: 600 }}>
-                      Rencana / Estimasi Barang Bawaan Keluar (Opsional saat registrasi awal)
-                    </label>
-                    <textarea
-                      className="form-textarea"
-                      rows={2}
-                      placeholder="Contoh: Sisa material potongan kabel, unit UPS lama yang diganti, atau toolset lengkap (akan diverifikasi ulang oleh security saat check-out)"
-                      value={formData.items_brought_out}
-                      onChange={(e) => handleChange('items_brought_out', e.target.value)}
-                    />
-                    <span style={{ fontSize: '0.75rem', color: '#64748b', marginTop: 4, display: 'block' }}>
-                      *Petugas security akan memeriksa dan mencatat ulang barang bawaan keluar saat proses check-out.
-                    </span>
-                  </div>
-
                   <div className="form-group" style={{ gridColumn: 'span 1' }}>
                     <label className="form-label">Jenis Identitas yang Dititipkan ke Security <span className="required">*</span></label>
                     <select
