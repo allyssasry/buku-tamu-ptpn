@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../api/client';
 import CameraCapture from '../components/CameraCapture';
+import { dataUriToBlobInfo } from '../utils/documentHelper';
 import {
   Shield,
   Building2,
@@ -128,22 +129,11 @@ const GuestForm = () => {
 
   const handlePreviewDocument = () => {
     if (!formData.work_order_document) return;
-    const doc = formData.work_order_document;
-    const isPdf = doc.startsWith('data:application/pdf') || formData.work_order_filename?.toLowerCase().endsWith('.pdf');
-    try {
-      const arr = doc.split(',');
-      const mime = arr[0].match(/:(.*?);/)?.[1] || (isPdf ? 'application/pdf' : 'image/jpeg');
-      const bstr = atob(arr[1]);
-      let n = bstr.length;
-      const u8arr = new Uint8Array(n);
-      while (n--) {
-        u8arr[n] = bstr.charCodeAt(n);
-      }
-      const blob = new Blob([u8arr], { type: mime });
-      const blobUrl = URL.createObjectURL(blob);
-      window.open(blobUrl, '_blank');
-    } catch {
-      window.open(doc, '_blank');
+    const info = dataUriToBlobInfo(formData.work_order_document);
+    if (info?.blobUrl) {
+      window.open(info.blobUrl, '_blank');
+    } else {
+      window.open(formData.work_order_document, '_blank');
     }
   };
 
@@ -687,36 +677,7 @@ const GuestForm = () => {
                     />
                   </div>
 
-                  <div className="form-group">
-                    <label className="form-label">
-                      Bertemu Dengan (PIC / Pengawas Lapangan) <span className="required">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      className="form-input"
-                      placeholder="Nama staff atau penanggung jawab divisi"
-                      value={formData.meeting_with}
-                      onChange={(e) => handleChange('meeting_with', e.target.value)}
-                      required
-                    />
-                  </div>
 
-                  <div className="form-group">
-                    <label className="form-label">
-                      Direksi / Divisi / Unit Tujuan <span className="required">*</span>
-                    </label>
-                    <select
-                      className="form-select"
-                      value={formData.destination_division}
-                      onChange={(e) => handleChange('destination_division', e.target.value)}
-                      required
-                    >
-                      <option value="">-- Pilih Direksi / Divisi / Unit --</option>
-                      {divisionOptions.map((div, i) => (
-                        <option key={i} value={div}>{div}</option>
-                      ))}
-                    </select>
-                  </div>
 
                   <div className="form-group" style={{ gridColumn: '1 / -1' }}>
                     <label className="form-label">

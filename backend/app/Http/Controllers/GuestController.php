@@ -820,11 +820,12 @@ class GuestController extends Controller
         if (str_starts_with($docData, 'data:')) {
             @list($meta, $content) = explode(',', $docData, 2);
             $mime = 'application/pdf';
-            if (preg_match('/data:([a-zA-Z0-9.\/+_-]+);base64/', $meta, $matches)) {
-                $mime = $matches[1];
+            if (preg_match('/data:([^;,]+)/', $meta, $matches)) {
+                $mime = trim($matches[1]);
             }
-            $binary = base64_decode($content);
-            $disposition = str_starts_with($mime, 'image/') ? 'inline' : 'inline; filename="surat_perintah_kerja.pdf"';
+            $binary = base64_decode(preg_replace('/\s+/', '', (string) $content));
+            $ext = str_starts_with($mime, 'image/') ? (str_contains($mime, 'png') ? 'png' : 'jpg') : 'pdf';
+            $disposition = "inline; filename=\"surat_perintah_kerja.{$ext}\"";
             return response($binary, 200, [
                 'Content-Type' => $mime,
                 'Content-Disposition' => $disposition,

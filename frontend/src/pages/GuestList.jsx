@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import StatusBadge from '../components/StatusBadge';
 import ImageModal from '../components/ImageModal';
 import ConfirmationDialog from '../components/ConfirmationDialog';
+import { loadGuestDocumentForPreview } from '../utils/documentHelper';
 import {
   Users,
   Search,
@@ -47,7 +48,52 @@ const GuestList = () => {
 
   // Selected Detail Modal
   const [selectedGuest, setSelectedGuest] = useState(null);
-  const [photoModal, setPhotoModal] = useState({ isOpen: false, src: '', title: '' });
+  const [photoModal, setPhotoModal] = useState({
+    isOpen: false,
+    src: '',
+    title: '',
+    isPdf: undefined,
+    externalUrl: '',
+    downloadName: '',
+    revokeOnClose: false,
+  });
+  const [docLoading, setDocLoading] = useState(false);
+
+  const handleClosePhotoModal = () => {
+    if (photoModal.revokeOnClose && photoModal.src?.startsWith('blob:')) {
+      URL.revokeObjectURL(photoModal.src);
+    }
+    setPhotoModal({
+      isOpen: false,
+      src: '',
+      title: '',
+      isPdf: undefined,
+      externalUrl: '',
+      downloadName: '',
+      revokeOnClose: false,
+    });
+  };
+
+  const handleOpenWorkOrderDoc = async (guest) => {
+    if (!guest) return;
+    setDocLoading(true);
+    try {
+      const doc = await loadGuestDocumentForPreview(guest);
+      if (doc?.src) {
+        setPhotoModal({
+          isOpen: true,
+          src: doc.src,
+          title: doc.title,
+          isPdf: doc.isPdf,
+          externalUrl: doc.externalUrl,
+          downloadName: doc.downloadName,
+          revokeOnClose: doc.revokeOnClose,
+        });
+      }
+    } finally {
+      setDocLoading(false);
+    }
+  };
 
   // Action dialogs
   const [actionConfirm, setActionConfirm] = useState({
@@ -888,18 +934,13 @@ const GuestList = () => {
                         </div>
                         <button
                           type="button"
-                          onClick={() => {
-                            if (selectedGuest.work_order_document_url?.startsWith('data:image')) {
-                              setPhotoModal({ isOpen: true, src: selectedGuest.work_order_document_url, title: `Surat Tugas SPK - ${selectedGuest.name}` });
-                            } else {
-                              window.open(selectedGuest.work_order_document_url || `/api/guests/${selectedGuest.id}/work-order-document`, '_blank');
-                            }
-                          }}
+                          onClick={() => handleOpenWorkOrderDoc(selectedGuest)}
+                          disabled={docLoading}
                           className="btn btn-secondary btn-sm"
                           style={{ fontSize: '0.75rem', padding: '6px 12px', display: 'flex', alignItems: 'center', gap: 4, background: '#f8fafc' }}
                         >
                           <Eye size={14} />
-                          <span>Buka Dokumen</span>
+                          <span>{docLoading ? 'Memuat...' : 'Buka Dokumen'}</span>
                         </button>
                       </div>
                     )}
@@ -1054,12 +1095,13 @@ const GuestList = () => {
                       <div style={{ marginBottom: 10 }}>
                         <button
                           type="button"
-                          onClick={() => window.open(actionConfirm.guest.work_order_document_url || `/api/guests/${actionConfirm.guest.id}/work-order-document`, '_blank')}
+                          onClick={() => handleOpenWorkOrderDoc(actionConfirm.guest)}
+                          disabled={docLoading}
                           className="btn btn-secondary btn-sm"
                           style={{ width: '100%', justifyContent: 'center', fontSize: '0.75rem', background: '#ffffff', borderColor: '#fcd34d', color: '#92400e', gap: 6, padding: '6px 12px' }}
                         >
                           <FileText size={14} />
-                          <span>Buka & Periksa Lampiran SPK (PDF / Foto)</span>
+                          <span>{docLoading ? 'Memuat Lampiran...' : 'Buka & Periksa Lampiran SPK (PDF / Foto)'}</span>
                         </button>
                       </div>
                     )}
@@ -1235,12 +1277,15 @@ const GuestList = () => {
         isLoading={actionLoading}
       />
 
-      {/* Zoom Photo Modal */}
+      {/* Zoom Photo & Document Modal */}
       <ImageModal
         isOpen={photoModal.isOpen}
-        onClose={() => setPhotoModal({ isOpen: false, src: '', title: '' })}
+        onClose={handleClosePhotoModal}
         src={photoModal.src}
         title={photoModal.title}
+        isPdf={photoModal.isPdf}
+        externalUrl={photoModal.externalUrl}
+        downloadName={photoModal.downloadName}
       />
     </div>
   );

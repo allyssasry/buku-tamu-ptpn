@@ -4,6 +4,7 @@ import api from '../api/client';
 import StatCard from '../components/StatCard';
 import StatusBadge from '../components/StatusBadge';
 import ImageModal from '../components/ImageModal';
+import { loadGuestDocumentForPreview } from '../utils/documentHelper';
 import {
   Users,
   ShieldCheck,
@@ -29,6 +30,42 @@ const SecurityDashboard = () => {
   const [errorMessage, setErrorMessage] = useState('');
   const [selectedPhoto, setSelectedPhoto] = useState(null);
   const [photoTitle, setPhotoTitle] = useState('');
+  const [docModalMeta, setDocModalMeta] = useState({
+    isPdf: undefined,
+    externalUrl: '',
+    downloadName: '',
+    revokeOnClose: false,
+  });
+  const [docLoading, setDocLoading] = useState(false);
+
+  const handleCloseMediaModal = () => {
+    if (docModalMeta.revokeOnClose && selectedPhoto?.startsWith('blob:')) {
+      URL.revokeObjectURL(selectedPhoto);
+    }
+    setSelectedPhoto(null);
+    setPhotoTitle('');
+    setDocModalMeta({ isPdf: undefined, externalUrl: '', downloadName: '', revokeOnClose: false });
+  };
+
+  const handleOpenWorkOrderDoc = async (guest) => {
+    if (!guest) return;
+    setDocLoading(true);
+    try {
+      const doc = await loadGuestDocumentForPreview(guest);
+      if (doc?.src) {
+        setDocModalMeta({
+          isPdf: doc.isPdf,
+          externalUrl: doc.externalUrl,
+          downloadName: doc.downloadName,
+          revokeOnClose: doc.revokeOnClose,
+        });
+        setPhotoTitle(doc.title);
+        setSelectedPhoto(doc.src);
+      }
+    } finally {
+      setDocLoading(false);
+    }
+  };
 
   // Quick verify modal state
   const [verifyingGuest, setVerifyingGuest] = useState(null);
@@ -464,12 +501,13 @@ const SecurityDashboard = () => {
                     <div style={{ marginBottom: 10 }}>
                       <button
                         type="button"
-                        onClick={() => window.open(verifyingGuest.work_order_document_url || `/api/guests/${verifyingGuest.id}/work-order-document`, '_blank')}
+                        onClick={() => handleOpenWorkOrderDoc(verifyingGuest)}
+                        disabled={docLoading}
                         className="btn btn-secondary btn-sm"
                         style={{ width: '100%', justifyContent: 'center', fontSize: '0.75rem', background: '#ffffff', borderColor: '#fcd34d', color: '#92400e', gap: 6, padding: '6px 12px' }}
                       >
                         <FileText size={14} />
-                        <span>Buka & Periksa Lampiran SPK (PDF / Foto)</span>
+                        <span>{docLoading ? 'Memuat Lampiran...' : 'Buka & Periksa Lampiran SPK (PDF / Foto)'}</span>
                       </button>
                     </div>
                   )}
@@ -717,12 +755,15 @@ const SecurityDashboard = () => {
         </div>
       )}
 
-      {/* Image Zoom Modal */}
+      {/* Image & Document Modal */}
       <ImageModal
         isOpen={!!selectedPhoto}
-        onClose={() => setSelectedPhoto(null)}
+        onClose={handleCloseMediaModal}
         src={selectedPhoto}
         title={photoTitle}
+        isPdf={docModalMeta.isPdf}
+        externalUrl={docModalMeta.externalUrl}
+        downloadName={docModalMeta.downloadName}
       />
     </div>
   );
