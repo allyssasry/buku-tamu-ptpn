@@ -431,6 +431,7 @@ class DashboardController extends Controller
         // Recent guests (lightweight select, stripping heavy data URLs before response)
         $recentGuests = Guest::select([
                 'id', 'name', 'institution', 'position', 'category', 'card_number',
+                'identity_type', 'identity_number', 'notes',
                 'purpose', 'work_order_number', 'work_order_document', 'items_brought_in', 'items_brought_out',
                 'meeting_with', 'destination_division', 'destination_floor',
                 'status', 'submitted_at', 'check_in_at', 'identity_photo', 'guest_photo'

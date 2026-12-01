@@ -70,6 +70,8 @@ const SecurityDashboard = () => {
   // Quick verify modal state
   const [verifyingGuest, setVerifyingGuest] = useState(null);
   const [depositChecked, setDepositChecked] = useState(true);
+  const [depositIdentityType, setDepositIdentityType] = useState('KTP');
+  const [depositIdentityNumber, setDepositIdentityNumber] = useState('');
   const [depositNotes, setDepositNotes] = useState('Disimpan di loker security.');
   const [verifyGuestNotes, setVerifyGuestNotes] = useState('');
   const [destinationFloor, setDestinationFloor] = useState('Lantai 11');
@@ -104,9 +106,11 @@ const SecurityDashboard = () => {
   const handleOpenVerifyModal = (guest) => {
     setVerifyingGuest(guest);
     setDepositChecked(true);
+    const isMagang = guest.category === 'magang';
+    setDepositIdentityType(guest.identity_type || (isMagang ? 'ID Card' : 'KTP'));
+    setDepositIdentityNumber(guest.identity_number && guest.identity_number !== '-' ? guest.identity_number : '');
     setDepositNotes('Disimpan di loker security.');
     setVerifyGuestNotes(guest.notes || '');
-    const isMagang = guest.category === 'magang';
     const defaultFloor = guest.destination_floor && guest.destination_floor !== '-'
       ? guest.destination_floor
       : (isMagang ? 'Lantai Penempatan' : 'Lantai 11');
@@ -121,6 +125,8 @@ const SecurityDashboard = () => {
         status: 'Sedang Berkunjung',
         deposit_id: depositChecked,
         deposit_notes: depositNotes,
+        identity_type: depositIdentityType || undefined,
+        identity_number: depositIdentityNumber !== undefined ? depositIdentityNumber : undefined,
         notes: verifyGuestNotes || undefined,
         destination_floor: destinationFloor || undefined,
         card_number: verifyingGuest.card_number || undefined,
@@ -609,7 +615,7 @@ const SecurityDashboard = () => {
                 </span>
               </div>
 
-              {/* 3. Penitipan ID checkbox */}
+              {/* 3. Penitipan ID checkbox + cek ulang dropdown */}
               <div style={{
                 background: '#f0fdf4',
                 border: '1px solid #bbf7d0',
@@ -617,27 +623,77 @@ const SecurityDashboard = () => {
                 padding: '12px 14px',
                 marginBottom: 12
               }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: depositChecked ? 8 : 0 }}>
-                  <input
-                    type="checkbox"
-                    id="deposit-check"
-                    checked={depositChecked}
-                    onChange={(e) => setDepositChecked(e.target.checked)}
-                    style={{ width: 18, height: 18, accentColor: '#059669' }}
-                  />
-                  <label htmlFor="deposit-check" style={{ fontWeight: 600, fontSize: '0.875rem', cursor: 'pointer', color: '#065f46' }}>
-                    Titipkan KTP / ID di Pos Security
-                  </label>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, marginBottom: depositChecked ? 10 : 0 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <input
+                      type="checkbox"
+                      id="deposit-check"
+                      checked={depositChecked}
+                      onChange={(e) => setDepositChecked(e.target.checked)}
+                      style={{ width: 18, height: 18, accentColor: '#059669' }}
+                    />
+                    <label htmlFor="deposit-check" style={{ fontWeight: 700, fontSize: '0.875rem', cursor: 'pointer', color: '#065f46' }}>
+                      Penitipan Identitas di Pos Security
+                    </label>
+                  </div>
+                  {verifyingGuest?.identity_type && (
+                    <span style={{ fontSize: '0.6875rem', fontWeight: 700, background: '#dcfce7', color: '#166534', padding: '2px 8px', borderRadius: 4, border: '1px solid #86efac' }}>
+                      Pilihan di Form: {verifyingGuest.identity_type}
+                    </span>
+                  )}
                 </div>
+
                 {depositChecked && (
-                  <input
-                    type="text"
-                    className="form-input"
-                    placeholder="Nomor loker penitipan / catatan..."
-                    value={depositNotes}
-                    onChange={(e) => setDepositNotes(e.target.value)}
-                    style={{ fontSize: '0.8125rem', marginTop: 6 }}
-                  />
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    <div>
+                      <label style={{ fontSize: '0.75rem', fontWeight: 600, color: '#065f46', marginBottom: 4, display: 'block' }}>
+                        Jenis Identitas yang Dititipkan (Cek Ulang Security):
+                      </label>
+                      <select
+                        className="form-select"
+                        value={depositIdentityType}
+                        onChange={(e) => setDepositIdentityType(e.target.value)}
+                        style={{ fontSize: '0.8125rem', fontWeight: 600, background: '#ffffff' }}
+                      >
+                        <option value="KTP">KTP (Kartu Tanda Penduduk)</option>
+                        <option value="SIM">SIM (Surat Izin Mengemudi)</option>
+                        <option value="ID Card">ID Card Pegawai / Vendor / Pelajar</option>
+                        <option value="Passport">Passport</option>
+                        <option value="Lainnya">Lainnya</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label style={{ fontSize: '0.75rem', fontWeight: 600, color: '#065f46', marginBottom: 4, display: 'block' }}>
+                        No. Identitas / NIK / No. ID (Opsional - Cek Ulang):
+                      </label>
+                      <input
+                        type="text"
+                        className="form-input"
+                        placeholder="Contoh: 3578... atau nomor ID card"
+                        value={depositIdentityNumber}
+                        onChange={(e) => setDepositIdentityNumber(e.target.value)}
+                        style={{ fontSize: '0.8125rem', background: '#ffffff' }}
+                      />
+                    </div>
+
+                    <div>
+                      <label style={{ fontSize: '0.75rem', fontWeight: 600, color: '#065f46', marginBottom: 4, display: 'block' }}>
+                        Catatan / Nomor Loker Penitipan:
+                      </label>
+                      <input
+                        type="text"
+                        className="form-input"
+                        placeholder="Nomor loker penitipan / catatan..."
+                        value={depositNotes}
+                        onChange={(e) => setDepositNotes(e.target.value)}
+                        style={{ fontSize: '0.8125rem', background: '#ffffff' }}
+                      />
+                    </div>
+                    <span style={{ fontSize: '0.7rem', color: '#15803d' }}>
+                      *Otomatis mengikuti pilihan dari form tamu. Petugas security dapat mengecek ulang atau mengubah jenis identitas via dropdown.
+                    </span>
+                  </div>
                 )}
               </div>
 

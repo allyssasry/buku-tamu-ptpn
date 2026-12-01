@@ -623,22 +623,36 @@ class GuestController extends Controller
             $updateData['category'] = $request->category;
         }
 
+        if ($request->filled('identity_type')) {
+            $updateData['identity_type'] = $request->identity_type;
+        }
+
+        if ($request->has('identity_number')) {
+            $updateData['identity_number'] = $request->filled('identity_number') ? trim($request->identity_number) : null;
+        }
+
         $guest->update($updateData);
 
-        // Ensure identity deposit is assigned to verifying security officer
+        // Ensure identity deposit is assigned and synced with security's verified identity type/number
         $deposit = IdentityDeposit::where('guest_id', $guest->id)
             ->where('status', 'Dititipkan')
             ->first();
 
-        if ($deposit) {
+        if ($request->has('deposit_id') && !$request->boolean('deposit_id')) {
+            if ($deposit) {
+                $deposit->delete();
+            }
+        } elseif ($deposit) {
             $deposit->update([
+                'identity_type' => $guest->identity_type ?: ($guest->category === 'magang' ? 'ID Card' : 'KTP'),
+                'identity_number' => $guest->identity_number ?: '-',
                 'received_by' => $user->id,
                 'notes' => $request->input('deposit_notes', $deposit->notes ?: 'Diverifikasi oleh petugas security.'),
             ]);
         } elseif ($request->boolean('deposit_id', true)) {
             IdentityDeposit::create([
                 'guest_id' => $guest->id,
-                'identity_type' => $guest->identity_type ?: ($guest->category === 'magang' ? 'ID Card / Kartu Pelajar' : 'KTP'),
+                'identity_type' => $guest->identity_type ?: ($guest->category === 'magang' ? 'ID Card' : 'KTP'),
                 'identity_number' => $guest->identity_number ?: '-',
                 'received_by' => $user->id,
                 'deposited_at' => Carbon::now(),
@@ -705,14 +719,37 @@ class GuestController extends Controller
             $updateData['category'] = $request->category;
         }
 
+        if ($request->filled('identity_type')) {
+            $updateData['identity_type'] = $request->identity_type;
+        }
+
+        if ($request->has('identity_number')) {
+            $updateData['identity_number'] = $request->filled('identity_number') ? trim($request->identity_number) : null;
+        }
+
         $guest->update($updateData);
 
-        // Auto create deposit if not yet deposited and requested
-        if ($request->boolean('deposit_id') && !$guest->activeDeposit) {
+        // Sync or auto create deposit if requested
+        $deposit = IdentityDeposit::where('guest_id', $guest->id)
+            ->where('status', 'Dititipkan')
+            ->first();
+
+        if ($request->has('deposit_id') && !$request->boolean('deposit_id')) {
+            if ($deposit) {
+                $deposit->delete();
+            }
+        } elseif ($deposit) {
+            $deposit->update([
+                'identity_type' => $guest->identity_type ?: ($guest->category === 'magang' ? 'ID Card' : 'KTP'),
+                'identity_number' => $guest->identity_number ?: '-',
+                'received_by' => $user->id,
+                'notes' => $request->input('deposit_notes', $deposit->notes ?: 'Dititipkan saat check-in tamu.'),
+            ]);
+        } elseif ($request->boolean('deposit_id')) {
             IdentityDeposit::create([
                 'guest_id' => $guest->id,
-                'identity_type' => $guest->identity_type,
-                'identity_number' => $guest->identity_number,
+                'identity_type' => $guest->identity_type ?: ($guest->category === 'magang' ? 'ID Card' : 'KTP'),
+                'identity_number' => $guest->identity_number ?: '-',
                 'received_by' => $user->id,
                 'deposited_at' => Carbon::now(),
                 'status' => 'Dititipkan',

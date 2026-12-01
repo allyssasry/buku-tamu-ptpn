@@ -108,6 +108,8 @@ const GuestList = () => {
     cardNumber: '',
     destinationFloor: 'Lantai 11',
     itemsBroughtOut: '',
+    identityType: 'KTP',
+    identityNumber: '',
   });
   const [actionLoading, setActionLoading] = useState(false);
   const [activeCardsData, setActiveCardsData] = useState({ occupied: [], details: {} });
@@ -203,6 +205,8 @@ const GuestList = () => {
       ? guest.destination_floor
       : (isMagang ? 'Lantai Penempatan' : 'Lantai 11');
     const autoCard = guest.card_number || (isMagang ? activeCardsData.magang?.next_card : (isVendor ? activeCardsData.vendor?.next_card : activeCardsData.tamu?.next_card)) || '';
+    const defaultIdType = guest.identity_type || (isMagang ? 'ID Card' : 'KTP');
+    const defaultIdNumber = guest.identity_number && guest.identity_number !== '-' ? guest.identity_number : '';
 
     if (type === 'verify') {
       setActionConfirm({
@@ -217,6 +221,8 @@ const GuestList = () => {
         cardNumber: autoCard,
         destinationFloor: defaultFloor,
         itemsBroughtOut: guest.items_brought_out || '',
+        identityType: defaultIdType,
+        identityNumber: defaultIdNumber,
       });
     } else if (type === 'checkin') {
       setActionConfirm({
@@ -231,6 +237,8 @@ const GuestList = () => {
         cardNumber: autoCard,
         destinationFloor: defaultFloor,
         itemsBroughtOut: guest.items_brought_out || '',
+        identityType: defaultIdType,
+        identityNumber: defaultIdNumber,
       });
     } else if (type === 'checkout') {
       setActionConfirm({
@@ -264,7 +272,18 @@ const GuestList = () => {
   };
 
   const handleConfirmAction = async () => {
-    const { type, guest, depositId, notes, guestNotes, cardNumber, destinationFloor, itemsBroughtOut } = actionConfirm;
+    const {
+      type,
+      guest,
+      depositId,
+      notes,
+      guestNotes,
+      cardNumber,
+      destinationFloor,
+      itemsBroughtOut,
+      identityType,
+      identityNumber,
+    } = actionConfirm;
     if (!guest) return;
     setActionLoading(true);
 
@@ -277,6 +296,8 @@ const GuestList = () => {
           notes: guestNotes || undefined,
           card_number: cardNumber || undefined,
           destination_floor: destinationFloor || undefined,
+          identity_type: identityType || undefined,
+          identity_number: identityNumber !== undefined ? identityNumber : undefined,
         });
       } else if (type === 'checkin') {
         await api.post(`/guests/${guest.id}/checkin`, {
@@ -285,6 +306,8 @@ const GuestList = () => {
           notes: guestNotes || undefined,
           card_number: cardNumber || undefined,
           destination_floor: destinationFloor || undefined,
+          identity_type: identityType || undefined,
+          identity_number: identityNumber !== undefined ? identityNumber : undefined,
         });
       } else if (type === 'checkout') {
         await api.post(`/guests/${guest.id}/checkout`, {
@@ -294,7 +317,18 @@ const GuestList = () => {
         await api.delete(`/guests/${guest.id}`);
       }
 
-      setActionConfirm({ isOpen: false, type: '', guest: null, title: '', message: '', cardNumber: '', destinationFloor: 'Lantai 11', itemsBroughtOut: '' });
+      setActionConfirm({
+        isOpen: false,
+        type: '',
+        guest: null,
+        title: '',
+        message: '',
+        cardNumber: '',
+        destinationFloor: 'Lantai 11',
+        itemsBroughtOut: '',
+        identityType: 'KTP',
+        identityNumber: '',
+      });
       if (selectedGuest && selectedGuest.id === guest.id) {
         handleViewDetail(guest.id);
       }
@@ -1191,28 +1225,78 @@ const GuestList = () => {
                   </span>
                 </div>
 
-                <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', padding: 12, borderRadius: 8 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-                    <input
-                      type="checkbox"
-                      id="dep-confirm-check"
-                      checked={actionConfirm.depositId}
-                      onChange={(e) => setActionConfirm(p => ({ ...p, depositId: e.target.checked }))}
-                      style={{ width: 16, height: 16, accentColor: '#059669' }}
-                    />
-                    <label htmlFor="dep-confirm-check" style={{ fontSize: '0.8125rem', fontWeight: 600, cursor: 'pointer', color: '#0f172a' }}>
-                      Titipkan KTP / ID di Pos Security
-                    </label>
+                <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', padding: 12, borderRadius: 8 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6, marginBottom: actionConfirm.depositId ? 10 : 0 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <input
+                        type="checkbox"
+                        id="dep-confirm-check"
+                        checked={actionConfirm.depositId}
+                        onChange={(e) => setActionConfirm(p => ({ ...p, depositId: e.target.checked }))}
+                        style={{ width: 16, height: 16, accentColor: '#059669' }}
+                      />
+                      <label htmlFor="dep-confirm-check" style={{ fontSize: '0.8125rem', fontWeight: 700, cursor: 'pointer', color: '#065f46' }}>
+                        Penitipan Identitas di Pos Security
+                      </label>
+                    </div>
+                    {actionConfirm.guest?.identity_type && (
+                      <span style={{ fontSize: '0.6875rem', fontWeight: 700, background: '#dcfce7', color: '#166534', padding: '2px 8px', borderRadius: 4, border: '1px solid #86efac' }}>
+                        Pilihan di Form: {actionConfirm.guest.identity_type}
+                      </span>
+                    )}
                   </div>
+
                   {actionConfirm.depositId && (
-                    <input
-                      type="text"
-                      className="form-input"
-                      placeholder="Nomor loker penitipan / catatan..."
-                      value={actionConfirm.notes}
-                      onChange={(e) => setActionConfirm(p => ({ ...p, notes: e.target.value }))}
-                      style={{ fontSize: '0.8125rem' }}
-                    />
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                      <div>
+                        <label style={{ fontSize: '0.75rem', fontWeight: 600, color: '#065f46', marginBottom: 4, display: 'block' }}>
+                          Jenis Identitas yang Dititipkan (Cek Ulang Security):
+                        </label>
+                        <select
+                          className="form-select"
+                          value={actionConfirm.identityType || 'KTP'}
+                          onChange={(e) => setActionConfirm(p => ({ ...p, identityType: e.target.value }))}
+                          style={{ fontSize: '0.8125rem', fontWeight: 600, background: '#ffffff' }}
+                        >
+                          <option value="KTP">KTP (Kartu Tanda Penduduk)</option>
+                          <option value="SIM">SIM (Surat Izin Mengemudi)</option>
+                          <option value="ID Card">ID Card Pegawai / Vendor / Pelajar</option>
+                          <option value="Passport">Passport</option>
+                          <option value="Lainnya">Lainnya</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label style={{ fontSize: '0.75rem', fontWeight: 600, color: '#065f46', marginBottom: 4, display: 'block' }}>
+                          No. Identitas / NIK / No. ID (Opsional - Cek Ulang):
+                        </label>
+                        <input
+                          type="text"
+                          className="form-input"
+                          placeholder="Contoh: 3578... atau nomor ID card"
+                          value={actionConfirm.identityNumber || ''}
+                          onChange={(e) => setActionConfirm(p => ({ ...p, identityNumber: e.target.value }))}
+                          style={{ fontSize: '0.8125rem', background: '#ffffff' }}
+                        />
+                      </div>
+
+                      <div>
+                        <label style={{ fontSize: '0.75rem', fontWeight: 600, color: '#065f46', marginBottom: 4, display: 'block' }}>
+                          Catatan / Nomor Loker Penitipan:
+                        </label>
+                        <input
+                          type="text"
+                          className="form-input"
+                          placeholder="Nomor loker penitipan / catatan..."
+                          value={actionConfirm.notes}
+                          onChange={(e) => setActionConfirm(p => ({ ...p, notes: e.target.value }))}
+                          style={{ fontSize: '0.8125rem', background: '#ffffff' }}
+                        />
+                      </div>
+                      <span style={{ fontSize: '0.7rem', color: '#15803d' }}>
+                        *Otomatis mengikuti pilihan dari form tamu. Petugas security dapat mengecek ulang atau mengubah jenis identitas via dropdown.
+                      </span>
+                    </div>
                   )}
                 </div>
 
