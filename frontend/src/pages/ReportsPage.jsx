@@ -417,7 +417,13 @@ const ReportsPage = () => {
             <div className="glass-card" style={{ padding: 18 }}>
               <div style={{ fontSize: '0.75rem', color: '#64748b', textTransform: 'uppercase', fontWeight: 600 }}>Tamu Umum</div>
               <div style={{ fontSize: '1.75rem', fontWeight: 700, color: '#047857' }}>{guestReport.summary?.total_tamu || 0}</div>
-              <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: 4 }}>Dinas, vendor & mitra</div>
+              <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: 4 }}>Dinas, instansi & mitra kerja</div>
+            </div>
+
+            <div className="glass-card" style={{ padding: 18 }}>
+              <div style={{ fontSize: '0.75rem', color: '#64748b', textTransform: 'uppercase', fontWeight: 600 }}>Tamu Vendor</div>
+              <div style={{ fontSize: '1.75rem', fontWeight: 700, color: '#d97706' }}>{guestReport.summary?.total_vendor || 0}</div>
+              <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: 4 }}>Kontraktor & pekerjaan teknis</div>
             </div>
 
             <div className="glass-card" style={{ padding: 18 }}>

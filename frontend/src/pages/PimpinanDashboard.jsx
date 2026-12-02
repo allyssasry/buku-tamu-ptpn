@@ -13,7 +13,8 @@ import {
   BarChart3,
   Eye,
   FileCheck2,
-  Clock
+  Clock,
+  Wrench
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -126,6 +127,13 @@ const PimpinanDashboard = () => {
           icon={Briefcase}
           color="purple"
           subtext="Perusahaan / stakeholder"
+        />
+        <StatCard
+          title="Tamu Vendor Bulan Ini"
+          value={guest_stats?.vendor_this_month || 0}
+          icon={Wrench}
+          color="amber"
+          subtext={`${guest_stats?.vendor_currently_in || 0} masuk • ${guest_stats?.vendor_this_week || 0} minggu ini`}
         />
         <StatCard
           title="Patroli Shift Hari Ini"

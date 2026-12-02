@@ -114,8 +114,9 @@ class ReportController extends Controller
         return response()->json([
             'summary' => [
                 'total_visits' => $totalVisits,
-                'total_tamu' => $allMatchingGuests->where('category', '!=', 'magang')->count(),
+                'total_tamu' => $allMatchingGuests->filter(fn ($g) => ($g->category ?? 'tamu') === 'tamu')->count(),
                 'total_magang' => $allMatchingGuests->where('category', 'magang')->count(),
+                'total_vendor' => $allMatchingGuests->where('category', 'vendor')->count(),
                 'currently_in' => $currentlyInCount,
                 'unique_institutions' => $byInstitution->count(),
             ],

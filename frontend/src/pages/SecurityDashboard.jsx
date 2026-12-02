@@ -258,6 +258,13 @@ const SecurityDashboard = () => {
           subtext="Tamu aktif berkunjung"
         />
         <StatCard
+          title="Tamu Vendor"
+          value={guest_stats?.vendor_currently_in || 0}
+          icon={Wrench}
+          color="amber"
+          subtext={`${guest_stats?.vendor_this_week || 0} minggu ini • ${guest_stats?.vendor_this_month || 0} bulan ini`}
+        />
+        <StatCard
           title="Patroli Area Hari Ini"
           value={security_stats?.checks_today || 0}
           icon={Building}

@@ -30,8 +30,17 @@ class DashboardController extends Controller
             COALESCE(SUM(CASE WHEN category = 'magang' AND DATE(submitted_at) = ? THEN 1 ELSE 0 END), 0) as magang_today,
             COALESCE(SUM(CASE WHEN category = 'magang' AND status = 'Sedang Berkunjung' THEN 1 ELSE 0 END), 0) as magang_currently_in,
             COALESCE(SUM(CASE WHEN category = 'magang' AND submitted_at >= ? THEN 1 ELSE 0 END), 0) as total_magang_month,
-            COALESCE(SUM(CASE WHEN (category != 'magang' OR category IS NULL) AND submitted_at >= ? THEN 1 ELSE 0 END), 0) as total_tamu_month
-        ", [$today, $startOfWeek, $startOfMonth, $today, $startOfMonth, $startOfMonth])->first();
+            COALESCE(SUM(CASE WHEN (category = 'tamu' OR category IS NULL) AND submitted_at >= ? THEN 1 ELSE 0 END), 0) as total_tamu_month,
+            COALESCE(SUM(CASE WHEN category = 'vendor' AND DATE(submitted_at) = ? THEN 1 ELSE 0 END), 0) as vendor_today,
+            COALESCE(SUM(CASE WHEN category = 'vendor' AND submitted_at >= ? THEN 1 ELSE 0 END), 0) as vendor_this_week,
+            COALESCE(SUM(CASE WHEN category = 'vendor' AND submitted_at >= ? THEN 1 ELSE 0 END), 0) as vendor_this_month,
+            COALESCE(SUM(CASE WHEN category = 'vendor' AND status = 'Sedang Berkunjung' THEN 1 ELSE 0 END), 0) as vendor_currently_in,
+            COALESCE(SUM(CASE WHEN category = 'vendor' THEN 1 ELSE 0 END), 0) as vendor_total
+        ", [
+            $today, $startOfWeek, $startOfMonth,
+            $today, $startOfMonth, $startOfMonth,
+            $today, $startOfWeek, $startOfMonth,
+        ])->first();
 
         // Status counts
         $guestStatusCounts = DB::table('guests')
@@ -471,10 +480,16 @@ class DashboardController extends Controller
                 'magang_currently_in' => (int) ($guestSummary->magang_currently_in ?? 0),
                 'total_magang_month' => (int) ($guestSummary->total_magang_month ?? 0),
                 'total_tamu_month' => (int) ($guestSummary->total_tamu_month ?? 0),
+                'vendor_today' => (int) ($guestSummary->vendor_today ?? 0),
+                'vendor_this_week' => (int) ($guestSummary->vendor_this_week ?? 0),
+                'vendor_this_month' => (int) ($guestSummary->vendor_this_month ?? 0),
+                'vendor_currently_in' => (int) ($guestSummary->vendor_currently_in ?? 0),
+                'vendor_total' => (int) ($guestSummary->vendor_total ?? 0),
                 'by_status' => $guestStatusCounts,
                 'by_category' => [
                     'tamu' => (int) ($guestSummary->total_tamu_month ?? 0),
                     'magang' => (int) ($guestSummary->total_magang_month ?? 0),
+                    'vendor' => (int) ($guestSummary->vendor_this_month ?? 0),
                 ],
                 'by_floor' => $visitsByFloor,
                 'by_division' => $visitsByDivision,
@@ -505,12 +520,14 @@ class DashboardController extends Controller
     {
         $type = $request->input('type');
         $today = Carbon::today();
+        $startOfWeek = Carbon::now()->startOfWeek();
         $startOfMonth = Carbon::now()->startOfMonth();
         $scheme = ($request->isSecure() || $request->header('x-forwarded-proto') === 'https' || str_contains($request->getHttpHost(), 'vercel.app')) ? 'https' : $request->getScheme();
         $baseUrl = $scheme . '://' . $request->getHttpHost() . '/api';
 
         $guestColumns = [
             'id', 'name', 'category', 'identity_type', 'institution', 'purpose',
+            'work_order_number',
             'destination_division', 'destination_floor', 'card_number', 'submitted_at',
             'status', 'check_in_at', 'check_out_at', 'updated_at',
             DB::raw("CASE WHEN guest_photo IS NOT NULL AND guest_photo != '' THEN 1 ELSE 0 END as has_guest_photo"),
@@ -566,6 +583,65 @@ class DashboardController extends Controller
                 $subtitle = 'Daftar tamu dan anak magang yang sedang aktif berada di area gedung saat ini';
                 $category = 'guest';
                 $linkTo = '/guests?status=Sedang Berkunjung';
+                break;
+
+            case 'vendor_active':
+                $items = Guest::select($guestColumns)
+                    ->where('category', 'vendor')
+                    ->where('status', 'Sedang Berkunjung')
+                    ->latest('check_in_at')
+                    ->get();
+                $title = 'Tamu Vendor Sedang Masuk / Aktif di Gedung';
+                $subtitle = 'Daftar teknisi / petugas vendor yang sedang aktif bekerja di area gedung saat ini';
+                $category = 'guest';
+                $linkTo = '/guests?category=vendor&status=' . urlencode('Sedang Berkunjung');
+                break;
+
+            case 'vendor_today':
+                $items = Guest::select($guestColumns)
+                    ->where('category', 'vendor')
+                    ->whereDate('submitted_at', $today)
+                    ->latest('submitted_at')
+                    ->get();
+                $title = 'Tamu Vendor Hari Ini';
+                $subtitle = 'Daftar seluruh kunjungan vendor hari ini (' . $today->translatedFormat('d F Y') . ')';
+                $category = 'guest';
+                $linkTo = '/guests?category=vendor&date=' . $today->format('Y-m-d');
+                break;
+
+            case 'vendor_week':
+                $items = Guest::select($guestColumns)
+                    ->where('category', 'vendor')
+                    ->where('submitted_at', '>=', $startOfWeek)
+                    ->latest('submitted_at')
+                    ->get();
+                $title = 'Tamu Vendor Minggu Ini';
+                $subtitle = 'Akumulasi kunjungan vendor pada minggu berjalan (mulai ' . $startOfWeek->translatedFormat('d F Y') . ')';
+                $category = 'guest';
+                $linkTo = '/guests?category=vendor&period=this_week';
+                break;
+
+            case 'vendor_month':
+                $items = Guest::select($guestColumns)
+                    ->where('category', 'vendor')
+                    ->where('submitted_at', '>=', $startOfMonth)
+                    ->latest('submitted_at')
+                    ->get();
+                $title = 'Tamu Vendor Bulan Ini';
+                $subtitle = 'Akumulasi seluruh kunjungan vendor pada bulan ' . Carbon::now()->translatedFormat('F Y');
+                $category = 'guest';
+                $linkTo = '/guests?category=vendor&period=this_month';
+                break;
+
+            case 'vendor_all':
+                $items = Guest::select($guestColumns)
+                    ->where('category', 'vendor')
+                    ->latest('submitted_at')
+                    ->get();
+                $title = 'Semua Riwayat Tamu Vendor & Kontraktor';
+                $subtitle = 'Daftar keseluruhan kunjungan teknisi dan mitra vendor yang tercatat';
+                $category = 'guest';
+                $linkTo = '/guests?category=vendor';
                 break;
 
             case 'institutions':

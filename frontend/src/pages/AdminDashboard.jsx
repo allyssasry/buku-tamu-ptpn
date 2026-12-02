@@ -28,7 +28,8 @@ import {
   Info,
   Building2,
   Layers,
-  ChevronRight
+  ChevronRight,
+  Wrench
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -324,6 +325,59 @@ const AdminDashboard = () => {
           color="green"
           subtext="Pengunjung aktif di area"
           onClick={() => handleCardClick('currently_in')}
+        />
+      </div>
+
+      {/* SECTION: MONITORING TAMU VENDOR & KONTRAKTOR */}
+      <div style={{ marginBottom: 12, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <Wrench size={18} style={{ color: '#d97706' }} />
+          <span style={{ fontSize: '0.875rem', fontWeight: 700, textTransform: 'uppercase', color: '#b45309', letterSpacing: '0.04em' }}>
+            Monitoring Tamu Vendor & Kontraktor
+          </span>
+        </div>
+        <span style={{ fontSize: '0.75rem', color: '#94a3b8', fontStyle: 'italic' }}>
+          *Pantau vendor yang sedang masuk, per minggu, dan per bulan (klik kotak untuk detail)
+        </span>
+      </div>
+
+      <div style={{
+        display: 'grid',
+        gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
+        gap: 16,
+        marginBottom: 28
+      }}>
+        <StatCard
+          title="Vendor Sedang Masuk"
+          value={guest_stats?.vendor_currently_in || 0}
+          icon={Wrench}
+          color="amber"
+          subtext={`${guest_stats?.vendor_today || 0} masuk hari ini`}
+          onClick={() => handleCardClick('vendor_active')}
+        />
+        <StatCard
+          title="Vendor Minggu Ini"
+          value={guest_stats?.vendor_this_week || 0}
+          icon={TrendingUp}
+          color="blue"
+          subtext="Kunjungan vendor minggu berjalan"
+          onClick={() => handleCardClick('vendor_week')}
+        />
+        <StatCard
+          title="Vendor Bulan Ini"
+          value={guest_stats?.vendor_this_month || 0}
+          icon={Calendar}
+          color="indigo"
+          subtext="Akumulasi vendor bulan berjalan"
+          onClick={() => handleCardClick('vendor_month')}
+        />
+        <StatCard
+          title="Total Semua Vendor"
+          value={guest_stats?.vendor_total || 0}
+          icon={Briefcase}
+          color="teal"
+          subtext="Seluruh riwayat kunjungan vendor"
+          onClick={() => handleCardClick('vendor_all')}
         />
       </div>
 
@@ -1499,6 +1553,11 @@ const AdminDashboard = () => {
                                   <td>
                                     <div style={{ fontWeight: 500, color: '#1e293b' }}>{g.institution}</div>
                                     <div style={{ fontSize: '0.75rem', color: '#64748b' }}>Keperluan: {g.purpose}</div>
+                                    {g.work_order_number && (
+                                      <div style={{ fontSize: '0.6875rem', color: '#92400e', fontWeight: 600, fontFamily: 'monospace', marginTop: 2 }}>
+                                        SPK: {g.work_order_number}
+                                      </div>
+                                    )}
                                   </td>
                                   <td>
                                     <div style={{ fontWeight: 500, color: '#1e293b' }}>{g.destination_division}</div>
