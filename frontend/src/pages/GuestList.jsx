@@ -310,6 +310,11 @@ const GuestList = () => {
           identity_number: identityNumber !== undefined ? identityNumber : undefined,
         });
       } else if (type === 'checkout') {
+        if (guest.category === 'vendor' && !String(itemsBroughtOut || '').trim()) {
+          setActionLoading(false);
+          alert('Untuk tamu vendor, form barang bawaan keluar wajib diisi agar perbandingan barang masuk dan keluar tercatat.');
+          return;
+        }
         await api.post(`/guests/${guest.id}/checkout`, {
           items_brought_out: itemsBroughtOut || undefined,
         });
@@ -981,31 +986,49 @@ const GuestList = () => {
                   </div>
                 )}
 
-                {(selectedGuest.items_brought_in || selectedGuest.items_brought_out) && (
-                  <div style={{ gridColumn: '1 / -1', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 12 }}>
-                    {selectedGuest.items_brought_in && (
-                      <div style={{ background: '#f8fafc', border: '1px solid #cbd5e1', padding: 12, borderRadius: 8 }}>
-                        <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#0f172a', marginBottom: 4, display: 'flex', alignItems: 'center', gap: 6 }}>
-                          <Package size={14} style={{ color: '#047857' }} />
-                          <span>Barang Bawaan Masuk:</span>
+                {(selectedGuest.category === 'vendor' || selectedGuest.items_brought_in || selectedGuest.items_brought_out) && (
+                  <div style={{ gridColumn: '1 / -1', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 10, padding: 12 }}>
+                    <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#0f172a', marginBottom: 8, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                      <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <Package size={15} style={{ color: '#047857' }} />
+                        <span>Perbandingan Logistik Barang (Masuk vs Keluar)</span>
+                      </span>
+                      {selectedGuest.category === 'vendor' && (
+                        <span style={{ fontSize: '0.6875rem', color: '#92400e', background: '#fef3c7', padding: '2px 8px', borderRadius: 4, fontWeight: 700 }}>
+                          Audit Security Vendor
+                        </span>
+                      )}
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 12 }}>
+                      <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', padding: 12, borderRadius: 8 }}>
+                        <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#065f46', marginBottom: 4, display: 'flex', alignItems: 'center', gap: 6 }}>
+                          <Package size={14} style={{ color: '#059669' }} />
+                          <span>1. Barang Bawaan Masuk:</span>
                         </div>
-                        <div style={{ fontSize: '0.8125rem', color: '#334155', whiteSpace: 'pre-line' }}>
-                          {selectedGuest.items_brought_in}
+                        <div style={{ fontSize: '0.8125rem', color: '#1e293b', whiteSpace: 'pre-line', background: '#ffffff', padding: '8px 10px', borderRadius: 6, border: '1px solid #dcfce7' }}>
+                          {selectedGuest.items_brought_in || 'Tidak ada catatan barang masuk'}
                         </div>
                       </div>
-                    )}
 
-                    {selectedGuest.items_brought_out && (
                       <div style={{ background: '#fefce8', border: '1px solid #fef08a', padding: 12, borderRadius: 8 }}>
                         <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#713f12', marginBottom: 4, display: 'flex', alignItems: 'center', gap: 6 }}>
-                          <Package size={14} style={{ color: '#a16207' }} />
-                          <span>Barang Bawaan Keluar (Check-Out):</span>
+                          <LogOut size={14} style={{ color: '#a16207' }} />
+                          <span>2. Barang Bawaan Keluar (Check-Out):</span>
                         </div>
-                        <div style={{ fontSize: '0.8125rem', color: '#854d0e', whiteSpace: 'pre-line' }}>
-                          {selectedGuest.items_brought_out}
+                        <div style={{
+                          fontSize: '0.8125rem',
+                          color: selectedGuest.items_brought_out ? '#78350f' : '#94a3b8',
+                          fontStyle: selectedGuest.items_brought_out ? 'normal' : 'italic',
+                          whiteSpace: 'pre-line',
+                          background: '#ffffff',
+                          padding: '8px 10px',
+                          borderRadius: 6,
+                          border: '1px solid #fef9c3'
+                        }}>
+                          {selectedGuest.items_brought_out || 'Belum dicatat (menunggu pemeriksaan security saat check-out)'}
                         </div>
                       </div>
-                    )}
+                    </div>
                   </div>
                 )}
               </div>
@@ -1110,6 +1133,7 @@ const GuestList = () => {
         onClose={() => setActionConfirm({ isOpen: false, type: '', guest: null, title: '', message: '' })}
         onConfirm={handleConfirmAction}
         title={actionConfirm.title}
+        maxWidth={(actionConfirm.type === 'checkout' && (actionConfirm.guest?.category === 'vendor' || actionConfirm.guest?.items_brought_in)) ? 700 : 480}
         message={
           <div>
             <p style={{ marginBottom: 14 }}>{actionConfirm.message}</p>
@@ -1321,37 +1345,74 @@ const GuestList = () => {
               </div>
             )}
 
-            {actionConfirm.type === 'checkout' && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 12 }}>
-                {actionConfirm.guest?.items_brought_in && (
-                  <div style={{ background: '#f8fafc', border: '1px solid #cbd5e1', padding: 12, borderRadius: 8 }}>
-                    <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#0f172a', marginBottom: 4, display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <Package size={14} style={{ color: '#047857' }} />
-                      <span>Catatan Barang Bawaan Masuk Saat Registrasi:</span>
-                    </div>
-                    <div style={{ fontSize: '0.8125rem', color: '#334155', background: '#ffffff', padding: '8px 10px', borderRadius: 6, border: '1px solid #e2e8f0', whiteSpace: 'pre-line' }}>
-                      {actionConfirm.guest.items_brought_in}
-                    </div>
+            {actionConfirm.type === 'checkout' && (actionConfirm.guest?.category === 'vendor' || actionConfirm.guest?.items_brought_in) && (
+              <div style={{ marginTop: 12 }}>
+                {actionConfirm.guest?.work_order_number && (
+                  <div style={{ marginBottom: 10, fontSize: '0.75rem', color: '#92400e', background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 6, padding: '6px 10px', fontWeight: 600 }}>
+                    📋 No. SPK / Surat Tugas: <span style={{ fontFamily: 'monospace', fontWeight: 700 }}>{actionConfirm.guest.work_order_number}</span>
                   </div>
                 )}
 
-                <div style={{ background: '#fefce8', border: '1px solid #fef08a', padding: 14, borderRadius: 8 }}>
-                  <label style={{ fontSize: '0.8125rem', fontWeight: 700, color: '#713f12', display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
-                    <Package size={16} style={{ color: '#a16207' }} />
-                    <span>Pemeriksaan Barang Bawaan Keluar (Security Check-Out):</span>
-                  </label>
-                  <textarea
-                    className="form-textarea"
-                    rows={2}
-                    placeholder="Catat peralatan / material yang dibawa keluar oleh tamu / vendor (misal: Sisa kabel bekas, modul lama, toolset lengkap)..."
-                    value={actionConfirm.itemsBroughtOut || ''}
-                    onChange={(e) => setActionConfirm(p => ({ ...p, itemsBroughtOut: e.target.value }))}
-                    style={{ fontSize: '0.875rem' }}
-                  />
-                  <span style={{ fontSize: '0.75rem', color: '#854d0e', marginTop: 4, display: 'block' }}>
-                    *Security wajib memeriksa fisik dan mencatat barang yang dibawa keluar sebelum konfirmasi check-out.
-                  </span>
+                <div style={{ fontSize: '0.8125rem', fontWeight: 700, color: '#0f172a', marginBottom: 8 }}>
+                  Perbandingan Barang Bawaan Vendor (Masuk vs Keluar):
                 </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: 12 }}>
+                  {/* Kiri: Barang Masuk */}
+                  <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', padding: 12, borderRadius: 8, display: 'flex', flexDirection: 'column' }}>
+                    <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#065f46', marginBottom: 6, display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <Package size={15} style={{ color: '#059669' }} />
+                      <span>Barang Masuk (Saat Registrasi):</span>
+                    </div>
+                    <div style={{
+                      fontSize: '0.8125rem',
+                      color: '#1e293b',
+                      background: '#ffffff',
+                      padding: '10px 12px',
+                      borderRadius: 6,
+                      border: '1px solid #dcfce7',
+                      whiteSpace: 'pre-line',
+                      flex: 1,
+                      minHeight: 96
+                    }}>
+                      {actionConfirm.guest?.items_brought_in || 'Tidak ada catatan barang bawaan masuk'}
+                    </div>
+                  </div>
+
+                  {/* Kanan: Form Barang Keluar */}
+                  <div style={{ background: '#fefce8', border: '1px solid #fde68a', padding: 12, borderRadius: 8, display: 'flex', flexDirection: 'column' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginBottom: 6 }}>
+                      <label style={{ fontSize: '0.75rem', fontWeight: 700, color: '#713f12', display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <LogOut size={15} style={{ color: '#a16207' }} />
+                        <span>Form Barang Keluar (Cek Security): {actionConfirm.guest?.category === 'vendor' && <span style={{ color: '#dc2626' }}>*</span>}</span>
+                      </label>
+                      {actionConfirm.guest?.items_brought_in && (
+                        <button
+                          type="button"
+                          onClick={() => setActionConfirm(p => ({ ...p, itemsBroughtOut: actionConfirm.guest.items_brought_in }))}
+                          className="btn btn-secondary btn-sm"
+                          style={{ fontSize: '0.6875rem', padding: '2px 8px', background: '#ffffff', borderColor: '#fcd34d', color: '#92400e' }}
+                          title="Salin daftar barang masuk jika semua peralatan yang keluar sama"
+                        >
+                          Samakan Masuk
+                        </button>
+                      )}
+                    </div>
+                    <textarea
+                      className="form-textarea"
+                      rows={4}
+                      placeholder="Catat peralatan / material yang dibawa keluar (misal: Toolset lengkap, sisa kabel 10m, unit UPS bekas)..."
+                      value={actionConfirm.itemsBroughtOut || ''}
+                      onChange={(e) => setActionConfirm(p => ({ ...p, itemsBroughtOut: e.target.value }))}
+                      style={{ fontSize: '0.8125rem', background: '#ffffff', flex: 1 }}
+                      required={actionConfirm.guest?.category === 'vendor'}
+                    />
+                  </div>
+                </div>
+
+                <span style={{ fontSize: '0.75rem', color: '#64748b', marginTop: 8, display: 'block' }}>
+                  *Security memeriksa fisik barang keluar vendor dan membandingkannya dengan daftar barang masuk sebelum konfirmasi check-out.
+                </span>
               </div>
             )}
           </div>

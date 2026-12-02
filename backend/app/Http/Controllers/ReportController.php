@@ -57,7 +57,8 @@ class ReportController extends Controller
         $allMatchingGuests = (clone $query)
             ->select([
                 'id', 'name', 'institution', 'position', 'phone', 'email', 'address', 'notes',
-                'category', 'card_number', 'purpose', 'meeting_with', 'destination_division',
+                'category', 'card_number', 'purpose', 'work_order_number', 'items_brought_in', 'items_brought_out',
+                'meeting_with', 'destination_division',
                 'destination_floor', 'identity_type', 'identity_number', 'status', 'consent',
                 'submitted_at', 'verified_at', 'check_in_at', 'check_out_at',
                 'created_by', 'verified_by', 'checked_out_by'

@@ -775,6 +775,14 @@ class GuestController extends Controller
         $guest = Guest::findOrFail($id);
         $user = $request->user();
 
+        if ($guest->category === 'vendor') {
+            $request->validate([
+                'items_brought_out' => 'required|string',
+            ], [
+                'items_brought_out.required' => 'Pemeriksaan barang bawaan keluar wajib diisi untuk tamu vendor sebelum check-out.',
+            ]);
+        }
+
         $checkoutData = [
             'status' => 'Sudah Keluar',
             'check_out_at' => Carbon::now(),

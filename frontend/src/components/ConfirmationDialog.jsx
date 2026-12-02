@@ -1,12 +1,12 @@
 import React from 'react';
 import { AlertCircle } from 'lucide-react';
 
-const ConfirmationDialog = ({ isOpen, onClose, onConfirm, title, message, confirmText = "Ya, Lanjutkan", confirmType = "primary", isLoading = false }) => {
+const ConfirmationDialog = ({ isOpen, onClose, onConfirm, title, message, confirmText = "Ya, Lanjutkan", confirmType = "primary", isLoading = false, maxWidth = 460 }) => {
   if (!isOpen) return null;
 
   return (
     <div className="modal-overlay" onClick={onClose} style={{ zIndex: 1100 }}>
-      <div className="modal-box" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 460 }}>
+      <div className="modal-box" onClick={(e) => e.stopPropagation()} style={{ maxWidth, width: '94vw' }}>
         <div className="modal-header">
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <div style={{
