@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../api/client';
 import CameraCapture from '../components/CameraCapture';
+import VendorItemsSelect from '../components/VendorItemsSelect';
 import { dataUriToBlobInfo } from '../utils/documentHelper';
 import {
   Shield,
@@ -819,16 +820,14 @@ const GuestForm = () => {
                     <label className="form-label" style={{ fontWeight: 600 }}>
                       Barang Bawaan Masuk (Peralatan Kerja / Material / Tools) <span className="required">*</span>
                     </label>
-                    <textarea
-                      className="form-textarea"
-                      rows={3}
-                      placeholder="Contoh: 1 Kotak Toolset, Tangga Lipat 2 Meter, 1 Roll Kabel UTP 50m, Multimeter Digital, 1 Mesin Bor Listrik"
+                    <VendorItemsSelect
                       value={formData.items_brought_in}
-                      onChange={(e) => handleChange('items_brought_in', e.target.value)}
-                      required
+                      onChange={(val) => handleChange('items_brought_in', val)}
+                      placeholder="-- Pilih Barang Bawaan Masuk (Bisa Pilih Lebih dari 1) --"
+                      theme="emerald"
                     />
                     <span style={{ fontSize: '0.75rem', color: '#64748b', marginTop: 4, display: 'block' }}>
-                      *Wajib diisi secara lengkap untuk diverifikasi oleh petugas security saat masuk pos lantai 11.
+                      *Pilih peralatan/barang dari dropdown (misal: Kabel, Charger, Laptop, Toolset). Pilih "+ Lainnya" jika barang belum ada di daftar.
                     </span>
                   </div>
 

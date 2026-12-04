@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import StatusBadge from '../components/StatusBadge';
 import ImageModal from '../components/ImageModal';
 import ConfirmationDialog from '../components/ConfirmationDialog';
+import VendorItemsSelect from '../components/VendorItemsSelect';
 import { loadGuestDocumentForPreview } from '../utils/documentHelper';
 import {
   Users,
@@ -1381,7 +1382,7 @@ const GuestList = () => {
 
                   {/* Kanan: Form Barang Keluar */}
                   <div style={{ background: '#fefce8', border: '1px solid #fde68a', padding: 12, borderRadius: 8, display: 'flex', flexDirection: 'column' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginBottom: 6 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginBottom: 8 }}>
                       <label style={{ fontSize: '0.75rem', fontWeight: 700, color: '#713f12', display: 'flex', alignItems: 'center', gap: 6 }}>
                         <LogOut size={15} style={{ color: '#a16207' }} />
                         <span>Form Barang Keluar (Cek Security): {actionConfirm.guest?.category === 'vendor' && <span style={{ color: '#dc2626' }}>*</span>}</span>
@@ -1398,14 +1399,11 @@ const GuestList = () => {
                         </button>
                       )}
                     </div>
-                    <textarea
-                      className="form-textarea"
-                      rows={4}
-                      placeholder="Catat peralatan / material yang dibawa keluar (misal: Toolset lengkap, sisa kabel 10m, unit UPS bekas)..."
+                    <VendorItemsSelect
                       value={actionConfirm.itemsBroughtOut || ''}
-                      onChange={(e) => setActionConfirm(p => ({ ...p, itemsBroughtOut: e.target.value }))}
-                      style={{ fontSize: '0.8125rem', background: '#ffffff', flex: 1 }}
-                      required={actionConfirm.guest?.category === 'vendor'}
+                      onChange={(val) => setActionConfirm(p => ({ ...p, itemsBroughtOut: val }))}
+                      placeholder="-- Pilih Barang Keluar (Bisa Pilih Lebih dari 1) --"
+                      theme="amber"
                     />
                   </div>
                 </div>

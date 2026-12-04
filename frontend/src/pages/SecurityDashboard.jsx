@@ -4,6 +4,7 @@ import api from '../api/client';
 import StatCard from '../components/StatCard';
 import StatusBadge from '../components/StatusBadge';
 import ImageModal from '../components/ImageModal';
+import VendorItemsSelect from '../components/VendorItemsSelect';
 import { loadGuestDocumentForPreview } from '../utils/documentHelper';
 import {
   Users,
@@ -676,20 +677,6 @@ const SecurityDashboard = () => {
 
                     <div>
                       <label style={{ fontSize: '0.75rem', fontWeight: 600, color: '#065f46', marginBottom: 4, display: 'block' }}>
-                        No. Identitas / NIK / No. ID (Opsional - Cek Ulang):
-                      </label>
-                      <input
-                        type="text"
-                        className="form-input"
-                        placeholder="Contoh: 3578... atau nomor ID card"
-                        value={depositIdentityNumber}
-                        onChange={(e) => setDepositIdentityNumber(e.target.value)}
-                        style={{ fontSize: '0.8125rem', background: '#ffffff' }}
-                      />
-                    </div>
-
-                    <div>
-                      <label style={{ fontSize: '0.75rem', fontWeight: 600, color: '#065f46', marginBottom: 4, display: 'block' }}>
                         Catatan / Nomor Loker Penitipan:
                       </label>
                       <input
@@ -820,7 +807,7 @@ const SecurityDashboard = () => {
 
                     {/* Kanan: Form Barang Keluar */}
                     <div style={{ background: '#fefce8', border: '1px solid #fde68a', padding: 12, borderRadius: 8, display: 'flex', flexDirection: 'column' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginBottom: 6 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginBottom: 8 }}>
                         <label style={{ fontSize: '0.75rem', fontWeight: 700, color: '#713f12', display: 'flex', alignItems: 'center', gap: 6 }}>
                           <LogOut size={15} style={{ color: '#a16207' }} />
                           <span>Form Barang Keluar (Cek Security): {checkingOutGuest.category === 'vendor' && <span style={{ color: '#dc2626' }}>*</span>}</span>
@@ -837,14 +824,11 @@ const SecurityDashboard = () => {
                           </button>
                         )}
                       </div>
-                      <textarea
-                        className="form-textarea"
-                        rows={4}
-                        placeholder="Catat peralatan / material yang dibawa keluar (misal: Toolset lengkap, sisa kabel 10m, unit UPS bekas)..."
-                        value={checkoutItemsBroughtOut}
-                        onChange={(e) => setCheckoutItemsBroughtOut(e.target.value)}
-                        style={{ fontSize: '0.8125rem', background: '#ffffff', flex: 1 }}
-                        required={checkingOutGuest.category === 'vendor'}
+                      <VendorItemsSelect
+                        value={checkoutItemsBroughtOut || ''}
+                        onChange={(val) => setCheckoutItemsBroughtOut(val)}
+                        placeholder="-- Pilih Barang Keluar (Bisa Pilih Lebih dari 1) --"
+                        theme="amber"
                       />
                     </div>
                   </div>
