@@ -39,7 +39,16 @@ const Layout = () => {
 
   return (
     <div className="app-container">
-      <Sidebar />
+      {mobileMenuOpen && (
+        <div
+          className="sidebar-backdrop"
+          onClick={() => setMobileMenuOpen(false)}
+        />
+      )}
+      <Sidebar
+        mobileOpen={mobileMenuOpen}
+        onClose={() => setMobileMenuOpen(false)}
+      />
       <div className="main-content">
         <Navbar onToggleSidebar={() => setMobileMenuOpen(!mobileMenuOpen)} />
         <main className="page-wrapper">

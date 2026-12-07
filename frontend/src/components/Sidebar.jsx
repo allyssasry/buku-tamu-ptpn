@@ -17,13 +17,18 @@ import {
   Shield
 } from 'lucide-react';
 
-const Sidebar = () => {
+const Sidebar = ({ mobileOpen = false, onClose }) => {
   const { user, logout, isAdmin, isSecurity, isPimpinan } = useAuth();
   const navigate = useNavigate();
 
   const handleLogout = async () => {
+    if (onClose) onClose();
     await logout();
     navigate('/login');
+  };
+
+  const handleNavClick = () => {
+    if (onClose) onClose();
   };
 
   const navItemStyle = ({ isActive }) => ({
@@ -42,16 +47,7 @@ const Sidebar = () => {
   });
 
   return (
-    <aside style={{
-      width: 270,
-      background: '#ffffff',
-      borderRight: '1px solid var(--border-subtle)',
-      display: 'flex',
-      flexDirection: 'column',
-      flexShrink: 0,
-      minHeight: '100vh',
-      boxShadow: '1px 0 3px rgba(0,0,0,0.02)',
-    }}>
+    <aside className={`app-sidebar ${mobileOpen ? 'open' : ''}`}>
       {/* Brand Header */}
       <div style={{
         padding: '24px 20px',
@@ -59,6 +55,7 @@ const Sidebar = () => {
         display: 'flex',
         alignItems: 'center',
         gap: 12,
+        flexShrink: 0,
       }}>
         <div style={{
           width: 38,
@@ -83,7 +80,12 @@ const Sidebar = () => {
       </div>
 
       {/* Navigation Links */}
-      <div style={{ flex: 1, padding: '16px 14px', overflowY: 'auto' }}>
+      <div
+        onClick={(e) => {
+          if (e.target.closest('a')) handleNavClick();
+        }}
+        style={{ flex: 1, padding: '16px 14px', overflowY: 'auto' }}
+      >
         <div style={{ fontSize: '0.6875rem', fontWeight: 700, textTransform: 'uppercase', color: '#94a3b8', padding: '0 10px 8px' }}>
           Menu Operasional
         </div>
@@ -193,6 +195,7 @@ const Sidebar = () => {
         padding: '16px 18px',
         borderTop: '1px solid var(--border-subtle)',
         background: '#f8fafc',
+        flexShrink: 0,
       }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>

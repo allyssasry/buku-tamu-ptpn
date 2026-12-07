@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { Clock, Shield } from 'lucide-react';
+import { Clock, Menu } from 'lucide-react';
 
 const Navbar = ({ onToggleSidebar }) => {
   const { user } = useAuth();
@@ -40,11 +40,13 @@ const Navbar = ({ onToggleSidebar }) => {
     }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
         <button
+          type="button"
           onClick={onToggleSidebar}
-          className="btn btn-secondary btn-sm"
-          style={{ display: 'none' }}
+          className="btn btn-secondary btn-sm mobile-menu-btn"
+          title="Buka Menu Navigasi"
+          style={{ padding: '6px 10px' }}
         >
-          Menu
+          <Menu size={18} />
         </button>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.8125rem', color: '#475569' }}>
