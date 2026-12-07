@@ -10,7 +10,7 @@ const api = axios.create({
 });
 
 api.interceptors.request.use((config) => {
-  const token = localStorage.getItem('token');
+  const token = sessionStorage.getItem('token');
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
@@ -26,11 +26,15 @@ api.interceptors.response.use(
         window.location.pathname.startsWith('/guest');
 
       if (!isPublicPath) {
+        sessionStorage.removeItem('token');
+        sessionStorage.removeItem('user');
+        sessionStorage.removeItem('session_last_active');
+        sessionStorage.removeItem('session_login_at');
         localStorage.removeItem('token');
         localStorage.removeItem('user');
 
         if (window.location.pathname !== '/login') {
-          window.location.href = '/login';
+          window.location.href = '/login?expired=1';
         }
       }
     }

@@ -39,7 +39,7 @@ class ErrorBoundary extends React.Component {
           <pre style={{ background: '#fff', padding: 16, borderRadius: 8, border: '1px solid #fecaca', whiteSpace: 'pre-wrap', fontSize: '0.875rem' }}>
             {this.state.error?.toString()}
           </pre>
-          <button onClick={() => { localStorage.clear(); window.location.href = '/guest-form'; }} style={{ marginTop: 16, padding: '8px 16px', background: '#dc2626', color: '#fff', border: 'none', borderRadius: 6, cursor: 'pointer', fontWeight: 600 }}>
+          <button onClick={() => { sessionStorage.clear(); localStorage.clear(); window.location.href = '/guest-form'; }} style={{ marginTop: 16, padding: '8px 16px', background: '#dc2626', color: '#fff', border: 'none', borderRadius: 6, cursor: 'pointer', fontWeight: 600 }}>
             Reset & Ke Form Tamu
           </button>
         </div>

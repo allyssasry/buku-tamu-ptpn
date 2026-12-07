@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { Shield, Lock, Mail, AlertCircle, ArrowRight, QrCode } from 'lucide-react';
 
 const Login = () => {
+  const [searchParams] = useSearchParams();
+  const isExpired = searchParams.get('expired') === '1';
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -83,6 +85,24 @@ const Login = () => {
           <h2 style={{ fontSize: '1.125rem', fontWeight: 600, marginBottom: 20, color: '#0f172a' }}>
             Masuk ke Portal Monitoring
           </h2>
+
+          {isExpired && !error && (
+            <div style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 10,
+              padding: '12px 14px',
+              background: '#fffbeb',
+              border: '1px solid #fde68a',
+              borderRadius: 'var(--radius-md)',
+              color: '#b45309',
+              fontSize: '0.8125rem',
+              marginBottom: 18,
+            }}>
+              <AlertCircle size={18} style={{ flexShrink: 0 }} />
+              <span>Sesi login Anda telah berakhir karena keluar dari browser atau tidak ada aktivitas. Silakan masuk kembali.</span>
+            </div>
+          )}
 
           {error && (
             <div style={{
