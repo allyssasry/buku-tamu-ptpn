@@ -49,6 +49,8 @@ class ErrorBoundary extends React.Component {
   }
 }
 
+const APP_MODE = import.meta.env.VITE_APP_MODE || 'all'; // 'all' | 'guest' | 'portal'
+
 const RootRedirect = () => {
   const { user, loading } = useAuth();
   if (loading) {
@@ -63,13 +65,13 @@ const RootRedirect = () => {
   }
 
   if (!user) {
-    return <Navigate to="/guest-form" replace />;
+    return <Navigate to={APP_MODE === 'portal' ? '/login' : '/guest-form'} replace />;
   }
 
   if (user.role === 'admin') return <Navigate to="/admin/dashboard" replace />;
   if (user.role === 'security') return <Navigate to="/security/dashboard" replace />;
   if (user.role === 'pimpinan') return <Navigate to="/pimpinan/dashboard" replace />;
-  return <Navigate to="/guest-form" replace />;
+  return <Navigate to={APP_MODE === 'portal' ? '/login' : '/guest-form'} replace />;
 };
 
 function App() {
@@ -77,35 +79,47 @@ function App() {
     <ErrorBoundary>
       <AuthProvider>
         <BrowserRouter>
-          <Routes>
-            {/* Public Guest Registration & Success */}
-            <Route path="/guest-form" element={<GuestForm />} />
-            <Route path="/guest-success" element={<GuestSuccess />} />
-            <Route path="/login" element={<Login />} />
+          {APP_MODE === 'guest' ? (
+            <Routes>
+              <Route path="/" element={<GuestForm />} />
+              <Route path="/guest-form" element={<GuestForm />} />
+              <Route path="/guest-success" element={<GuestSuccess />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          ) : (
+            <Routes>
+              {APP_MODE === 'all' && (
+                <>
+                  <Route path="/guest-form" element={<GuestForm />} />
+                  <Route path="/guest-success" element={<GuestSuccess />} />
+                </>
+              )}
+              <Route path="/login" element={<Login />} />
 
-            {/* Root Redirect based on role */}
-            <Route path="/" element={<RootRedirect />} />
+              {/* Root Redirect based on role */}
+              <Route path="/" element={<RootRedirect />} />
 
-            {/* Protected Application Routes */}
-            <Route element={<Layout />}>
-              <Route path="/admin/dashboard" element={<AdminDashboard />} />
-              <Route path="/security/dashboard" element={<SecurityDashboard />} />
-              <Route path="/pimpinan/dashboard" element={<PimpinanDashboard />} />
+              {/* Protected Application Routes */}
+              <Route element={<Layout />}>
+                <Route path="/admin/dashboard" element={<AdminDashboard />} />
+                <Route path="/security/dashboard" element={<SecurityDashboard />} />
+                <Route path="/pimpinan/dashboard" element={<PimpinanDashboard />} />
 
-              <Route path="/guests" element={<GuestList />} />
-              <Route path="/deposits" element={<IdentityDepositPage />} />
-              <Route path="/security-book" element={<SecurityBookPage />} />
-              <Route path="/reports" element={<ReportsPage />} />
-              <Route path="/ai-analysis" element={<AiAnalysisPage />} />
+                <Route path="/guests" element={<GuestList />} />
+                <Route path="/deposits" element={<IdentityDepositPage />} />
+                <Route path="/security-book" element={<SecurityBookPage />} />
+                <Route path="/reports" element={<ReportsPage />} />
+                <Route path="/ai-analysis" element={<AiAnalysisPage />} />
 
-              <Route path="/admin/buildings" element={<MasterBuildingsPage />} />
-              <Route path="/admin/areas" element={<MasterAreasPage />} />
-              <Route path="/admin/users" element={<UserManagementPage />} />
-              <Route path="/admin/audit-logs" element={<AuditLogsPage />} />
-            </Route>
+                <Route path="/admin/buildings" element={<MasterBuildingsPage />} />
+                <Route path="/admin/areas" element={<MasterAreasPage />} />
+                <Route path="/admin/users" element={<UserManagementPage />} />
+                <Route path="/admin/audit-logs" element={<AuditLogsPage />} />
+              </Route>
 
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          )}
         </BrowserRouter>
       </AuthProvider>
     </ErrorBoundary>

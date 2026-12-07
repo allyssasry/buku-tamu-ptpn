@@ -174,20 +174,35 @@ const Sidebar = ({ mobileOpen = false, onClose }) => {
         )}
 
         {/* Public Kiosk Form Link */}
-        <div style={{ marginTop: 24, padding: '14px', background: '#f8fafc', borderRadius: 'var(--radius-md)', border: '1px solid #e2e8f0' }}>
-          <div style={{ fontSize: '0.75rem', color: '#64748b', marginBottom: 8, fontWeight: 500 }}>
-            Kiosk Tamu Lobby:
+        {(import.meta.env.VITE_GUEST_URL || (import.meta.env.VITE_APP_MODE || 'all') === 'all') && (
+          <div style={{ marginTop: 24, padding: '14px', background: '#f8fafc', borderRadius: 'var(--radius-md)', border: '1px solid #e2e8f0' }}>
+            <div style={{ fontSize: '0.75rem', color: '#64748b', marginBottom: 8, fontWeight: 500 }}>
+              Kiosk Tamu Lobby:
+            </div>
+            {import.meta.env.VITE_GUEST_URL ? (
+              <a
+                href={import.meta.env.VITE_GUEST_URL}
+                target="_blank"
+                rel="noreferrer"
+                className="btn btn-secondary btn-sm"
+                style={{ width: '100%', fontSize: '0.75rem', display: 'flex', justifyContent: 'center', gap: 6 }}
+              >
+                <QrCode size={14} />
+                <span>Buka Form Tamu</span>
+              </a>
+            ) : (
+              <NavLink
+                to="/guest-form"
+                target="_blank"
+                className="btn btn-secondary btn-sm"
+                style={{ width: '100%', fontSize: '0.75rem', display: 'flex', justifyContent: 'center', gap: 6 }}
+              >
+                <QrCode size={14} />
+                <span>Buka Form Tamu</span>
+              </NavLink>
+            )}
           </div>
-          <NavLink
-            to="/guest-form"
-            target="_blank"
-            className="btn btn-secondary btn-sm"
-            style={{ width: '100%', fontSize: '0.75rem', display: 'flex', justifyContent: 'center', gap: 6 }}
-          >
-            <QrCode size={14} />
-            <span>Buka Form Tamu</span>
-          </NavLink>
-        </div>
+        )}
       </div>
 
       {/* User Footer Profile */}

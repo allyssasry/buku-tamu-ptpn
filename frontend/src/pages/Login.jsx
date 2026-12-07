@@ -193,16 +193,31 @@ const Login = () => {
         </div>
 
         {/* Public Kiosk Form Shortcut */}
-        <div style={{ textAlign: 'center', marginTop: 24 }}>
-          <Link
-            to="/guest-form"
-            className="btn btn-outline"
-            style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '10px 20px', borderRadius: 'var(--radius-full)' }}
-          >
-            <QrCode size={16} />
-            <span>Kiosk Mandiri: Isi Buku Tamu di Lobby</span>
-          </Link>
-        </div>
+        {(import.meta.env.VITE_GUEST_URL || (import.meta.env.VITE_APP_MODE || 'all') === 'all') && (
+          <div style={{ textAlign: 'center', marginTop: 24 }}>
+            {import.meta.env.VITE_GUEST_URL ? (
+              <a
+                href={import.meta.env.VITE_GUEST_URL}
+                target="_blank"
+                rel="noreferrer"
+                className="btn btn-outline"
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '10px 20px', borderRadius: 'var(--radius-full)' }}
+              >
+                <QrCode size={16} />
+                <span>Kiosk Mandiri: Isi Buku Tamu di Lobby</span>
+              </a>
+            ) : (
+              <Link
+                to="/guest-form"
+                className="btn btn-outline"
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '10px 20px', borderRadius: 'var(--radius-full)' }}
+              >
+                <QrCode size={16} />
+                <span>Kiosk Mandiri: Isi Buku Tamu di Lobby</span>
+              </Link>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

@@ -30,8 +30,11 @@ api.interceptors.response.use(
     }
 
     if (error.response && error.response.status === 401) {
+      const appMode = import.meta.env.VITE_APP_MODE || 'all';
       const isPublicPath =
-        window.location.pathname === '/' ||
+        appMode === 'guest' ||
+        window.location.pathname === '/login' ||
+        (appMode !== 'portal' && window.location.pathname === '/') ||
         window.location.pathname.startsWith('/guest');
 
       if (!isPublicPath) {

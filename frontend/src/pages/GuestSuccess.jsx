@@ -145,7 +145,7 @@ const GuestSuccess = () => {
           {/* Action buttons */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             <button
-              onClick={() => navigate('/guest-form')}
+              onClick={() => navigate((import.meta.env.VITE_APP_MODE || 'all') === 'guest' ? '/' : '/guest-form')}
               className="btn btn-primary"
               style={{ width: '100%', padding: '12px' }}
             >
@@ -153,14 +153,16 @@ const GuestSuccess = () => {
               <span>Isi Form Tamu Baru</span>
             </button>
 
-            <Link
-              to="/login"
-              className="btn btn-secondary"
-              style={{ width: '100%', padding: '12px' }}
-            >
-              <ArrowLeft size={16} />
-              <span>Kembali ke Halaman Utama</span>
-            </Link>
+            {(import.meta.env.VITE_APP_MODE || 'all') !== 'guest' && (
+              <Link
+                to="/login"
+                className="btn btn-secondary"
+                style={{ width: '100%', padding: '12px' }}
+              >
+                <ArrowLeft size={16} />
+                <span>Kembali ke Halaman Utama</span>
+              </Link>
+            )}
           </div>
         </div>
       </div>

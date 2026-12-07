@@ -327,15 +327,17 @@ const GuestForm = () => {
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => navigate('/login')}
-            className="btn btn-secondary btn-sm"
-            style={{ display: 'flex', alignItems: 'center', gap: 6 }}
-          >
-            <ArrowLeft size={14} />
-            <span>Portal Petugas</span>
-          </button>
+          {(import.meta.env.VITE_APP_MODE || 'all') !== 'guest' && (
+            <button
+              type="button"
+              onClick={() => navigate('/login')}
+              className="btn btn-secondary btn-sm"
+              style={{ display: 'flex', alignItems: 'center', gap: 6 }}
+            >
+              <ArrowLeft size={14} />
+              <span>Portal Petugas</span>
+            </button>
+          )}
         </div>
 
         {error && (
