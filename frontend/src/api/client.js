@@ -18,8 +18,17 @@ api.interceptors.request.use((config) => {
 });
 
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    window.dispatchEvent(new CustomEvent('api:status', { detail: true }));
+    return response;
+  },
   (error) => {
+    if (!error.response) {
+      window.dispatchEvent(new CustomEvent('api:status', { detail: false }));
+    } else {
+      window.dispatchEvent(new CustomEvent('api:status', { detail: true }));
+    }
+
     if (error.response && error.response.status === 401) {
       const isPublicPath =
         window.location.pathname === '/' ||

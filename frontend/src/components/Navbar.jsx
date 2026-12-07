@@ -5,10 +5,25 @@ import { Clock, Menu } from 'lucide-react';
 const Navbar = ({ onToggleSidebar }) => {
   const { user } = useAuth();
   const [currentTime, setCurrentTime] = useState(new Date());
+  const [isConnected, setIsConnected] = useState(() => navigator.onLine);
 
   useEffect(() => {
     const timer = setInterval(() => setCurrentTime(new Date()), 1000);
-    return () => clearInterval(timer);
+
+    const handleOnline = () => setIsConnected(true);
+    const handleOffline = () => setIsConnected(false);
+    const handleApiStatus = (e) => setIsConnected(Boolean(e.detail));
+
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    window.addEventListener('api:status', handleApiStatus);
+
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+      window.removeEventListener('api:status', handleApiStatus);
+    };
   }, []);
 
   const formattedTime = currentTime.toLocaleTimeString('id-ID', {
@@ -57,35 +72,34 @@ const Navbar = ({ onToggleSidebar }) => {
         </div>
       </div>
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-        <div style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 6,
-          padding: '4px 10px',
-          background: '#f8fafc',
-          border: '1px solid #e2e8f0',
-          borderRadius: 'var(--radius-md)',
-          fontSize: '0.75rem',
-          color: '#334155',
-          fontWeight: 500
-        }}>
-          <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#059669' }}></span>
-          <span>Terhubung</span>
-        </div>
-
-        <div style={{
-          padding: '4px 10px',
-          background: '#f0fdf4',
-          border: '1px solid #bbf7d0',
-          borderRadius: 'var(--radius-md)',
-          fontSize: '0.75rem',
-          fontWeight: 600,
-          color: '#047857',
-          textTransform: 'uppercase',
-          letterSpacing: '0.03em'
-        }}>
-          {user?.role || 'Guest'}
+      <div style={{ display: 'flex', alignItems: 'center' }}>
+        <div
+          title={isConnected ? 'Server & API terhubung' : 'Koneksi ke server terputus'}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 8,
+            padding: '6px 16px',
+            background: isConnected ? '#f0fdf4' : '#fef2f2',
+            border: `1px solid ${isConnected ? '#bbf7d0' : '#fecaca'}`,
+            borderRadius: 'var(--radius-md)',
+            fontSize: '0.75rem',
+            fontWeight: 600,
+            color: isConnected ? '#047857' : '#b91c1c',
+            textTransform: 'uppercase',
+            letterSpacing: '0.04em',
+          }}
+        >
+          <span
+            style={{
+              width: 7,
+              height: 7,
+              borderRadius: '50%',
+              background: isConnected ? '#16a34a' : '#dc2626',
+              flexShrink: 0,
+            }}
+          />
+          <span>{user?.role || 'Guest'}</span>
         </div>
       </div>
     </header>
