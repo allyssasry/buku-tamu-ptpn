@@ -214,11 +214,11 @@ const SecurityDashboard = () => {
         marginBottom: 28
       }}>
         <div>
-          <h1 style={{ fontFamily: 'var(--font-heading)', fontSize: '1.625rem', fontWeight: 700, color: '#0f172a' }}>
-            Security Operations Console
+          <h1 style={{ fontFamily: 'var(--font-heading)', fontSize: '1.5rem', fontWeight: 700, color: '#0f172a' }}>
+            Dashboard Security
           </h1>
           <p style={{ fontSize: '0.875rem', color: '#64748b' }}>
-            Monitoring Kunjungan & Patroli Keamanan Gedung Real-Time
+            Pemantauan kunjungan tamu dan patroli area gedung
           </p>
         </div>
 
@@ -319,7 +319,7 @@ const SecurityDashboard = () => {
                       <td>
                         <div style={{ fontWeight: 600, color: '#0f172a' }}>{g.name}</div>
                         <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
-                          {g.category === 'magang' ? '🎓 ' : ''}{g.institution}
+                          {g.institution}
                         </div>
                       </td>
                       <td>
@@ -509,7 +509,7 @@ const SecurityDashboard = () => {
               {verifyingGuest.category === 'vendor' && (
                 <div style={{ background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 8, padding: 12, marginBottom: 14 }}>
                   <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#92400e', marginBottom: 2 }}>
-                    📋 No. SPK / Surat Tugas / Surat Dinas:
+                    No. SPK / Surat Tugas:
                   </div>
                   <div style={{ fontSize: '0.875rem', fontWeight: 700, color: '#78350f', fontFamily: 'monospace', marginBottom: 8 }}>
                     {verifyingGuest.work_order_number || '-'}
@@ -540,22 +540,17 @@ const SecurityDashboard = () => {
                 </div>
               )}
 
-              {/* 1. Pilihan Lantai Tujuan oleh Petugas Security */}
+              {/* 1. Pilihan Lantai Tujuan */}
               <div style={{
-                background: '#f0f9ff',
-                border: '1px solid #bae6fd',
+                background: '#f8fafc',
+                border: '1px solid #cbd5e1',
                 borderRadius: 'var(--radius-md)',
                 padding: '12px 14px',
                 marginBottom: 12
               }}>
-                <label style={{ fontSize: '0.8125rem', fontWeight: 700, color: '#0369a1', display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-                  <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <Building2 size={16} style={{ color: '#0284c7' }} />
-                    <span>Lantai Tujuan:</span>
-                  </span>
-                  <span style={{ fontSize: '0.6875rem', fontWeight: 700, background: '#e0f2fe', color: '#0369a1', padding: '2px 8px', borderRadius: 4 }}>
-                    Petugas Security Lt. 11
-                  </span>
+                <label style={{ fontSize: '0.8125rem', fontWeight: 700, color: '#0369a1', display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
+                  <Building2 size={16} style={{ color: '#0284c7' }} />
+                  <span>Lantai Tujuan:</span>
                 </label>
                 <select
                   className="form-select"
@@ -568,12 +563,9 @@ const SecurityDashboard = () => {
                   <option value="Lantai 16">Lantai 16</option>
                   <option value="Lantai Penempatan">Lantai Penempatan (Khusus Magang)</option>
                 </select>
-                <span style={{ fontSize: '0.75rem', color: '#64748b', marginTop: 4, display: 'block' }}>
-                  *Petugas security lantai 11 yang memasukkan lantai tujuan (Lantai 11, 15, atau 16) dan memberikan kartu akses.
-                </span>
               </div>
 
-              {/* 2. Nomor Kartu Akses Fisik (Terkunci Otomatis Looping) */}
+              {/* 2. Nomor Kartu Akses Fisik */}
               <div style={{
                 background: '#eff6ff',
                 border: '1px solid #bfdbfe',
@@ -581,14 +573,9 @@ const SecurityDashboard = () => {
                 borderRadius: 'var(--radius-md)',
                 marginBottom: 12
               }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-                  <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.8125rem', fontWeight: 700, color: '#1e40af' }}>
-                    <CreditCard size={16} />
-                    <span>No. Kartu Akses Fisik (001 - 050):</span>
-                  </span>
-                  <span style={{ fontSize: '0.6875rem', fontWeight: 700, background: '#dbeafe', color: '#1e40af', padding: '2px 8px', borderRadius: 4 }}>
-                    ⚡ Otomatis Looping
-                  </span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.8125rem', fontWeight: 700, color: '#1e40af', marginBottom: 6 }}>
+                  <CreditCard size={16} />
+                  <span>No. Kartu Akses Fisik (001 - 050):</span>
                 </div>
 
                 <div style={{
@@ -605,26 +592,20 @@ const SecurityDashboard = () => {
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                     <span style={{
                       padding: '2px 8px',
-                      background: verifyingGuest.category === 'magang' ? '#faf5ff' : (verifyingGuest.category === 'vendor' ? '#fefce8' : '#eff6ff'),
-                      color: verifyingGuest.category === 'magang' ? '#7e22ce' : (verifyingGuest.category === 'vendor' ? '#a16207' : '#1d4ed8'),
-                      border: verifyingGuest.category === 'magang' ? '1px solid #d8b4fe' : (verifyingGuest.category === 'vendor' ? '1px solid #fef08a' : '1px solid #bfdbfe'),
+                      background: verifyingGuest.category === 'magang' ? '#f8fafc' : (verifyingGuest.category === 'vendor' ? '#fefce8' : '#eff6ff'),
+                      color: verifyingGuest.category === 'magang' ? '#475569' : (verifyingGuest.category === 'vendor' ? '#92400e' : '#1d4ed8'),
+                      border: verifyingGuest.category === 'magang' ? '1px solid #cbd5e1' : (verifyingGuest.category === 'vendor' ? '1px solid #fde68a' : '1px solid #bfdbfe'),
                       borderRadius: 4,
                       fontSize: '0.75rem',
                       fontWeight: 600
                     }}>
-                      {verifyingGuest.category === 'magang' ? '🎓 Kartu Magang' : (verifyingGuest.category === 'vendor' ? '🔧 Kartu Vendor' : '👤 Kartu Tamu')}
+                      {verifyingGuest.category === 'magang' ? 'Kartu Magang' : (verifyingGuest.category === 'vendor' ? 'Kartu Vendor' : 'Kartu Tamu')}
                     </span>
                     <span style={{ fontFamily: 'monospace', fontSize: '1.125rem', letterSpacing: '0.05em' }}>
                       {verifyingGuest.card_number || '001'}
                     </span>
                   </div>
-                  <span style={{ fontSize: '0.75rem', color: '#059669', fontWeight: 600, display: 'flex', alignItems: 'center', gap: 4 }}>
-                    ✓ Terkunci Otomatis
-                  </span>
                 </div>
-                <span style={{ fontSize: '0.75rem', color: '#64748b', marginTop: 4, display: 'block' }}>
-                  *Nomor kartu telah dialokasikan otomatis oleh sistem (looping 001 - 050). Petugas security cukup menyerahkan kartu fisik bernomor <strong>{verifyingGuest.card_number || '001'}</strong>.
-                </span>
               </div>
 
               {/* 3. Penitipan ID checkbox + cek ulang dropdown */}
@@ -765,8 +746,8 @@ const SecurityDashboard = () => {
                 </div>
                 <div style={{ background: '#f8fafc', border: '1px solid #cbd5e1', padding: 10, borderRadius: 8 }}>
                   <div style={{ fontSize: '0.75rem', color: '#64748b' }}>Kategori Kunjungan:</div>
-                  <div style={{ fontWeight: 700, color: checkingOutGuest.category === 'magang' ? '#7e22ce' : (checkingOutGuest.category === 'vendor' ? '#a16207' : '#047857') }}>
-                    {checkingOutGuest.category === 'magang' ? '🎓 Anak Magang' : (checkingOutGuest.category === 'vendor' ? '🔧 Vendor / Kontraktor' : '👤 Tamu Umum')}
+                  <div style={{ fontWeight: 700, color: checkingOutGuest.category === 'magang' ? '#475569' : (checkingOutGuest.category === 'vendor' ? '#92400e' : '#047857') }}>
+                    {checkingOutGuest.category === 'magang' ? 'Anak Magang' : (checkingOutGuest.category === 'vendor' ? 'Vendor / Kontraktor' : 'Tamu Umum')}
                   </div>
                 </div>
               </div>
@@ -775,7 +756,7 @@ const SecurityDashboard = () => {
                 <div>
                   {checkingOutGuest.work_order_number && (
                     <div style={{ marginBottom: 10, fontSize: '0.75rem', color: '#92400e', background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 6, padding: '6px 10px', fontWeight: 600 }}>
-                      📋 No. SPK / Surat Tugas: <span style={{ fontFamily: 'monospace', fontWeight: 700 }}>{checkingOutGuest.work_order_number}</span>
+                      No. SPK / Surat Tugas: <span style={{ fontFamily: 'monospace', fontWeight: 700 }}>{checkingOutGuest.work_order_number}</span>
                     </div>
                   )}
 

@@ -412,9 +412,9 @@ const GuestList = () => {
               }}
             >
               <option value="all">Semua Kategori</option>
-              <option value="tamu">👤 Tamu Umum</option>
-              <option value="magang">🎓 Anak Magang / PKL</option>
-              <option value="vendor">🔧 Vendor / Kontraktor</option>
+              <option value="tamu">Tamu Umum</option>
+              <option value="magang">Anak Magang / PKL</option>
+              <option value="vendor">Vendor / Kontraktor</option>
             </select>
           </div>
 
@@ -485,7 +485,7 @@ const GuestList = () => {
                 borderRadius: 4,
                 fontWeight: 600
               }}>
-                {category === 'magang' ? '🎓 Anak Magang / PKL' : (category === 'vendor' ? '🔧 Vendor / Kontraktor' : '👤 Tamu Umum')}
+                {category === 'magang' ? 'Anak Magang / PKL' : (category === 'vendor' ? 'Vendor / Kontraktor' : 'Tamu Umum')}
               </span>
             )}
             {status !== 'all' && (
@@ -842,7 +842,7 @@ const GuestList = () => {
                   color: selectedGuest.category === 'magang' ? '#7e22ce' : '#047857',
                   border: selectedGuest.category === 'magang' ? '1px solid #d8b4fe' : '1px solid #a7f3d0'
                 }}>
-                  {selectedGuest.category === 'magang' ? '🎓 Magang / PKL' : '👤 Tamu Umum'}
+                  {selectedGuest.category === 'magang' ? 'Magang / PKL' : (selectedGuest.category === 'vendor' ? 'Vendor / Kontraktor' : 'Tamu Umum')}
                 </span>
                 <StatusBadge status={selectedGuest.status} />
               </div>
@@ -866,7 +866,7 @@ const GuestList = () => {
                   <CreditCard size={20} style={{ color: selectedGuest.card_number ? '#1d4ed8' : '#94a3b8' }} />
                   <div>
                     <div style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 600 }}>
-                      No. Kartu Akses / Visitor Badge {selectedGuest.category === 'magang' ? '(Kartu Magang)' : (selectedGuest.category === 'vendor' ? '(Kartu Vendor)' : '(Kartu Tamu)')}
+                      No. Kartu Akses {selectedGuest.category === 'magang' ? '(Magang)' : (selectedGuest.category === 'vendor' ? '(Vendor)' : '(Tamu)')}
                     </div>
                     <div style={{
                       fontFamily: 'monospace',
@@ -881,7 +881,7 @@ const GuestList = () => {
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                   <span style={{ fontSize: '0.75rem', color: '#047857', fontWeight: 600, background: '#f0fdf4', border: '1px solid #bbf7d0', padding: '4px 10px', borderRadius: 6 }}>
-                    {selectedGuest.card_number ? '✅ Kartu Aktif Digunakan (Otomatis Looping)' : '⚡ Nomor kartu otomatis saat verifikasi'}
+                    {selectedGuest.card_number ? 'Kartu Aktif Digunakan' : 'Ditentukan saat verifikasi'}
                   </span>
                 </div>
               </div>
@@ -936,11 +936,11 @@ const GuestList = () => {
                   <div style={{ gridColumn: '1 / -1', background: '#fffbeb', border: '1px solid #fde68a', padding: 14, borderRadius: 10 }}>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
                       <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#92400e' }}>
-                        📋 No. SPK / Surat Tugas / Surat Dinas:
+                        No. SPK / Surat Tugas:
                       </div>
                       {(selectedGuest.work_order_document_url || selectedGuest.has_work_order_document) && (
-                        <span style={{ fontSize: '0.6875rem', background: '#dcfce7', color: '#15803d', fontWeight: 700, padding: '2px 8px', borderRadius: 4, border: '1px solid #bbf7d0' }}>
-                          ✓ Dokumen Bukti Terlampir
+                        <span style={{ fontSize: '0.6875rem', background: '#dcfce7', color: '#15803d', fontWeight: 600, padding: '2px 8px', borderRadius: 4, border: '1px solid #bbf7d0' }}>
+                          Dokumen Terlampir
                         </span>
                       )}
                     </div>
@@ -1144,7 +1144,7 @@ const GuestList = () => {
                 {actionConfirm.guest?.category === 'vendor' && (
                   <div style={{ background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 8, padding: 12 }}>
                     <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#92400e', marginBottom: 2 }}>
-                      📋 No. SPK / Surat Tugas / Surat Dinas Vendor:
+                      No. SPK / Surat Tugas Vendor:
                     </div>
                     <div style={{ fontSize: '0.875rem', fontWeight: 700, color: '#78350f', fontFamily: 'monospace', marginBottom: 8 }}>
                       {actionConfirm.guest.work_order_number || '-'}
@@ -1174,16 +1174,11 @@ const GuestList = () => {
                     </div>
                   </div>
                 )}
-                {/* 1. Input / Validasi Lantai Tujuan oleh Security Lantai 11 */}
+                {/* 1. Lantai Tujuan */}
                 <div style={{ background: '#f8fafc', border: '1px solid #cbd5e1', padding: 12, borderRadius: 8 }}>
-                  <label style={{ fontSize: '0.8125rem', fontWeight: 700, color: '#0f172a', display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-                    <span style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#0369a1' }}>
-                      <Building2 size={16} style={{ color: '#0284c7' }} />
-                      <span>Lantai Tujuan:</span>
-                    </span>
-                    <span style={{ fontSize: '0.6875rem', fontWeight: 700, background: '#e0f2fe', color: '#0369a1', padding: '2px 8px', borderRadius: 4 }}>
-                      Petugas Security Lt. 11
-                    </span>
+                  <label style={{ fontSize: '0.8125rem', fontWeight: 700, color: '#0369a1', display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
+                    <Building2 size={16} style={{ color: '#0284c7' }} />
+                    <span>Lantai Tujuan:</span>
                   </label>
                   <select
                     className="form-select"
@@ -1195,21 +1190,13 @@ const GuestList = () => {
                     <option value="Lantai 15">Lantai 15</option>
                     <option value="Lantai 16">Lantai 16</option>
                   </select>
-                  <span style={{ fontSize: '0.75rem', color: '#64748b', marginTop: 4, display: 'block' }}>
-                    *Security lantai 11 yang memasukkan lantai tujuan dan memberikan kartu akses.
-                  </span>
                 </div>
 
-                {/* 2. Nomor Kartu Akses Fisik (Otomatis Looping 001 - 050 - Terkunci / Read-Only) */}
-                <div style={{ background: '#eff6ff', border: '1px solid #bfdbfe', padding: 14, borderRadius: 8 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-                    <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.8125rem', fontWeight: 700, color: '#1e40af' }}>
-                      <CreditCard size={16} />
-                      <span>No. Kartu Akses Fisik (001 - 050):</span>
-                    </span>
-                    <span style={{ fontSize: '0.6875rem', fontWeight: 700, background: '#dbeafe', color: '#1e40af', padding: '2px 8px', borderRadius: 4 }}>
-                      ⚡ Otomatis Looping
-                    </span>
+                {/* 2. Nomor Kartu Akses Fisik */}
+                <div style={{ background: '#eff6ff', border: '1px solid #bfdbfe', padding: 12, borderRadius: 8 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.8125rem', fontWeight: 700, color: '#1e40af', marginBottom: 8 }}>
+                    <CreditCard size={16} />
+                    <span>No. Kartu Akses Fisik (001 - 050):</span>
                   </div>
 
                   <div style={{
@@ -1227,27 +1214,20 @@ const GuestList = () => {
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                       <span style={{
                         padding: '3px 8px',
-                        background: actionConfirm.guest?.category === 'magang' ? '#faf5ff' : (actionConfirm.guest?.category === 'vendor' ? '#fefce8' : '#eff6ff'),
-                        color: actionConfirm.guest?.category === 'magang' ? '#7e22ce' : (actionConfirm.guest?.category === 'vendor' ? '#a16207' : '#1d4ed8'),
-                        border: actionConfirm.guest?.category === 'magang' ? '1px solid #d8b4fe' : (actionConfirm.guest?.category === 'vendor' ? '1px solid #fef08a' : '1px solid #bfdbfe'),
+                        background: actionConfirm.guest?.category === 'magang' ? '#f8fafc' : (actionConfirm.guest?.category === 'vendor' ? '#fefce8' : '#eff6ff'),
+                        color: actionConfirm.guest?.category === 'magang' ? '#475569' : (actionConfirm.guest?.category === 'vendor' ? '#92400e' : '#1d4ed8'),
+                        border: actionConfirm.guest?.category === 'magang' ? '1px solid #cbd5e1' : (actionConfirm.guest?.category === 'vendor' ? '1px solid #fde68a' : '1px solid #bfdbfe'),
                         borderRadius: 6,
                         fontSize: '0.8125rem',
                         fontWeight: 600
                       }}>
-                        {actionConfirm.guest?.category === 'magang' ? '🎓 Kartu Magang' : (actionConfirm.guest?.category === 'vendor' ? '🔧 Kartu Vendor' : '👤 Kartu Tamu')}
+                        {actionConfirm.guest?.category === 'magang' ? 'Kartu Magang' : (actionConfirm.guest?.category === 'vendor' ? 'Kartu Vendor' : 'Kartu Tamu')}
                       </span>
                       <span style={{ fontFamily: 'monospace', fontSize: '1.125rem', letterSpacing: '0.05em' }}>
-                        {actionConfirm.cardNumber || (actionConfirm.guest?.category === 'magang' ? '001' : (actionConfirm.guest?.category === 'vendor' ? '001' : '001'))}
+                        {actionConfirm.cardNumber || '001'}
                       </span>
                     </div>
-                    <span style={{ fontSize: '0.75rem', color: '#059669', fontWeight: 600, display: 'flex', alignItems: 'center', gap: 4 }}>
-                      ✓ Terkunci Otomatis
-                    </span>
                   </div>
-
-                  <span style={{ fontSize: '0.75rem', color: '#64748b', marginTop: 8, display: 'block' }}>
-                    *Nomor kartu telah dialokasikan otomatis oleh sistem (looping 001 - 050). Petugas security cukup menyerahkan kartu fisik bernomor <strong>{actionConfirm.cardNumber}</strong>.
-                  </span>
                 </div>
 
                 <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', padding: 12, borderRadius: 8 }}>
@@ -1350,7 +1330,7 @@ const GuestList = () => {
               <div style={{ marginTop: 12 }}>
                 {actionConfirm.guest?.work_order_number && (
                   <div style={{ marginBottom: 10, fontSize: '0.75rem', color: '#92400e', background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 6, padding: '6px 10px', fontWeight: 600 }}>
-                    📋 No. SPK / Surat Tugas: <span style={{ fontFamily: 'monospace', fontWeight: 700 }}>{actionConfirm.guest.work_order_number}</span>
+                    No. SPK / Surat Tugas: <span style={{ fontFamily: 'monospace', fontWeight: 700 }}>{actionConfirm.guest.work_order_number}</span>
                   </div>
                 )}
 

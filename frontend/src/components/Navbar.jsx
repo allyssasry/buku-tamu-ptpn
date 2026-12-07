@@ -57,35 +57,33 @@ const Navbar = ({ onToggleSidebar }) => {
         </div>
       </div>
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-        {/* Live system health status badge */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
         <div style={{
           display: 'flex',
           alignItems: 'center',
           gap: 6,
-          padding: '4px 12px',
-          background: '#ecfdf5',
-          border: '1px solid #a7f3d0',
-          borderRadius: 'var(--radius-full)',
+          padding: '4px 10px',
+          background: '#f8fafc',
+          border: '1px solid #e2e8f0',
+          borderRadius: 'var(--radius-md)',
           fontSize: '0.75rem',
-          color: '#047857',
-          fontWeight: 600
+          color: '#334155',
+          fontWeight: 500
         }}>
-          <span style={{ width: 7, height: 7, borderRadius: '50%', background: '#059669', boxShadow: '0 0 6px #059669' }}></span>
-          <span>Database Cloud & API Terhubung</span>
+          <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#059669' }}></span>
+          <span>Terhubung</span>
         </div>
 
-        {/* Role Pill */}
         <div style={{
-          padding: '4px 12px',
-          background: '#ecfdf5',
-          border: '1px solid #a7f3d0',
-          borderRadius: 'var(--radius-full)',
+          padding: '4px 10px',
+          background: '#f0fdf4',
+          border: '1px solid #bbf7d0',
+          borderRadius: 'var(--radius-md)',
           fontSize: '0.75rem',
-          fontWeight: 700,
+          fontWeight: 600,
           color: '#047857',
           textTransform: 'uppercase',
-          letterSpacing: '0.04em'
+          letterSpacing: '0.03em'
         }}>
           {user?.role || 'Guest'}
         </div>

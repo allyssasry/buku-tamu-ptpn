@@ -9,10 +9,9 @@ import {
   ShieldCheck,
   AlertTriangle,
   Briefcase,
-  Sparkles,
+  TrendingUp,
   BarChart3,
   Eye,
-  FileCheck2,
   Clock,
   Wrench
 } from 'lucide-react';
@@ -52,7 +51,7 @@ const PimpinanDashboard = () => {
   if (loading) {
     return (
       <div style={{ padding: 60, textAlign: 'center', color: 'var(--text-secondary)' }}>
-        Memuat Dashboard Eksekutif Monitoring Pimpinan...
+        Memuat data dashboard...
       </div>
     );
   }
@@ -61,39 +60,30 @@ const PimpinanDashboard = () => {
 
   return (
     <div>
-      {/* Executive Welcome Banner */}
+      {/* Header */}
       <div style={{
-        background: 'linear-gradient(135deg, #f0fdf4 0%, #ffffff 100%)',
-        border: '1px solid #bbf7d0',
-        borderRadius: 'var(--radius-lg)',
-        padding: '24px 28px',
-        marginBottom: 28,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
         flexWrap: 'wrap',
         gap: 16,
-        boxShadow: '0 2px 4px rgba(0,0,0,0.02)'
+        marginBottom: 24
       }}>
         <div>
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '4px 10px', background: '#ecfdf5', border: '1px solid #a7f3d0', borderRadius: 20, fontSize: '0.75rem', color: '#047857', fontWeight: 600, marginBottom: 8 }}>
-            <FileCheck2 size={13} />
-            <span>Executive Read-Only Monitoring View</span>
-          </div>
-          <h1 style={{ fontFamily: 'var(--font-heading)', fontSize: '1.625rem', fontWeight: 700, color: '#0f172a' }}>
-            Portal Pemantauan Direksi & Pimpinan Holding
+          <h1 style={{ fontFamily: 'var(--font-heading)', fontSize: '1.5rem', fontWeight: 700, color: '#0f172a' }}>
+            Dashboard Pimpinan
           </h1>
-          <p style={{ fontSize: '0.875rem', color: '#475569' }}>
-            Pantau arus tamu VIP/korporasi, kondisi keamanan tiap lantai, dan ringkasan kepatuhan protokol gedung.
+          <p style={{ fontSize: '0.875rem', color: '#64748b' }}>
+            Pemantauan kunjungan tamu dan keamanan gedung
           </p>
         </div>
 
         <div style={{ display: 'flex', gap: 10 }}>
-          <Link to="/ai-analysis" className="btn btn-primary" style={{ background: 'linear-gradient(135deg, #7c3aed, #4f46e5)' }}>
-            <Sparkles size={16} />
-            <span>Buka Analisis AI</span>
+          <Link to="/ai-analysis" className="btn btn-secondary">
+            <TrendingUp size={16} />
+            <span>Analisis Kunjungan</span>
           </Link>
-          <Link to="/reports" className="btn btn-secondary">
+          <Link to="/reports" className="btn btn-primary">
             <BarChart3 size={16} />
             <span>Rekap & Laporan</span>
           </Link>

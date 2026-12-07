@@ -9,7 +9,7 @@ import {
   Building,
   Building2,
   BarChart3,
-  Sparkles,
+  TrendingUp,
   UserCog,
   LogOut,
   History,
@@ -138,8 +138,8 @@ const Sidebar = ({ mobileOpen = false, onClose }) => {
             </NavLink>
 
             <NavLink to="/ai-analysis" style={navItemStyle}>
-              <Sparkles size={18} style={{ color: '#7c3aed' }} />
-              <span style={{ color: '#6d28d9' }}>AI Analysis System</span>
+              <TrendingUp size={18} />
+              <span>Analisis & Ringkasan</span>
             </NavLink>
           </>
         )}

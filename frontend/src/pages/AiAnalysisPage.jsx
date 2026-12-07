@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import api from '../api/client';
 import jsPDF from 'jspdf';
 import {
-  Sparkles,
+  TrendingUp,
   Users,
   ShieldCheck,
   Lightbulb,
@@ -64,13 +64,13 @@ const AiAnalysisPage = () => {
     if (!result) return;
     const doc = new jsPDF();
     doc.setFontSize(16);
-    doc.text("HOLDING MONITORING SYSTEM - AI ANALYSIS REPORT", 14, 20);
+    doc.text("BUKU TAMU GEDUNG HOLDING - LAPORAN ANALISIS KUNJUNGAN", 14, 20);
     doc.setFontSize(10);
     doc.text(`Periode Analisis: ${result.period?.start_label} s/d ${result.period?.end_label}`, 14, 28);
     doc.text(`Tanggal Generate: ${new Date().toLocaleString('id-ID')}`, 14, 34);
 
     doc.setFontSize(12);
-    doc.text("1. RINGKASAN EKSEKUTIF (EXECUTIVE SUMMARY)", 14, 46);
+    doc.text("1. RINGKASAN PERIODE", 14, 46);
     doc.setFontSize(9);
     const splitSummary = doc.splitTextToSize(result.narrative?.summary || '', 180);
     doc.text(splitSummary, 14, 54);
@@ -88,7 +88,7 @@ const AiAnalysisPage = () => {
     doc.text(`• Total Security Check: ${result.security_analysis?.total_checks} kali (Aman: ${result.security_analysis?.status_aman}, Perlu Perhatian: ${result.security_analysis?.status_perlu_perhatian}, Insiden: ${result.security_analysis?.status_insiden})`, 14, y); y += 8;
 
     doc.setFontSize(12);
-    doc.text("3. STRATEGIC INSIGHTS", 14, y);
+    doc.text("3. POIN TEMUAN UTAMA", 14, y);
     y += 8;
     doc.setFontSize(9);
     result.narrative?.insights?.forEach(ins => {
@@ -99,7 +99,7 @@ const AiAnalysisPage = () => {
 
     y += 4;
     doc.setFontSize(12);
-    doc.text("4. REKOMENDASI TINDAKAN OPERASIONAL", 14, y);
+    doc.text("4. REKOMENDASI TINDAK LANJUT", 14, y);
     y += 8;
     doc.setFontSize(9);
     result.narrative?.recommendations?.forEach(rec => {
@@ -124,24 +124,23 @@ const AiAnalysisPage = () => {
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
           <div style={{
-            width: 48,
-            height: 48,
-            borderRadius: 14,
-            background: 'linear-gradient(135deg, #059669, #047857)',
+            width: 44,
+            height: 44,
+            borderRadius: 10,
+            background: '#047857',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
             color: '#ffffff',
-            boxShadow: '0 8px 20px rgba(5, 150, 105, 0.25)'
           }}>
-            <Sparkles size={24} />
+            <TrendingUp size={22} />
           </div>
           <div>
-            <h1 style={{ fontFamily: 'var(--font-heading)', fontSize: '1.625rem', fontWeight: 700, color: '#0f172a' }}>
-              AI Intelligence Analysis System
+            <h1 style={{ fontFamily: 'var(--font-heading)', fontSize: '1.5rem', fontWeight: 700, color: '#0f172a' }}>
+              Analisis Kunjungan & Keamanan
             </h1>
             <p style={{ fontSize: '0.875rem', color: '#64748b' }}>
-              Analisis Komprehensif Berbasis Data Riil Database Cloud • Executive Insights & Rekomendasi
+              Ringkasan statistik tamu, kondisi patroli, dan catatan operasional berdasarkan periode
             </p>
           </div>
         </div>
@@ -149,7 +148,7 @@ const AiAnalysisPage = () => {
         {result && (
           <button onClick={exportPdfReport} className="btn btn-secondary btn-sm" style={{ color: '#dc2626', borderColor: '#fecaca', background: '#fef2f2' }}>
             <FileText size={16} />
-            <span>Download Laporan AI (PDF)</span>
+            <span>Unduh Laporan (PDF)</span>
           </button>
         )}
       </div>
@@ -203,36 +202,31 @@ const AiAnalysisPage = () => {
           <button
             type="submit"
             className="btn btn-primary"
-            style={{
-              padding: '11px 24px',
-              background: 'linear-gradient(135deg, #059669, #047857)',
-              boxShadow: '0 4px 15px rgba(5, 150, 105, 0.25)'
-            }}
+            style={{ padding: '10px 22px' }}
             disabled={loading}
           >
-            <Sparkles size={18} />
-            <span>{loading ? 'Menganalisis Data Cloud...' : 'Jalankan AI Analysis'}</span>
+            <TrendingUp size={18} />
+            <span>{loading ? 'Memproses Analisis...' : 'Buat Analisis'}</span>
           </button>
         </form>
       </div>
 
       {/* Analysis Results View */}
       {result && (
-        <div style={{ animation: 'fadeIn 0.3s ease' }}>
-          {/* Executive Summary Narrative Card */}
+        <div>
+          {/* Summary Card */}
           <div className="glass-card" style={{
             marginBottom: 24,
-            background: 'linear-gradient(135deg, #f0fdf4 0%, #ecfdf5 100%)',
-            border: '1px solid #bbf7d0',
-            boxShadow: '0 4px 15px rgba(5, 150, 105, 0.08)'
+            background: '#f8fafc',
+            border: '1px solid #cbd5e1',
           }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
-              <Sparkles size={20} style={{ color: '#059669' }} />
-              <h3 style={{ fontSize: '1.125rem', fontWeight: 700, color: '#065f46' }}>
-                Ringkasan Eksekutif AI ({result.period?.start_label} — {result.period?.end_label})
+              <TrendingUp size={20} style={{ color: '#047857' }} />
+              <h3 style={{ fontSize: '1.125rem', fontWeight: 700, color: '#0f172a' }}>
+                Ringkasan Periode ({result.period?.start_label} — {result.period?.end_label})
               </h3>
             </div>
-            <p style={{ fontSize: '1rem', lineHeight: 1.7, color: '#0f172a' }}>
+            <p style={{ fontSize: '0.9375rem', lineHeight: 1.7, color: '#334155' }}>
               {result.narrative?.summary}
             </p>
           </div>
@@ -244,7 +238,7 @@ const AiAnalysisPage = () => {
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16, borderBottom: '1px solid #f1f5f9', paddingBottom: 10 }}>
                 <Users size={20} style={{ color: '#059669' }} />
                 <h3 style={{ fontSize: '1.0625rem', fontWeight: 600, color: '#0f172a' }}>
-                  Analisis Data Tamu (Database Cloud)
+                  Rekapitulasi Data Tamu
                 </h3>
               </div>
 
@@ -399,7 +393,7 @@ const AiAnalysisPage = () => {
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16 }}>
                 <Lightbulb size={20} style={{ color: '#d97706' }} />
                 <h3 style={{ fontSize: '1.125rem', fontWeight: 600, color: '#b45309' }}>
-                  Strategic Insights
+                  Poin Temuan Utama
                 </h3>
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>

@@ -12,7 +12,6 @@ import {
   AlertCircle,
   Briefcase,
   TrendingUp,
-  Sparkles,
   BarChart2,
   Eye,
   Calendar,
@@ -255,20 +254,20 @@ const AdminDashboard = () => {
         marginBottom: 28
       }}>
         <div>
-          <h1 style={{ fontFamily: 'var(--font-heading)', fontSize: '1.625rem', fontWeight: 700, color: '#0f172a' }}>
-            Executive Monitoring Dashboard
+          <h1 style={{ fontFamily: 'var(--font-heading)', fontSize: '1.5rem', fontWeight: 700, color: '#0f172a' }}>
+            Dashboard Admin
           </h1>
           <p style={{ fontSize: '0.875rem', color: '#64748b' }}>
-            Holding Security & Corporate Visitor Intelligence
+            Pemantauan Kunjungan Tamu & Keamanan Gedung Holding
           </p>
         </div>
 
         <div style={{ display: 'flex', gap: 10 }}>
-          <Link to="/ai-analysis" className="btn btn-primary" style={{ background: 'linear-gradient(135deg, #7c3aed, #4f46e5)' }}>
-            <Sparkles size={16} />
-            <span>AI Analysis Insights</span>
+          <Link to="/ai-analysis" className="btn btn-secondary">
+            <TrendingUp size={16} />
+            <span>Analisis Kunjungan</span>
           </Link>
-          <Link to="/reports" className="btn btn-secondary">
+          <Link to="/reports" className="btn btn-primary">
             <BarChart2 size={16} />
             <span>Laporan Lengkap</span>
           </Link>
@@ -276,15 +275,10 @@ const AdminDashboard = () => {
       </div>
 
       {/* SECTION 1: STATISTIK TAMU */}
-      <div style={{ marginBottom: 12, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <Users size={18} style={{ color: '#059669' }} />
-          <span style={{ fontSize: '0.875rem', fontWeight: 700, textTransform: 'uppercase', color: '#475569', letterSpacing: '0.04em' }}>
-            Statistik Buku Tamu
-          </span>
-        </div>
-        <span style={{ fontSize: '0.75rem', color: '#94a3b8', fontStyle: 'italic' }}>
-          *Klik setiap kotak untuk melihat daftar data lengkap
+      <div style={{ marginBottom: 12, display: 'flex', alignItems: 'center', gap: 8 }}>
+        <Users size={18} style={{ color: '#059669' }} />
+        <span style={{ fontSize: '0.875rem', fontWeight: 700, textTransform: 'uppercase', color: '#475569', letterSpacing: '0.04em' }}>
+          Statistik Buku Tamu
         </span>
       </div>
 
@@ -329,15 +323,10 @@ const AdminDashboard = () => {
       </div>
 
       {/* SECTION: MONITORING TAMU VENDOR & KONTRAKTOR */}
-      <div style={{ marginBottom: 12, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <Wrench size={18} style={{ color: '#d97706' }} />
-          <span style={{ fontSize: '0.875rem', fontWeight: 700, textTransform: 'uppercase', color: '#b45309', letterSpacing: '0.04em' }}>
-            Monitoring Tamu Vendor & Kontraktor
-          </span>
-        </div>
-        <span style={{ fontSize: '0.75rem', color: '#94a3b8', fontStyle: 'italic' }}>
-          *Pantau vendor yang sedang masuk, per minggu, dan per bulan (klik kotak untuk detail)
+      <div style={{ marginBottom: 12, display: 'flex', alignItems: 'center', gap: 8 }}>
+        <Wrench size={18} style={{ color: '#b45309' }} />
+        <span style={{ fontSize: '0.875rem', fontWeight: 700, textTransform: 'uppercase', color: '#475569', letterSpacing: '0.04em' }}>
+          Tamu Vendor & Kontraktor
         </span>
       </div>
 
@@ -381,16 +370,11 @@ const AdminDashboard = () => {
         />
       </div>
 
-      {/* SECTION: MONITORING KUNJUNGAN PER LANTAI (HOLDING TOWER) */}
-      <div style={{ marginBottom: 12, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <Building2 size={18} style={{ color: '#0284c7' }} />
-          <span style={{ fontSize: '0.875rem', fontWeight: 700, textTransform: 'uppercase', color: '#0369a1', letterSpacing: '0.04em' }}>
-            Monitoring Kunjungan Per Lantai (Holding Tower)
-          </span>
-        </div>
-        <span style={{ fontSize: '0.75rem', color: '#94a3b8', fontStyle: 'italic' }}>
-          *Klik kotak lantai untuk melihat rekap & rincian daftar tamu
+      {/* SECTION: MONITORING KUNJUNGAN PER LANTAI */}
+      <div style={{ marginBottom: 12, display: 'flex', alignItems: 'center', gap: 8 }}>
+        <Building2 size={18} style={{ color: '#0369a1' }} />
+        <span style={{ fontSize: '0.875rem', fontWeight: 700, textTransform: 'uppercase', color: '#475569', letterSpacing: '0.04em' }}>
+          Kunjungan Per Lantai
         </span>
       </div>
 
@@ -441,15 +425,10 @@ const AdminDashboard = () => {
       </div>
 
       {/* SECTION: MONITORING KUNJUNGAN PER DIVISI & DIREKSI */}
-      <div style={{ marginBottom: 12, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <Briefcase size={18} style={{ color: '#7c3aed' }} />
-          <span style={{ fontSize: '0.875rem', fontWeight: 700, textTransform: 'uppercase', color: '#6d28d9', letterSpacing: '0.04em' }}>
-            Monitoring Kunjungan Per Divisi & Direksi
-          </span>
-        </div>
-        <span style={{ fontSize: '0.75rem', color: '#94a3b8', fontStyle: 'italic' }}>
-          *Klik kotak divisi untuk melihat daftar tamu dan agenda rapat
+      <div style={{ marginBottom: 12, display: 'flex', alignItems: 'center', gap: 8 }}>
+        <Briefcase size={18} style={{ color: '#475569' }} />
+        <span style={{ fontSize: '0.875rem', fontWeight: 700, textTransform: 'uppercase', color: '#475569', letterSpacing: '0.04em' }}>
+          Kunjungan Per Divisi & Direksi
         </span>
       </div>
 
@@ -470,7 +449,7 @@ const AdminDashboard = () => {
         <StatCard
           title="Divisi Transformasi Digital"
           value={key_divisions?.ti?.total || 0}
-          icon={Sparkles}
+          icon={Layers}
           color="blue"
           subtext={`${key_divisions?.ti?.currently_in || 0} aktif • ${key_divisions?.ti?.today || 0} hari ini`}
           onClick={() => handleCardClick('division', { division: 'Divisi Transformasi Digital' })}
@@ -971,15 +950,10 @@ const AdminDashboard = () => {
       </div>
 
       {/* SECTION 2: STATISTIK SECURITY */}
-      <div style={{ marginBottom: 12, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <ShieldCheck size={18} style={{ color: '#059669' }} />
-          <span style={{ fontSize: '0.875rem', fontWeight: 700, textTransform: 'uppercase', color: '#475569', letterSpacing: '0.04em' }}>
-            Statistik Monitoring Keamanan (Security Book)
-          </span>
-        </div>
-        <span style={{ fontSize: '0.75rem', color: '#94a3b8', fontStyle: 'italic' }}>
-          *Klik setiap kotak untuk melihat rincian patroli & inspeksi
+      <div style={{ marginBottom: 12, display: 'flex', alignItems: 'center', gap: 8 }}>
+        <ShieldCheck size={18} style={{ color: '#059669' }} />
+        <span style={{ fontSize: '0.875rem', fontWeight: 700, textTransform: 'uppercase', color: '#475569', letterSpacing: '0.04em' }}>
+          Monitoring Keamanan (Security Book)
         </span>
       </div>
 
@@ -1216,14 +1190,14 @@ const AdminDashboard = () => {
                       <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginTop: 2 }}>
                         <span style={{
                           fontSize: '0.6875rem',
-                          fontWeight: 700,
-                          padding: '1px 5px',
+                          fontWeight: 600,
+                          padding: '1px 6px',
                           borderRadius: 4,
-                          background: g.category === 'magang' ? '#faf5ff' : '#f0fdf4',
-                          color: g.category === 'magang' ? '#7c3aed' : '#059669',
-                          border: `1px solid ${g.category === 'magang' ? '#ddd6fe' : '#bbf7d0'}`
+                          background: g.category === 'magang' ? '#f8fafc' : (g.category === 'vendor' ? '#fefce8' : '#f0fdf4'),
+                          color: g.category === 'magang' ? '#475569' : (g.category === 'vendor' ? '#92400e' : '#047857'),
+                          border: `1px solid ${g.category === 'magang' ? '#cbd5e1' : (g.category === 'vendor' ? '#fde68a' : '#bbf7d0')}`
                         }}>
-                          {g.category === 'magang' ? '🎓 Magang' : '👤 Tamu'}
+                          {g.category === 'magang' ? 'Magang' : (g.category === 'vendor' ? 'Vendor' : 'Tamu')}
                         </span>
                       </div>
                     </td>
@@ -1366,18 +1340,17 @@ const AdminDashboard = () => {
             <div className="modal-header" style={{ background: '#f8fafc', padding: '18px 24px', borderBottom: '1px solid #e2e8f0' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                 <div style={{
-                  width: 44,
-                  height: 44,
-                  borderRadius: 12,
-                  background: 'linear-gradient(135deg, #059669, #047857)',
+                  width: 40,
+                  height: 40,
+                  borderRadius: 10,
+                  background: '#047857',
                   color: '#ffffff',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  boxShadow: '0 4px 12px rgba(5, 150, 105, 0.25)',
                   flexShrink: 0
                 }}>
-                  <BarChart2 size={22} />
+                  <BarChart2 size={20} />
                 </div>
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -1433,7 +1406,7 @@ const AdminDashboard = () => {
                   <div style={{ fontSize: '1.125rem', fontWeight: 600, marginBottom: 8, color: '#0f172a' }}>
                     Memuat Rincian Data...
                   </div>
-                  <p style={{ fontSize: '0.875rem' }}>Mengambil informasi data secara real-time dari database holding.</p>
+                  <p style={{ fontSize: '0.875rem' }}>Sedang mengambil data dari server.</p>
                 </div>
               ) : (
                 <>
@@ -1541,11 +1514,11 @@ const AdminDashboard = () => {
                                         fontWeight: 700,
                                         padding: '1px 6px',
                                         borderRadius: 4,
-                                        background: g.category === 'magang' ? '#faf5ff' : (g.category === 'vendor' ? '#fefce8' : '#f0fdf4'),
-                                        color: g.category === 'magang' ? '#7c3aed' : (g.category === 'vendor' ? '#a16207' : '#059669'),
-                                        border: `1px solid ${g.category === 'magang' ? '#ddd6fe' : (g.category === 'vendor' ? '#fde68a' : '#bbf7d0')}`
+                                        background: g.category === 'magang' ? '#f8fafc' : (g.category === 'vendor' ? '#fefce8' : '#f0fdf4'),
+                                        color: g.category === 'magang' ? '#475569' : (g.category === 'vendor' ? '#92400e' : '#047857'),
+                                        border: `1px solid ${g.category === 'magang' ? '#cbd5e1' : (g.category === 'vendor' ? '#fde68a' : '#bbf7d0')}`
                                       }}>
-                                        {g.category === 'magang' ? '🎓 Magang / PKL' : (g.category === 'vendor' ? '🔧 Vendor / Kontraktor' : '👤 Tamu Umum')}
+                                        {g.category === 'magang' ? 'Magang / PKL' : (g.category === 'vendor' ? 'Vendor' : 'Tamu Umum')}
                                       </span>
                                       <span style={{ fontSize: '0.75rem', color: '#64748b' }}>{g.identity_type}</span>
                                     </div>

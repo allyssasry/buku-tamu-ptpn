@@ -206,11 +206,11 @@ const ReportsPage = () => {
         marginBottom: 24
       }}>
         <div>
-          <h1 style={{ fontFamily: 'var(--font-heading)', fontSize: '1.625rem', fontWeight: 700, color: '#0f172a' }}>
-            Rekap Data & Laporan Holding
+          <h1 style={{ fontFamily: 'var(--font-heading)', fontSize: '1.5rem', fontWeight: 700, color: '#0f172a' }}>
+            Rekap & Laporan
           </h1>
           <p style={{ fontSize: '0.875rem', color: '#64748b' }}>
-            Rekap Harian, Mingguan, Bulanan Kunjungan Tamu dan Patroli Keamanan
+            Rekap Harian, Mingguan, dan Bulanan Kunjungan Tamu serta Patroli Keamanan
           </p>
         </div>
 
@@ -303,10 +303,10 @@ const ReportsPage = () => {
                   background: categoryFilter === 'magang' ? '#faf5ff' : (categoryFilter === 'tamu' ? '#f0fdf4' : undefined)
                 }}
               >
-                <option value="all">Semua Kategori (Tamu, Magang & Vendor)</option>
-                <option value="tamu">👤 Tamu Umum</option>
-                <option value="magang">🎓 Anak Magang / PKL</option>
-                <option value="vendor">🔧 Vendor / Kontraktor</option>
+                <option value="all">Semua Kategori</option>
+                <option value="tamu">Tamu Umum</option>
+                <option value="magang">Anak Magang / PKL</option>
+                <option value="vendor">Vendor / Kontraktor</option>
               </select>
             </div>
           )}

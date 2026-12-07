@@ -1,57 +1,48 @@
 import React, { useState } from 'react';
-import { ArrowUpRight } from 'lucide-react';
 
-const StatCard = ({ title, value, icon: Icon, color = 'blue', subtext, trend, onClick }) => {
+const StatCard = ({ title, value, icon: Icon, color = 'blue', subtext, onClick }) => {
   const [isHovered, setIsHovered] = useState(false);
 
   const colorMap = {
     blue: {
       bg: '#ecfdf5',
-      text: '#059669',
+      text: '#047857',
       border: '#a7f3d0',
-      activeRing: 'rgba(5, 150, 105, 0.15)',
     },
     green: {
       bg: '#f0fdf4',
       text: '#15803d',
       border: '#bbf7d0',
-      activeRing: 'rgba(21, 128, 61, 0.15)',
     },
     amber: {
       bg: '#fffbeb',
-      text: '#d97706',
+      text: '#b45309',
       border: '#fde68a',
-      activeRing: 'rgba(217, 119, 6, 0.15)',
     },
     red: {
       bg: '#fef2f2',
       text: '#dc2626',
       border: '#fecaca',
-      activeRing: 'rgba(220, 38, 38, 0.15)',
     },
     purple: {
-      bg: '#faf5ff',
-      text: '#7c3aed',
-      border: '#ddd6fe',
-      activeRing: 'rgba(124, 58, 237, 0.15)',
+      bg: '#f8fafc',
+      text: '#475569',
+      border: '#cbd5e1',
     },
     indigo: {
-      bg: '#eef2ff',
-      text: '#4f46e5',
-      border: '#c7d2fe',
-      activeRing: 'rgba(79, 70, 229, 0.15)',
+      bg: '#f1f5f9',
+      text: '#334155',
+      border: '#cbd5e1',
     },
     sky: {
       bg: '#f0f9ff',
-      text: '#0284c7',
+      text: '#0369a1',
       border: '#bae6fd',
-      activeRing: 'rgba(2, 132, 199, 0.15)',
     },
     teal: {
       bg: '#f0fdfa',
-      text: '#0d9488',
+      text: '#0f766e',
       border: '#99f6e4',
-      activeRing: 'rgba(13, 148, 136, 0.15)',
     },
   };
 
@@ -73,13 +64,12 @@ const StatCard = ({ title, value, icon: Icon, color = 'blue', subtext, trend, on
         }
       }}
       style={{
-        borderColor: isHovered && isClickable ? scheme.border : '#e2e8f0',
+        borderColor: isHovered && isClickable ? '#94a3b8' : '#e2e8f0',
         cursor: isClickable ? 'pointer' : 'default',
-        transform: isHovered && isClickable ? 'translateY(-3px)' : 'translateY(0)',
         boxShadow: isHovered && isClickable
-          ? `0 10px 24px ${scheme.activeRing}, 0 2px 6px rgba(0,0,0,0.04)`
-          : '0 1px 3px rgba(0,0,0,0.02)',
-        transition: 'all 0.22s cubic-bezier(0.4, 0, 0.2, 1)',
+          ? '0 2px 8px rgba(15, 23, 42, 0.06)'
+          : '0 1px 2px rgba(15, 23, 42, 0.03)',
+        transition: 'border-color 0.15s ease, box-shadow 0.15s ease',
         position: 'relative',
         overflow: 'hidden',
         userSelect: 'none',
@@ -87,38 +77,17 @@ const StatCard = ({ title, value, icon: Icon, color = 'blue', subtext, trend, on
     >
       <div className="stat-card-header" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         <span className="stat-card-title" style={{ color: '#64748b', fontWeight: 600 }}>{title}</span>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          {isClickable && (
-            <span
-              style={{
-                fontSize: '0.6875rem',
-                fontWeight: 600,
-                color: isHovered ? scheme.text : '#94a3b8',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 2,
-                opacity: isHovered ? 1 : 0.6,
-                transition: 'all 0.2s ease',
-              }}
-            >
-              <span>Detail</span>
-              <ArrowUpRight size={13} style={{ transform: isHovered ? 'translate(1px, -1px)' : 'none', transition: 'transform 0.2s ease' }} />
-            </span>
-          )}
-          {Icon && (
-            <div
-              className="stat-card-icon"
-              style={{
-                background: scheme.bg,
-                color: scheme.text,
-                transform: isHovered && isClickable ? 'scale(1.08)' : 'scale(1)',
-                transition: 'transform 0.2s ease',
-              }}
-            >
-              <Icon size={18} />
-            </div>
-          )}
-        </div>
+        {Icon && (
+          <div
+            className="stat-card-icon"
+            style={{
+              background: scheme.bg,
+              color: scheme.text,
+            }}
+          >
+            <Icon size={18} />
+          </div>
+        )}
       </div>
       <div>
         <div className="stat-card-value" style={{ color: '#0f172a', fontWeight: 700 }}>{value}</div>

@@ -181,7 +181,6 @@ button, input, select, textarea {
 }
 
 .glass-card:hover {
-  box-shadow: 0 4px 6px -1px rgba(15, 23, 42, 0.07);
   border-color: #cbd5e1;
 }
 
@@ -410,8 +409,7 @@ button, input, select, textarea {
 }
 
 .stat-card:hover {
-  box-shadow: var(--shadow-md);
-  transform: translateY(-1px);
+  border-color: #cbd5e1;
 }
 
 .stat-card-header {
