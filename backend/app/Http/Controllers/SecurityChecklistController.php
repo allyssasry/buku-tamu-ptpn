@@ -605,6 +605,45 @@ class SecurityChecklistController extends Controller
         ]);
     }
 
+    public function destroy(Request $request, $id)
+    {
+        self::ensureChecklistSchema();
+
+        $user = $request->user();
+        if (!in_array($user->role, ['security', 'admin'], true)) {
+            return response()->json([
+                'message' => 'Hanya petugas security atau admin yang berwenang menghapus sesi pemeriksaan.'
+            ], 403);
+        }
+
+        $session = SecurityCheckSession::findOrFail($id);
+        $sessionId = $session->id;
+        $buildingName = $session->building_name;
+        $floor = $session->floor;
+        $shift = $session->shift;
+
+        DB::transaction(function () use ($session, $user, $sessionId, $buildingName, $floor, $shift) {
+            $itemIds = $session->items()->pluck('id');
+            if ($itemIds->isNotEmpty()) {
+                SecurityCheckPhoto::whereIn('check_item_id', $itemIds)->delete();
+                SecurityCheckItem::whereIn('id', $itemIds)->delete();
+            }
+
+            $session->delete();
+
+            AuditLog::log(
+                $user->id,
+                'DELETE_SECURITY_CHECKLIST',
+                'SECURITY_BOOK',
+                "Sesi checklist #{$sessionId} ({$buildingName} - {$floor}, Shift {$shift}) dihapus oleh {$user->name}."
+            );
+        });
+
+        return response()->json([
+            'message' => "Sesi pemeriksaan #{$sessionId} berhasil dihapus.",
+        ]);
+    }
+
     public function photo($photoId)
     {
         self::ensureChecklistSchema();

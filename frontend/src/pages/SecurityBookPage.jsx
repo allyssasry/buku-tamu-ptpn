@@ -4,6 +4,7 @@ import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import StatusBadge from '../components/StatusBadge';
 import CameraCapture from '../components/CameraCapture';
+import ConfirmationDialog from '../components/ConfirmationDialog';
 import ImageModal from '../components/ImageModal';
 import {
   ShieldCheck,
@@ -45,7 +46,8 @@ const getDefaultShift = () => {
 const ACTIVE_SESSION_STORAGE_KEY = 'active_security_checklist_id';
 
 const SecurityBookPage = () => {
-  const { user, isSecurity } = useAuth();
+  const { user, isSecurity, isAdmin } = useAuth();
+  const canDeleteSession = isSecurity || isAdmin;
   const [searchParams, setSearchParams] = useSearchParams();
 
   // View tab: 'sessions' (main checklist history + Add Check) | 'legacy' (old logs)
@@ -87,6 +89,8 @@ const SecurityBookPage = () => {
 
   // History session detail modal (Read-Only inspection for Admin, Pimpinan & Security)
   const [detailModal, setDetailModal] = useState({ isOpen: false, loading: false, session: null });
+  const [deleteDialog, setDeleteDialog] = useState({ isOpen: false, session: null });
+  const [deletingSession, setDeletingSession] = useState(false);
 
   // Legacy patrol logs state (preserved)
   const [logs, setLogs] = useState([]);
@@ -467,6 +471,43 @@ const SecurityBookPage = () => {
     }
   };
 
+  // Delete a checklist session permanently
+  const handleDeleteSession = async () => {
+    const target = deleteDialog.session;
+    if (!target) return;
+
+    setDeletingSession(true);
+    try {
+      await api.delete(`/security-checklists/${target.id}`);
+
+      const storedId = sessionStorage.getItem(ACTIVE_SESSION_STORAGE_KEY);
+      if (String(activeSession?.id) === String(target.id) || String(storedId) === String(target.id)) {
+        sessionStorage.removeItem(ACTIVE_SESSION_STORAGE_KEY);
+        setSearchParams((prev) => {
+          const next = new URLSearchParams(prev);
+          if (next.get('session') === String(target.id)) {
+            next.delete('session');
+          }
+          return next;
+        }, { replace: true });
+        setIsChecklistModalOpen(false);
+        setActiveSession(null);
+        setExpandedItemId(null);
+      }
+
+      if (String(detailModal.session?.id) === String(target.id)) {
+        setDetailModal({ isOpen: false, loading: false, session: null });
+      }
+
+      setDeleteDialog({ isOpen: false, session: null });
+      fetchHistorySessions();
+    } catch (err) {
+      alert(err.response?.data?.message || 'Gagal menghapus sesi pemeriksaan.');
+    } finally {
+      setDeletingSession(false);
+    }
+  };
+
   // Legacy filters helper
   const handleResetLegacyFilters = () => {
     setStatusFilter('all');
@@ -754,7 +795,7 @@ const SecurityBookPage = () => {
                           </span>
                         </td>
                         <td style={{ textAlign: 'right' }}>
-                          <div style={{ display: 'inline-flex', gap: 6 }}>
+                          <div style={{ display: 'inline-flex', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
                             {isSecurity && sess.status !== 'Selesai' && (
                               <button
                                 type="button"
@@ -773,6 +814,18 @@ const SecurityBookPage = () => {
                               <Eye size={13} />
                               <span>Lihat Detail</span>
                             </button>
+                            {canDeleteSession && (
+                              <button
+                                type="button"
+                                onClick={() => setDeleteDialog({ isOpen: true, session: sess })}
+                                className="btn btn-secondary btn-sm"
+                                style={{ color: '#dc2626', borderColor: '#fecaca', background: '#fef2f2' }}
+                                title="Hapus Sesi Pemeriksaan"
+                              >
+                                <Trash2 size={13} />
+                                <span>Hapus</span>
+                              </button>
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -1693,6 +1746,22 @@ const SecurityBookPage = () => {
         onClose={() => setPhotoModal({ isOpen: false, src: '', title: '' })}
         src={photoModal.src}
         title={photoModal.title}
+      />
+
+      {/* Delete Session Confirmation */}
+      <ConfirmationDialog
+        isOpen={deleteDialog.isOpen}
+        onClose={() => !deletingSession && setDeleteDialog({ isOpen: false, session: null })}
+        onConfirm={handleDeleteSession}
+        title="Hapus Sesi Pemeriksaan"
+        message={
+          deleteDialog.session
+            ? `Apakah Anda yakin ingin menghapus sesi #${deleteDialog.session.id} (${deleteDialog.session.building_name} — ${deleteDialog.session.floor}, Shift ${deleteDialog.session.shift})? Seluruh data checklist, uraian, dan foto pada sesi ini akan dihapus permanen.`
+            : ''
+        }
+        confirmType="danger"
+        confirmText="Hapus Sesi"
+        isLoading={deletingSession}
       />
     </div>
   );
