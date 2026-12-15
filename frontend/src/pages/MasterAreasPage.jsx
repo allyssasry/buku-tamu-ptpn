@@ -1,14 +1,18 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import api from '../api/client';
+import { useAuth } from '../context/AuthContext';
 import ConfirmationDialog from '../components/ConfirmationDialog';
-import { Building, Building2, Plus, Edit2, Trash2, CheckCircle2, XCircle, Search } from 'lucide-react';
+import { Building, Building2, Plus, Edit2, Trash2, CheckCircle2, XCircle, Search, AlertCircle, X } from 'lucide-react';
 
 const MasterAreasPage = () => {
+  const { isAdmin } = useAuth();
   const [areas, setAreas] = useState([]);
   const [buildings, setBuildings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [buildingFilter, setBuildingFilter] = useState('all');
+  const [selectedAreaIds, setSelectedAreaIds] = useState([]);
+  const selectAllCheckboxRef = useRef(null);
 
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -23,9 +27,11 @@ const MasterAreasPage = () => {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
-  // Delete State
-  const [deleteDialog, setDeleteDialog] = useState({ isOpen: false, area: null });
+  // Bulk Delete State
+  const [isBulkDeleteOpen, setIsBulkDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [deactivating, setDeactivating] = useState(false);
+  const [feedbackNotice, setFeedbackNotice] = useState(null);
 
   const fetchBuildings = async () => {
     try {
@@ -44,7 +50,8 @@ const MasterAreasPage = () => {
         building_id: buildingFilter !== 'all' ? buildingFilter : undefined,
       };
       const res = await api.get('/areas', { params });
-      setAreas(res.data);
+      setAreas(res.data || []);
+      setSelectedAreaIds([]);
     } catch (err) {
       console.error(err);
     } finally {
@@ -105,17 +112,88 @@ const MasterAreasPage = () => {
     }
   };
 
-  const handleDelete = async () => {
-    if (!deleteDialog.area) return;
+  const visibleAreaIds = areas.map((a) => a.id);
+  const selectedVisibleCount = visibleAreaIds.filter((id) => selectedAreaIds.includes(id)).length;
+  const isAllVisibleSelected = visibleAreaIds.length > 0 && selectedVisibleCount === visibleAreaIds.length;
+  const isSomeVisibleSelected = selectedVisibleCount > 0 && selectedVisibleCount < visibleAreaIds.length;
+
+  useEffect(() => {
+    if (selectAllCheckboxRef.current) {
+      selectAllCheckboxRef.current.indeterminate = isSomeVisibleSelected;
+    }
+  }, [isSomeVisibleSelected]);
+
+  const handleToggleSelectAll = () => {
+    if (!isAdmin || visibleAreaIds.length === 0) return;
+    if (isAllVisibleSelected) {
+      setSelectedAreaIds([]);
+    } else {
+      setSelectedAreaIds(visibleAreaIds);
+    }
+  };
+
+  const handleToggleSelectRow = (areaId) => {
+    if (!isAdmin) return;
+    setSelectedAreaIds((prev) =>
+      prev.includes(areaId) ? prev.filter((id) => id !== areaId) : [...prev, areaId]
+    );
+  };
+
+  const handleBulkDelete = async () => {
+    if (!isAdmin || selectedAreaIds.length === 0) return;
     setDeleting(true);
     try {
-      await api.delete(`/areas/${deleteDialog.area.id}`);
-      setDeleteDialog({ isOpen: false, area: null });
-      fetchAreas();
+      const res = await api.post('/areas/bulk-delete', { ids: selectedAreaIds });
+      const blocked = res.data?.blocked_areas || [];
+
+      setIsBulkDeleteOpen(false);
+      setSelectedAreaIds([]);
+      await fetchAreas();
+
+      setFeedbackNotice({
+        type: blocked.length > 0 ? 'warning' : 'success',
+        text: res.data?.message || 'Data area / ruangan terpilih berhasil dihapus.',
+        blockedAreas: blocked,
+      });
     } catch (err) {
-      alert(err.response?.data?.message || 'Gagal menghapus area.');
+      const data = err.response?.data || {};
+      const blocked = data.blocked_areas || [];
+
+      setIsBulkDeleteOpen(false);
+      setSelectedAreaIds([]);
+      setFeedbackNotice({
+        type: blocked.length > 0 ? 'warning' : 'error',
+        text: data.message || 'Gagal menghapus data area / ruangan yang dipilih.',
+        blockedAreas: blocked,
+      });
     } finally {
       setDeleting(false);
+    }
+  };
+
+  const handleDeactivateBlockedAreas = async () => {
+    const activeBlockedIds = (feedbackNotice?.blockedAreas || [])
+      .filter((a) => a.active)
+      .map((a) => a.id);
+
+    if (!isAdmin || activeBlockedIds.length === 0) return;
+    setDeactivating(true);
+    try {
+      const res = await api.post('/areas/bulk-deactivate', { ids: activeBlockedIds });
+      await fetchAreas();
+      setFeedbackNotice({
+        type: 'success',
+        text: res.data?.message || 'Area terpakai berhasil dinonaktifkan (soft delete).',
+        blockedAreas: [],
+      });
+    } catch (err) {
+      setFeedbackNotice({
+        type: 'error',
+        text: err.response?.data?.message || 'Gagal menonaktifkan area terpakai.',
+        blockedAreas: [],
+      });
+    } finally {
+      setDeactivating(false);
     }
   };
 
@@ -174,11 +252,160 @@ const MasterAreasPage = () => {
         </div>
       </div>
 
+      {/* Feedback Notification */}
+      {feedbackNotice && (
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'flex-start',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: 12,
+            padding: '12px 16px',
+            marginBottom: 14,
+            borderRadius: 10,
+            fontSize: '0.875rem',
+            background:
+              feedbackNotice.type === 'success'
+                ? '#ecfdf5'
+                : feedbackNotice.type === 'warning'
+                ? '#fffbeb'
+                : '#fef2f2',
+            color:
+              feedbackNotice.type === 'success'
+                ? '#047857'
+                : feedbackNotice.type === 'warning'
+                ? '#92400e'
+                : '#dc2626',
+            border: `1px solid ${
+              feedbackNotice.type === 'success'
+                ? '#a7f3d0'
+                : feedbackNotice.type === 'warning'
+                ? '#fde68a'
+                : '#fecaca'
+            }`,
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, flex: 1, minWidth: 240 }}>
+            {feedbackNotice.type === 'success' ? (
+              <CheckCircle2 size={18} style={{ flexShrink: 0, marginTop: 1 }} />
+            ) : (
+              <AlertCircle size={18} style={{ flexShrink: 0, marginTop: 1 }} />
+            )}
+            <div>
+              <div style={{ fontWeight: 600 }}>{feedbackNotice.text}</div>
+              {feedbackNotice.blockedAreas?.some((a) => a.active) && (
+                <div style={{ marginTop: 8, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                  <span style={{ fontSize: '0.8125rem' }}>
+                    Riwayat pemeriksaan lama tetap dipertahankan. Anda dapat menonaktifkan area tersebut sebagai pengganti hapus permanen:
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleDeactivateBlockedAreas}
+                    disabled={deactivating}
+                    className="btn btn-secondary btn-sm"
+                    style={{ borderColor: '#f59e0b', color: '#92400e', background: '#ffffff' }}
+                  >
+                    {deactivating ? 'Menonaktifkan...' : 'Nonaktifkan Area Terpakai'}
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setFeedbackNotice(null)}
+            style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: 'inherit', padding: 2 }}
+            aria-label="Tutup notifikasi"
+          >
+            <X size={16} />
+          </button>
+        </div>
+      )}
+
+      {/* Bulk Action Bar above Table */}
+      {isAdmin && (
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: 12,
+            padding: '10px 16px',
+            marginBottom: 12,
+            borderRadius: 10,
+            background: selectedAreaIds.length > 0 ? '#fef2f2' : '#ffffff',
+            border: `1px solid ${selectedAreaIds.length > 0 ? '#fecaca' : '#e2e8f0'}`,
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <span
+              style={{
+                fontSize: '0.8125rem',
+                fontWeight: 600,
+                padding: '3px 10px',
+                borderRadius: 6,
+                background: selectedAreaIds.length > 0 ? '#fee2e2' : '#f1f5f9',
+                color: selectedAreaIds.length > 0 ? '#b91c1c' : '#475569',
+              }}
+            >
+              {selectedAreaIds.length} Data Dipilih
+            </span>
+            {selectedAreaIds.length > 0 ? (
+              <button
+                type="button"
+                onClick={() => setSelectedAreaIds([])}
+                className="btn btn-secondary btn-sm"
+                style={{ fontSize: '0.75rem' }}
+              >
+                Batalkan Pilihan
+              </button>
+            ) : (
+              <span style={{ fontSize: '0.8125rem', color: '#64748b' }}>
+                Centang data area atau ruangan pada tabel untuk menghapus sekaligus.
+              </span>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setIsBulkDeleteOpen(true)}
+            disabled={selectedAreaIds.length === 0 || deleting}
+            className="btn btn-danger btn-sm"
+            style={{
+              opacity: selectedAreaIds.length === 0 || deleting ? 0.5 : 1,
+              cursor: selectedAreaIds.length === 0 || deleting ? 'not-allowed' : 'pointer',
+            }}
+          >
+            <Trash2 size={14} />
+            <span>
+              Hapus Terpilih
+              {selectedAreaIds.length > 0 ? ` (${selectedAreaIds.length})` : ''}
+            </span>
+          </button>
+        </div>
+      )}
+
       {/* Table */}
       <div className="table-container">
         <table className="custom-table">
           <thead>
             <tr>
+              {isAdmin && (
+                <th style={{ width: 44, textAlign: 'center' }}>
+                  <input
+                    ref={selectAllCheckboxRef}
+                    type="checkbox"
+                    checked={isAllVisibleSelected}
+                    onChange={handleToggleSelectAll}
+                    disabled={loading || areas.length === 0}
+                    aria-label="Pilih Semua"
+                    title="Pilih Semua data pada halaman ini"
+                    style={{ width: 16, height: 16, cursor: areas.length > 0 ? 'pointer' : 'not-allowed', accentColor: '#dc2626' }}
+                  />
+                </th>
+              )}
               <th style={{ width: 50 }}>No</th>
               <th>Nama Area / Ruangan</th>
               <th>Gedung</th>
@@ -191,70 +418,76 @@ const MasterAreasPage = () => {
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={7} style={{ textAlign: 'center', padding: 40, color: 'var(--text-muted)' }}>
+                <td colSpan={isAdmin ? 8 : 7} style={{ textAlign: 'center', padding: 40, color: 'var(--text-muted)' }}>
                   Memuat master area...
                 </td>
               </tr>
             ) : areas.length === 0 ? (
               <tr>
-                <td colSpan={7} style={{ textAlign: 'center', padding: 40, color: 'var(--text-muted)' }}>
+                <td colSpan={isAdmin ? 8 : 7} style={{ textAlign: 'center', padding: 40, color: 'var(--text-muted)' }}>
                   Belum ada area gedung yang terdaftar.
                 </td>
               </tr>
             ) : (
-              areas.map((area, idx) => (
-                <tr key={area.id}>
-                  <td style={{ fontWeight: 600, color: '#94a3b8' }}>{idx + 1}</td>
-                  <td style={{ fontWeight: 600, color: '#0f172a' }}>{area.name}</td>
-                  <td>
-                    <span style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 4,
-                      fontWeight: 600,
-                      fontSize: '0.8125rem',
-                      color: '#1e40af',
-                      background: '#eff6ff',
-                      padding: '2px 8px',
-                      borderRadius: 4
-                    }}>
-                      <Building2 size={13} style={{ color: '#2563eb' }} />
-                      <span>{area.building?.name || 'Graha Nusa Tiga'}</span>
-                    </span>
-                  </td>
-                  <td>
-                    <span style={{ color: '#0284c7', fontWeight: 600 }}>{area.floor}</span>
-                  </td>
-                  <td style={{ fontSize: '0.8125rem', color: '#475569' }}>{area.description || '-'}</td>
-                  <td>
-                    {area.active ? (
-                      <span className="badge badge-aman">Aktif</span>
-                    ) : (
-                      <span className="badge badge-selesai">Non-aktif</span>
+              areas.map((area, idx) => {
+                const isSelected = selectedAreaIds.includes(area.id);
+                return (
+                  <tr key={area.id} style={{ background: isSelected ? '#fef2f2' : undefined }}>
+                    {isAdmin && (
+                      <td style={{ textAlign: 'center' }}>
+                        <input
+                          type="checkbox"
+                          checked={isSelected}
+                          onChange={() => handleToggleSelectRow(area.id)}
+                          aria-label={`Pilih ${area.name}`}
+                          style={{ width: 16, height: 16, cursor: 'pointer', accentColor: '#dc2626' }}
+                        />
+                      </td>
                     )}
-                  </td>
-                  <td style={{ textAlign: 'right' }}>
-                    <div style={{ display: 'inline-flex', gap: 6 }}>
-                      <button
-                        onClick={() => handleOpenEdit(area)}
-                        className="btn btn-secondary btn-sm"
-                        style={{ padding: '5px 8px' }}
-                        title="Edit Area"
-                      >
-                        <Edit2 size={13} />
-                      </button>
-                      <button
-                        onClick={() => setDeleteDialog({ isOpen: true, area })}
-                        className="btn btn-secondary btn-sm"
-                        style={{ padding: '5px 8px', color: '#dc2626' }}
-                        title="Hapus Area"
-                      >
-                        <Trash2 size={13} />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))
+                    <td style={{ fontWeight: 600, color: '#94a3b8' }}>{idx + 1}</td>
+                    <td style={{ fontWeight: 600, color: '#0f172a' }}>{area.name}</td>
+                    <td>
+                      <span style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 4,
+                        fontWeight: 600,
+                        fontSize: '0.8125rem',
+                        color: '#1e40af',
+                        background: '#eff6ff',
+                        padding: '2px 8px',
+                        borderRadius: 4
+                      }}>
+                        <Building2 size={13} style={{ color: '#2563eb' }} />
+                        <span>{area.building?.name || 'Graha Nusa Tiga'}</span>
+                      </span>
+                    </td>
+                    <td>
+                      <span style={{ color: '#0284c7', fontWeight: 600 }}>{area.floor}</span>
+                    </td>
+                    <td style={{ fontSize: '0.8125rem', color: '#475569' }}>{area.description || '-'}</td>
+                    <td>
+                      {area.active ? (
+                        <span className="badge badge-aman">Aktif</span>
+                      ) : (
+                        <span className="badge badge-selesai">Non-aktif</span>
+                      )}
+                    </td>
+                    <td style={{ textAlign: 'right' }}>
+                      <div style={{ display: 'inline-flex', gap: 6 }}>
+                        <button
+                          onClick={() => handleOpenEdit(area)}
+                          className="btn btn-secondary btn-sm"
+                          style={{ padding: '5px 8px' }}
+                          title="Edit Area"
+                        >
+                          <Edit2 size={13} />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })
             )}
           </tbody>
         </table>
@@ -355,15 +588,15 @@ const MasterAreasPage = () => {
         </div>
       )}
 
-      {/* Delete Confirmation */}
+      {/* Bulk Delete Confirmation */}
       <ConfirmationDialog
-        isOpen={deleteDialog.isOpen}
-        onClose={() => setDeleteDialog({ isOpen: false, area: null })}
-        onConfirm={handleDelete}
-        title="Hapus Area Monitoring"
-        message={`Apakah Anda yakin ingin menghapus area "${deleteDialog.area?.name}"?`}
+        isOpen={isBulkDeleteOpen}
+        onClose={() => !deleting && setIsBulkDeleteOpen(false)}
+        onConfirm={handleBulkDelete}
+        title="Hapus Data Area / Ruangan?"
+        message={`Apakah Anda yakin ingin menghapus ${selectedAreaIds.length} data area atau ruangan yang dipilih? Data yang dihapus tidak dapat digunakan kembali.`}
         confirmType="danger"
-        confirmText="Hapus Permanen"
+        confirmText="Ya, Hapus"
         isLoading={deleting}
       />
     </div>

@@ -4,7 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Models\Area;
 use App\Models\AuditLog;
+use App\Models\SecurityCheckItem;
+use App\Models\SecurityLog;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class AreaController extends Controller
 {
@@ -113,7 +116,22 @@ class AreaController extends Controller
 
     public function destroy(Request $request, $id)
     {
+        if ($request->user()?->role !== 'admin') {
+            return response()->json([
+                'message' => 'Hanya Admin yang berwenang menghapus data Master Area.'
+            ], 403);
+        }
+
         $area = Area::findOrFail($id);
+        $hasLogs = SecurityLog::where('area_id', $area->id)->exists();
+        $hasChecklistItems = SecurityCheckItem::where('area_id', $area->id)->exists();
+
+        if ($hasLogs || $hasChecklistItems) {
+            return response()->json([
+                'message' => "Area \"{$area->name}\" ({$area->floor}) tidak dapat dihapus permanen karena sudah digunakan dalam riwayat pemeriksaan Security Book. Nonaktifkan area ini jika tidak lagi digunakan.",
+            ], 422);
+        }
+
         $name = $area->name;
         $area->delete();
 
@@ -125,5 +143,117 @@ class AreaController extends Controller
         );
 
         return response()->json(['message' => 'Area monitoring berhasil dihapus.']);
+    }
+
+    public function bulkDestroy(Request $request)
+    {
+        SecurityChecklistController::ensureChecklistSchema();
+
+        $user = $request->user();
+        if ($user?->role !== 'admin') {
+            return response()->json([
+                'message' => 'Hanya Admin yang berwenang menghapus data Master Area.'
+            ], 403);
+        }
+
+        $validated = $request->validate([
+            'ids' => 'required|array|min:1',
+            'ids.*' => 'integer|distinct|exists:areas,id',
+        ]);
+
+        $ids = array_values(array_unique(array_map('intval', $validated['ids'])));
+        $areas = Area::whereIn('id', $ids)->get();
+
+        // Check relation usage in both Daily Checklist & Legacy Security Logs
+        $usedByLogs = SecurityLog::whereIn('area_id', $ids)->pluck('area_id')->flip();
+        $usedByChecklists = SecurityCheckItem::whereIn('area_id', $ids)->pluck('area_id')->flip();
+
+        $deletableIds = [];
+        $deletableLabels = [];
+        $blockedAreas = [];
+
+        foreach ($areas as $area) {
+            $isUsed = $usedByLogs->has($area->id) || $usedByChecklists->has($area->id);
+            if ($isUsed) {
+                $blockedAreas[] = [
+                    'id' => $area->id,
+                    'name' => $area->name,
+                    'floor' => $area->floor,
+                    'active' => (bool) $area->active,
+                ];
+            } else {
+                $deletableIds[] = $area->id;
+                $deletableLabels[] = "{$area->name} ({$area->floor})";
+            }
+        }
+
+        $deletedCount = 0;
+        if (!empty($deletableIds)) {
+            $deletedCount = DB::transaction(function () use ($deletableIds, $deletableLabels, $user) {
+                $count = Area::whereIn('id', $deletableIds)->delete();
+                AuditLog::log(
+                    $user->id,
+                    'BULK_DELETE_AREA',
+                    'AREA',
+                    "{$count} area monitoring dihapus sekaligus oleh {$user->name}: " . implode(', ', $deletableLabels) . '.'
+                );
+                return $count;
+            });
+        }
+
+        $blockedCount = count($blockedAreas);
+        if ($deletedCount === 0 && $blockedCount > 0) {
+            $names = implode(', ', array_map(fn ($a) => "{$a['name']} ({$a['floor']})", $blockedAreas));
+            return response()->json([
+                'message' => "Penghapusan dicegah karena {$blockedCount} area masih digunakan pada riwayat pemeriksaan Security Book: {$names}.",
+                'deleted_count' => 0,
+                'deleted_ids' => [],
+                'blocked_areas' => $blockedAreas,
+            ], 422);
+        }
+
+        $message = "{$deletedCount} data area / ruangan berhasil dihapus permanen.";
+        if ($blockedCount > 0) {
+            $names = implode(', ', array_map(fn ($a) => "{$a['name']} ({$a['floor']})", $blockedAreas));
+            $message .= " Namun {$blockedCount} area tidak dapat dihapus karena masih memiliki riwayat pemeriksaan Security Book: {$names}.";
+        }
+
+        return response()->json([
+            'message' => $message,
+            'deleted_count' => $deletedCount,
+            'deleted_ids' => $deletableIds,
+            'blocked_areas' => $blockedAreas,
+        ]);
+    }
+
+    public function bulkDeactivate(Request $request)
+    {
+        $user = $request->user();
+        if ($user?->role !== 'admin') {
+            return response()->json([
+                'message' => 'Hanya Admin yang berwenang menonaktifkan data Master Area.'
+            ], 403);
+        }
+
+        $validated = $request->validate([
+            'ids' => 'required|array|min:1',
+            'ids.*' => 'integer|distinct|exists:areas,id',
+        ]);
+
+        $ids = array_values(array_unique(array_map('intval', $validated['ids'])));
+        $updated = Area::whereIn('id', $ids)->update(['active' => false]);
+
+        $areaNames = Area::whereIn('id', $ids)->get()->map(fn ($a) => "{$a->name} ({$a->floor})")->implode(', ');
+        AuditLog::log(
+            $user->id,
+            'BULK_DEACTIVATE_AREA',
+            'AREA',
+            "{$updated} area dinonaktifkan (soft delete) oleh {$user->name}: {$areaNames}."
+        );
+
+        return response()->json([
+            'message' => "{$updated} area berhasil dinonaktifkan (riwayat pemeriksaan Security Book tetap aman).",
+            'deactivated_count' => $updated,
+        ]);
     }
 }

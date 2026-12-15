@@ -65,6 +65,8 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Areas
     Route::post('/areas', [AreaController::class, 'store']);
+    Route::post('/areas/bulk-delete', [AreaController::class, 'bulkDestroy']);
+    Route::post('/areas/bulk-deactivate', [AreaController::class, 'bulkDeactivate']);
     Route::put('/areas/{id}', [AreaController::class, 'update']);
     Route::delete('/areas/{id}', [AreaController::class, 'destroy']);
 
