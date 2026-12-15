@@ -10,6 +10,8 @@ class BuildingController extends Controller
 {
     public function index(Request $request)
     {
+        SecurityChecklistController::ensureChecklistSchema();
+
         $query = Building::withCount('areas');
 
         if ($request->boolean('active_only', false)) {

@@ -1,8 +1,16 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Camera, Upload, RefreshCw, CheckCircle, X, AlertCircle } from 'lucide-react';
 
-const CameraCapture = ({ label, required = false, value, onChange, placeholderText = "Ambil foto atau upload gambar" }) => {
-  const [mode, setMode] = useState(value ? 'preview' : 'idle'); // 'idle' | 'camera' | 'preview'
+const CameraCapture = ({
+  label,
+  required = false,
+  value,
+  onChange,
+  placeholderText = "Ambil foto atau upload gambar",
+  resetAfterCapture = false,
+  multiple = false,
+}) => {
+  const [mode, setMode] = useState(value && !resetAfterCapture ? 'preview' : 'idle'); // 'idle' | 'camera' | 'preview'
   const [stream, setStream] = useState(null);
   const [cameraError, setCameraError] = useState(null);
   const videoRef = useRef(null);
@@ -106,45 +114,62 @@ const CameraCapture = ({ label, required = false, value, onChange, placeholderTe
     const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
 
     stopCamera();
-    setMode('preview');
+    if (resetAfterCapture) {
+      setMode('idle');
+    } else {
+      setMode('preview');
+    }
     onChange(dataUrl);
   };
 
-  const handleFileUpload = (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const compressImageFile = (file) =>
+    new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        const img = new Image();
+        img.onload = () => {
+          const maxDim = 800;
+          let width = img.width;
+          let height = img.height;
 
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const img = new Image();
-      img.onload = () => {
-        const maxDim = 800;
-        let width = img.width;
-        let height = img.height;
-
-        if (width > maxDim || height > maxDim) {
-          if (width > height) {
-            height = Math.round((height * maxDim) / width);
-            width = maxDim;
-          } else {
-            width = Math.round((width * maxDim) / height);
-            height = maxDim;
+          if (width > maxDim || height > maxDim) {
+            if (width > height) {
+              height = Math.round((height * maxDim) / width);
+              width = maxDim;
+            } else {
+              width = Math.round((width * maxDim) / height);
+              height = maxDim;
+            }
           }
-        }
 
-        const canvas = document.createElement('canvas');
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0, width, height);
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, width, height);
 
-        const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.8);
-        setMode('preview');
-        onChange(compressedDataUrl);
+          resolve(canvas.toDataURL('image/jpeg', 0.8));
+        };
+        img.src = event.target.result;
       };
-      img.src = event.target.result;
-    };
-    reader.readAsDataURL(file);
+      reader.readAsDataURL(file);
+    });
+
+  const handleFileUpload = async (e) => {
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
+
+    for (const file of files) {
+      const compressedDataUrl = await compressImageFile(file);
+      await onChange(compressedDataUrl);
+    }
+
+    if (resetAfterCapture) {
+      setMode('idle');
+    } else {
+      setMode('preview');
+    }
+    e.target.value = '';
   };
 
   const handleRetake = () => {
@@ -232,6 +257,7 @@ const CameraCapture = ({ label, required = false, value, onChange, placeholderTe
             ref={fileInputRef}
             type="file"
             accept="image/*"
+            multiple={multiple}
             style={{ display: 'none' }}
             onChange={handleFileUpload}
           />
@@ -287,7 +313,7 @@ const CameraCapture = ({ label, required = false, value, onChange, placeholderTe
       )}
 
       {/* Mode Preview: Show Captured Image with Retake */}
-      {(mode === 'preview' || (value && mode !== 'camera')) && (
+      {!resetAfterCapture && (mode === 'preview' || (value && mode !== 'camera')) && (
         <div style={{
           position: 'relative',
           borderRadius: 'var(--radius-md)',

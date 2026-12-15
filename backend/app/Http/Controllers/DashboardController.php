@@ -431,10 +431,27 @@ class DashboardController extends Controller
         ", [$today, $today, $today, $today])->first();
 
         $totalActiveAreasCount = DB::table('areas')->where('active', 1)->count();
-        $checkedAreasCount = DB::table('security_logs')
+        $legacyCheckedAreaIds = DB::table('security_logs')
             ->whereDate('checked_at', $today)
-            ->distinct()
-            ->count('area_id');
+            ->pluck('area_id')
+            ->toArray();
+
+        $checklistChecksToday = 0;
+        $checklistCheckedAreaIds = [];
+        if (\Illuminate\Support\Facades\Schema::hasTable('security_check_items')) {
+            $checklistChecksToday = DB::table('security_check_items')
+                ->where('is_checked', 1)
+                ->whereDate('checked_at', $today)
+                ->count();
+            $checklistCheckedAreaIds = DB::table('security_check_items')
+                ->where('is_checked', 1)
+                ->whereDate('checked_at', $today)
+                ->whereNotNull('area_id')
+                ->pluck('area_id')
+                ->toArray();
+        }
+
+        $checkedAreasCount = count(array_unique(array_merge($legacyCheckedAreaIds, $checklistCheckedAreaIds)));
         $uncheckedAreasCount = max(0, $totalActiveAreasCount - $checkedAreasCount);
 
         // Recent guests (lightweight select, stripping heavy data URLs before response)
@@ -500,7 +517,7 @@ class DashboardController extends Controller
                 'trend' => $sevenDaysTrend,
             ],
             'security_stats' => [
-                'checks_today' => (int) ($secSummary->checks_today ?? 0),
+                'checks_today' => (int) ($secSummary->checks_today ?? 0) + (int) $checklistChecksToday,
                 'total_areas' => (int) $totalActiveAreasCount,
                 'checked_areas_count' => (int) $checkedAreasCount,
                 'unchecked_areas_count' => (int) $uncheckedAreasCount,

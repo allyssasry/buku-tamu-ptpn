@@ -10,6 +10,8 @@ class AreaController extends Controller
 {
     public function index(Request $request)
     {
+        SecurityChecklistController::ensureChecklistSchema();
+
         // Auto-heal: Hubungkan area yang belum memiliki building_id ke gedung Graha Nusa Tiga
         $defaultBuildingId = \App\Models\Building::where('name', 'like', '%Graha Nusa Tiga%')->value('id') 
             ?: (\App\Models\Building::first()?->id ?: 1);

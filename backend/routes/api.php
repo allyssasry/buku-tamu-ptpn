@@ -8,6 +8,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\GuestController;
 use App\Http\Controllers\IdentityDepositController;
 use App\Http\Controllers\ReportController;
+use App\Http\Controllers\SecurityChecklistController;
 use App\Http\Controllers\SecurityLogController;
 use App\Http\Controllers\UserController;
 use App\Models\AuditLog;
@@ -24,6 +25,7 @@ Route::get('/guests/{id}/photo', [GuestController::class, 'photo']);
 Route::get('/guests/{id}/identity-photo', [GuestController::class, 'identityPhoto']);
 Route::get('/guests/{id}/work-order-document', [GuestController::class, 'workOrderDocument']);
 Route::get('/security-logs/{id}/photo', [SecurityLogController::class, 'photo']);
+Route::get('/security-checklists/photos/{photoId}', [SecurityChecklistController::class, 'photo']);
 
 // Protected Endpoints via Sanctum
 Route::middleware('auth:sanctum')->group(function () {
@@ -45,10 +47,19 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/identity-deposits', [IdentityDepositController::class, 'store']);
     Route::post('/identity-deposits/{id}/return', [IdentityDepositController::class, 'returnDeposit']);
 
-    // Security Book (Area Monitoring)
+    // Security Book (Area Monitoring & Daily Checklist)
     Route::get('/security-logs', [SecurityLogController::class, 'index']);
     Route::post('/security-logs', [SecurityLogController::class, 'store']);
     Route::get('/security-logs/{id}', [SecurityLogController::class, 'show']);
+
+    Route::get('/security-checklists/template', [SecurityChecklistController::class, 'template']);
+    Route::get('/security-checklists', [SecurityChecklistController::class, 'index']);
+    Route::post('/security-checklists', [SecurityChecklistController::class, 'store']);
+    Route::get('/security-checklists/{id}', [SecurityChecklistController::class, 'show']);
+    Route::post('/security-checklists/{id}/complete', [SecurityChecklistController::class, 'complete']);
+    Route::put('/security-checklists/items/{itemId}', [SecurityChecklistController::class, 'updateItem']);
+    Route::post('/security-checklists/items/{itemId}/photos', [SecurityChecklistController::class, 'addPhoto']);
+    Route::delete('/security-checklists/photos/{photoId}', [SecurityChecklistController::class, 'deletePhoto']);
 
     // Areas
     Route::post('/areas', [AreaController::class, 'store']);
