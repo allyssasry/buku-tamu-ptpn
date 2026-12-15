@@ -495,7 +495,7 @@ const SecurityBookPage = () => {
     const idsToDelete = [...selectedSessionIds];
     setDeletingSession(true);
     try {
-      const res = await api.post('/security-checklists/bulk-delete', { ids: idsToDelete });
+      const res = await api.post('/security-checklists/bulk-delete', { ids: idsToDelete }, { timeout: 60000 });
 
       const deletedSet = new Set(idsToDelete.map(String));
       const storedId = sessionStorage.getItem(ACTIVE_SESSION_STORAGE_KEY);
@@ -535,10 +535,21 @@ const SecurityBookPage = () => {
         fetchHistorySessions();
       }
     } catch (err) {
+      const data = typeof err.response?.data === 'object' && err.response?.data !== null ? err.response.data : {};
+      let errorText = data.message;
+      if (!errorText) {
+        if (err.code === 'ECONNABORTED') {
+          errorText = 'Permintaan memakan waktu terlalu lama (timeout). Silakan coba lagi.';
+        } else if (!err.response) {
+          errorText = 'Tidak dapat terhubung ke server API. Periksa koneksi internet Anda.';
+        } else {
+          errorText = `Gagal menghapus sesi pemeriksaan yang dipilih (HTTP ${err.response.status}).`;
+        }
+      }
       setIsBulkDeleteOpen(false);
       setFeedbackNotice({
         type: 'error',
-        text: err.response?.data?.message || 'Gagal menghapus sesi pemeriksaan yang dipilih.',
+        text: errorText,
       });
     } finally {
       setDeletingSession(false);

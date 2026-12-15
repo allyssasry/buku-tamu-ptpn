@@ -8,6 +8,7 @@ use App\Models\SecurityCheckItem;
 use App\Models\SecurityLog;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class AreaController extends Controller
 {
@@ -147,8 +148,6 @@ class AreaController extends Controller
 
     public function bulkDestroy(Request $request)
     {
-        SecurityChecklistController::ensureChecklistSchema();
-
         $user = $request->user();
         if ($user?->role !== 'admin') {
             return response()->json([
@@ -158,15 +157,25 @@ class AreaController extends Controller
 
         $validated = $request->validate([
             'ids' => 'required|array|min:1',
-            'ids.*' => 'integer|distinct|exists:areas,id',
+            'ids.*' => 'integer|distinct',
         ]);
 
         $ids = array_values(array_unique(array_map('intval', $validated['ids'])));
         $areas = Area::whereIn('id', $ids)->get();
 
-        // Check relation usage in both Daily Checklist & Legacy Security Logs
-        $usedByLogs = SecurityLog::whereIn('area_id', $ids)->pluck('area_id')->flip();
-        $usedByChecklists = SecurityCheckItem::whereIn('area_id', $ids)->pluck('area_id')->flip();
+        if ($areas->isEmpty()) {
+            return response()->json([
+                'message' => 'Data area yang dipilih tidak ditemukan atau sudah dihapus sebelumnya.',
+            ], 422);
+        }
+
+        $foundIds = $areas->pluck('id')->all();
+
+        // Check relation usage in both Daily Checklist & Legacy Security Logs using single queries
+        $usedByLogs = SecurityLog::whereIn('area_id', $foundIds)->pluck('area_id')->flip();
+        $usedByChecklists = Schema::hasTable('security_check_items')
+            ? SecurityCheckItem::whereIn('area_id', $foundIds)->pluck('area_id')->flip()
+            : collect();
 
         $deletableIds = [];
         $deletableLabels = [];
@@ -237,13 +246,21 @@ class AreaController extends Controller
 
         $validated = $request->validate([
             'ids' => 'required|array|min:1',
-            'ids.*' => 'integer|distinct|exists:areas,id',
+            'ids.*' => 'integer|distinct',
         ]);
 
         $ids = array_values(array_unique(array_map('intval', $validated['ids'])));
-        $updated = Area::whereIn('id', $ids)->update(['active' => false]);
+        $targetAreas = Area::whereIn('id', $ids)->get();
+        if ($targetAreas->isEmpty()) {
+            return response()->json([
+                'message' => 'Data area yang dipilih tidak ditemukan.',
+            ], 422);
+        }
 
-        $areaNames = Area::whereIn('id', $ids)->get()->map(fn ($a) => "{$a->name} ({$a->floor})")->implode(', ');
+        $foundIds = $targetAreas->pluck('id')->all();
+        $updated = Area::whereIn('id', $foundIds)->update(['active' => false]);
+
+        $areaNames = $targetAreas->map(fn ($a) => "{$a->name} ({$a->floor})")->implode(', ');
         AuditLog::log(
             $user->id,
             'BULK_DEACTIVATE_AREA',

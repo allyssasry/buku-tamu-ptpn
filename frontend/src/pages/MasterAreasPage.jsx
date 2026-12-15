@@ -143,7 +143,7 @@ const MasterAreasPage = () => {
     if (!isAdmin || selectedAreaIds.length === 0) return;
     setDeleting(true);
     try {
-      const res = await api.post('/areas/bulk-delete', { ids: selectedAreaIds });
+      const res = await api.post('/areas/bulk-delete', { ids: selectedAreaIds }, { timeout: 60000 });
       const blocked = res.data?.blocked_areas || [];
 
       setIsBulkDeleteOpen(false);
@@ -156,14 +156,25 @@ const MasterAreasPage = () => {
         blockedAreas: blocked,
       });
     } catch (err) {
-      const data = err.response?.data || {};
+      const data = typeof err.response?.data === 'object' && err.response?.data !== null ? err.response.data : {};
       const blocked = data.blocked_areas || [];
+
+      let errorText = data.message;
+      if (!errorText) {
+        if (err.code === 'ECONNABORTED') {
+          errorText = 'Permintaan memakan waktu terlalu lama (timeout). Silakan coba lagi.';
+        } else if (!err.response) {
+          errorText = 'Tidak dapat terhubung ke server API. Periksa koneksi internet Anda.';
+        } else {
+          errorText = `Gagal menghapus data area / ruangan yang dipilih (HTTP ${err.response.status}).`;
+        }
+      }
 
       setIsBulkDeleteOpen(false);
       setSelectedAreaIds([]);
       setFeedbackNotice({
         type: blocked.length > 0 ? 'warning' : 'error',
-        text: data.message || 'Gagal menghapus data area / ruangan yang dipilih.',
+        text: errorText,
         blockedAreas: blocked,
       });
     } finally {
@@ -179,7 +190,7 @@ const MasterAreasPage = () => {
     if (!isAdmin || activeBlockedIds.length === 0) return;
     setDeactivating(true);
     try {
-      const res = await api.post('/areas/bulk-deactivate', { ids: activeBlockedIds });
+      const res = await api.post('/areas/bulk-deactivate', { ids: activeBlockedIds }, { timeout: 60000 });
       await fetchAreas();
       setFeedbackNotice({
         type: 'success',
@@ -187,9 +198,10 @@ const MasterAreasPage = () => {
         blockedAreas: [],
       });
     } catch (err) {
+      const data = typeof err.response?.data === 'object' && err.response?.data !== null ? err.response.data : {};
       setFeedbackNotice({
         type: 'error',
-        text: err.response?.data?.message || 'Gagal menonaktifkan area terpakai.',
+        text: data.message || `Gagal menonaktifkan area terpakai${err.response ? ` (HTTP ${err.response.status})` : ''}.`,
         blockedAreas: [],
       });
     } finally {

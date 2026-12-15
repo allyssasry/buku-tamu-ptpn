@@ -113,42 +113,25 @@ class SecurityChecklistController extends Controller
                 });
             }
 
-            // Ensure Agro Plaza building exists and has the required Lantai 11 & Lantai 15 areas
-            $agro = Building::firstOrCreate(
-                ['name' => 'Agro Plaza'],
-                [
+            // Ensure Agro Plaza building exists and has initial floor checkpoints only if none are seeded yet
+            $agro = Building::where('name', 'Agro Plaza')->first();
+            if (!$agro) {
+                $agro = Building::create([
+                    'name' => 'Agro Plaza',
                     'code' => 'AGRO',
                     'address' => 'Gedung Agro Plaza, Setiabudi, Jakarta Selatan',
                     'description' => 'Gedung perkantoran Agro Plaza',
                     'active' => true,
-                ]
-            );
+                ]);
+            }
 
-            foreach (self::FLOOR_CHECKLIST_TEMPLATES as $floor => $locations) {
-                // Adjust auto-seeded merged name if present from earlier seed
-                Area::where('building_id', $agro->id)
-                    ->where('floor', $floor)
-                    ->where('name', 'Pintu Emergency / Darurat')
-                    ->update(['name' => 'Pintu Emergency']);
+            $existingAgroFloorCount = Area::where('building_id', $agro->id)
+                ->whereIn('floor', array_keys(self::FLOOR_CHECKLIST_TEMPLATES))
+                ->count();
 
-                // Remove obsolete auto-seeded item only if it was created by our previous template seeder
-                if ($floor === 'Lantai 15') {
-                    Area::where('building_id', $agro->id)
-                        ->where('floor', 'Lantai 15')
-                        ->where('name', 'Akses Pintu Lobby Direksi')
-                        ->where('description', 'Titik pemeriksaan Security Book - Lantai 15')
-                        ->delete();
-                }
-
-                $existingNames = Area::where('building_id', $agro->id)
-                    ->where('floor', $floor)
-                    ->pluck('name')
-                    ->map(fn ($n) => strtolower(trim($n)))
-                    ->toArray();
-
-                foreach ($locations as $locName) {
-                    $lower = strtolower(trim($locName));
-                    if (!in_array($lower, $existingNames, true)) {
+            if ($existingAgroFloorCount === 0) {
+                foreach (self::FLOOR_CHECKLIST_TEMPLATES as $floor => $locations) {
+                    foreach ($locations as $locName) {
                         Area::create([
                             'building_id' => $agro->id,
                             'name' => $locName,
@@ -156,7 +139,6 @@ class SecurityChecklistController extends Controller
                             'description' => "Titik pemeriksaan Security Book - {$floor}",
                             'active' => true,
                         ]);
-                        $existingNames[] = $lower;
                     }
                 }
             }
@@ -646,8 +628,6 @@ class SecurityChecklistController extends Controller
 
     public function bulkDestroy(Request $request)
     {
-        self::ensureChecklistSchema();
-
         $user = $request->user();
         if (!in_array($user->role, ['security', 'admin'], true)) {
             return response()->json([
@@ -657,21 +637,27 @@ class SecurityChecklistController extends Controller
 
         $validated = $request->validate([
             'ids' => 'required|array|min:1',
-            'ids.*' => 'integer|distinct|exists:security_check_sessions,id',
+            'ids.*' => 'integer|distinct',
         ]);
 
         $ids = array_values(array_unique(array_map('intval', $validated['ids'])));
+        $existingIds = SecurityCheckSession::whereIn('id', $ids)->pluck('id')->all();
+        if (empty($existingIds)) {
+            return response()->json([
+                'message' => 'Sesi pemeriksaan yang dipilih tidak ditemukan.',
+            ], 422);
+        }
 
-        $deletedCount = DB::transaction(function () use ($ids, $user) {
-            $itemIds = SecurityCheckItem::whereIn('session_id', $ids)->pluck('id');
+        $deletedCount = DB::transaction(function () use ($existingIds, $user) {
+            $itemIds = SecurityCheckItem::whereIn('session_id', $existingIds)->pluck('id');
             if ($itemIds->isNotEmpty()) {
                 SecurityCheckPhoto::whereIn('check_item_id', $itemIds)->delete();
                 SecurityCheckItem::whereIn('id', $itemIds)->delete();
             }
 
-            $count = SecurityCheckSession::whereIn('id', $ids)->delete();
+            $count = SecurityCheckSession::whereIn('id', $existingIds)->delete();
 
-            $idLabels = implode(', ', array_map(fn ($id) => "#{$id}", $ids));
+            $idLabels = implode(', ', array_map(fn ($id) => "#{$id}", $existingIds));
             AuditLog::log(
                 $user->id,
                 'BULK_DELETE_SECURITY_CHECKLIST',
@@ -685,7 +671,7 @@ class SecurityChecklistController extends Controller
         return response()->json([
             'message' => "{$deletedCount} sesi pemeriksaan berhasil dihapus.",
             'deleted_count' => $deletedCount,
-            'deleted_ids' => $ids,
+            'deleted_ids' => $existingIds,
         ]);
     }
 
