@@ -12,17 +12,13 @@ import {
   Eye,
   CheckCircle2,
   AlertCircle,
-  Building2,
-  MapPin,
   Calendar,
-  Filter,
   RotateCcw,
   X,
   CheckSquare,
   Square,
   ChevronDown,
   ChevronUp,
-  Clock,
   User,
   Camera,
   FileText,
@@ -52,13 +48,10 @@ const SecurityBookPage = () => {
   const { user, isSecurity } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  // Active tab: 'checklist' | 'history' | 'legacy'
+  // View tab: 'sessions' (main checklist history + Add Check) | 'legacy' (old logs)
   const [activeTab, setActiveTab] = useState(() => {
     const tabParam = searchParams.get('tab');
-    if (tabParam === 'history' || tabParam === 'legacy' || tabParam === 'checklist') {
-      return tabParam;
-    }
-    return isSecurity ? 'checklist' : 'history';
+    return tabParam === 'legacy' ? 'legacy' : 'sessions';
   });
 
   // Master data & template
@@ -66,14 +59,23 @@ const SecurityBookPage = () => {
   const [floors, setFloors] = useState(['Lantai 11', 'Lantai 15']);
   const [areas, setAreas] = useState([]);
 
-  // Checklist setup state
+  // History sessions table state (main Security Book landing view)
+  const [sessions, setSessions] = useState([]);
+  const [loadingHistory, setLoadingHistory] = useState(true);
+  const [histSearch, setHistSearch] = useState('');
+  const [histBuilding, setHistBuilding] = useState('all');
+  const [histFloor, setHistFloor] = useState('all');
+  const [histShift, setHistShift] = useState('all');
+  const [histDate, setHistDate] = useState('');
+
+  // Create / Active Checklist Modal State (triggered by "+ Tambah Pengecekan Area" or "Lanjutkan")
+  const [isChecklistModalOpen, setIsChecklistModalOpen] = useState(false);
   const [selectedBuildingId, setSelectedBuildingId] = useState('');
   const [selectedFloor, setSelectedFloor] = useState('Lantai 11');
   const [selectedShift, setSelectedShift] = useState(getDefaultShift);
   const [startingSession, setStartingSession] = useState(false);
   const [checklistError, setChecklistError] = useState('');
 
-  // Active checklist session state
   const [activeSession, setActiveSession] = useState(null);
   const [loadingSession, setLoadingSession] = useState(false);
   const [expandedItemId, setExpandedItemId] = useState(null);
@@ -83,22 +85,10 @@ const SecurityBookPage = () => {
   const [uploadingPhotoItemId, setUploadingPhotoItemId] = useState(null);
   const [completingSession, setCompletingSession] = useState(false);
 
-  // In-progress sessions list (for quick resume)
-  const [inProgressSessions, setInProgressSessions] = useState([]);
-
-  // History sessions state
-  const [sessions, setSessions] = useState([]);
-  const [loadingHistory, setLoadingHistory] = useState(false);
-  const [histSearch, setHistSearch] = useState('');
-  const [histBuilding, setHistBuilding] = useState('all');
-  const [histFloor, setHistFloor] = useState('all');
-  const [histShift, setHistShift] = useState('all');
-  const [histDate, setHistDate] = useState('');
-
-  // History session detail modal
+  // History session detail modal (Read-Only inspection for Admin, Pimpinan & Security)
   const [detailModal, setDetailModal] = useState({ isOpen: false, loading: false, session: null });
 
-  // Legacy patrol logs state (kept intact for backward compatibility)
+  // Legacy patrol logs state (preserved)
   const [logs, setLogs] = useState([]);
   const [loadingLogs, setLoadingLogs] = useState(false);
   const [statusFilter, setStatusFilter] = useState(() => searchParams.get('status') || 'all');
@@ -110,7 +100,6 @@ const SecurityBookPage = () => {
   // Image zoom modal
   const [photoModal, setPhotoModal] = useState({ isOpen: false, src: '', title: '' });
 
-  // Load checklist template (buildings + floors) and areas
   const fetchTemplateAndAreas = useCallback(async () => {
     try {
       const [tplRes, areasRes] = await Promise.all([
@@ -135,63 +124,6 @@ const SecurityBookPage = () => {
       console.error('Gagal memuat template Security Book:', err);
     }
   }, []);
-
-  const fetchInProgressSessions = useCallback(async () => {
-    if (!isSecurity) return;
-    try {
-      const res = await api.get('/security-checklists', {
-        params: { status: 'Sedang Berjalan', per_page: 10 },
-      });
-      setInProgressSessions(res.data?.data || []);
-    } catch (err) {
-      console.error('Gagal memuat sesi berjalan:', err);
-    }
-  }, [isSecurity]);
-
-  const loadSessionById = useCallback(async (sessionId, expandFirstUnchecked = false) => {
-    if (!sessionId) return;
-    try {
-      setLoadingSession(true);
-      setChecklistError('');
-      const res = await api.get(`/security-checklists/${sessionId}`);
-      const sess = res.data;
-      setActiveSession(sess);
-
-      const drafts = {};
-      (sess.items || []).forEach((it) => {
-        drafts[it.id] = it.description || '';
-      });
-      setDraftDescriptions(drafts);
-
-      sessionStorage.setItem(ACTIVE_SESSION_STORAGE_KEY, String(sess.id));
-      setSearchParams((prev) => {
-        const next = new URLSearchParams(prev);
-        next.set('session', String(sess.id));
-        return next;
-      }, { replace: true });
-
-      if (expandFirstUnchecked && sess.items?.length) {
-        const firstUnchecked = sess.items.find((it) => !it.is_checked) || sess.items[0];
-        setExpandedItemId(firstUnchecked?.id || null);
-      }
-    } catch (err) {
-      console.error('Gagal memuat sesi checklist:', err);
-      sessionStorage.removeItem(ACTIVE_SESSION_STORAGE_KEY);
-      setActiveSession(null);
-    } finally {
-      setLoadingSession(false);
-    }
-  }, [setSearchParams]);
-
-  useEffect(() => {
-    fetchTemplateAndAreas();
-    fetchInProgressSessions();
-
-    const sessionParam = searchParams.get('session') || sessionStorage.getItem(ACTIVE_SESSION_STORAGE_KEY);
-    if (sessionParam && isSecurity) {
-      loadSessionById(sessionParam, true);
-    }
-  }, [fetchTemplateAndAreas, fetchInProgressSessions, isSecurity]);
 
   const fetchHistorySessions = useCallback(async () => {
     try {
@@ -231,15 +163,97 @@ const SecurityBookPage = () => {
     }
   }, [statusFilter, buildingFilter, areaFilter, dateFilter, search]);
 
+  const loadSessionIntoModal = useCallback(async (sessionId, expandFirstUnchecked = true) => {
+    if (!sessionId) return;
+    try {
+      setIsChecklistModalOpen(true);
+      setLoadingSession(true);
+      setChecklistError('');
+      const res = await api.get(`/security-checklists/${sessionId}`);
+      const sess = res.data;
+      setActiveSession(sess);
+
+      const drafts = {};
+      (sess.items || []).forEach((it) => {
+        drafts[it.id] = it.description || '';
+      });
+      setDraftDescriptions(drafts);
+
+      sessionStorage.setItem(ACTIVE_SESSION_STORAGE_KEY, String(sess.id));
+      setSearchParams((prev) => {
+        const next = new URLSearchParams(prev);
+        next.set('session', String(sess.id));
+        return next;
+      }, { replace: true });
+
+      if (expandFirstUnchecked && sess.items?.length) {
+        const firstUnchecked = sess.items.find((it) => !it.is_checked) || sess.items[0];
+        setExpandedItemId(firstUnchecked?.id || null);
+      }
+    } catch (err) {
+      console.error('Gagal memuat sesi checklist:', err);
+      sessionStorage.removeItem(ACTIVE_SESSION_STORAGE_KEY);
+      setActiveSession(null);
+      setIsChecklistModalOpen(false);
+    } finally {
+      setLoadingSession(false);
+    }
+  }, [setSearchParams]);
+
   useEffect(() => {
-    if (activeTab === 'history') {
+    fetchTemplateAndAreas();
+
+    // Restore open checklist modal if user refreshed page mid-inspection
+    const sessionParam = searchParams.get('session') || sessionStorage.getItem(ACTIVE_SESSION_STORAGE_KEY);
+    if (sessionParam && isSecurity) {
+      loadSessionIntoModal(sessionParam, true);
+    }
+  }, [fetchTemplateAndAreas, isSecurity]);
+
+  useEffect(() => {
+    if (activeTab === 'sessions') {
       fetchHistorySessions();
     } else if (activeTab === 'legacy') {
       fetchLegacyLogs();
     }
   }, [activeTab, fetchHistorySessions, fetchLegacyLogs]);
 
-  // Start a new checklist session (always empty checkboxes)
+  // Open "+ Tambah Pengecekan Area" modal (Step 1: Pilih Gedung, Lantai, Shift)
+  const handleOpenAddCheckModal = () => {
+    const defaultBuilding =
+      buildings.find((b) => b.name?.toLowerCase().includes('agro plaza'))?.id ||
+      buildings[0]?.id ||
+      '';
+    setSelectedBuildingId(String(defaultBuilding));
+    setSelectedFloor(floors[0] || 'Lantai 11');
+    setSelectedShift(getDefaultShift());
+    setChecklistError('');
+    setActiveSession(null);
+    setExpandedItemId(null);
+    sessionStorage.removeItem(ACTIVE_SESSION_STORAGE_KEY);
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      next.delete('session');
+      return next;
+    }, { replace: true });
+    setIsChecklistModalOpen(true);
+  };
+
+  // Close checklist modal temporarily without discarding saved session
+  const handleCloseChecklistModal = () => {
+    sessionStorage.removeItem(ACTIVE_SESSION_STORAGE_KEY);
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      next.delete('session');
+      return next;
+    }, { replace: true });
+    setIsChecklistModalOpen(false);
+    setActiveSession(null);
+    setExpandedItemId(null);
+    fetchHistorySessions();
+  };
+
+  // Start new empty checklist session
   const handleStartSession = async (e) => {
     e?.preventDefault();
     setChecklistError('');
@@ -275,7 +289,7 @@ const SecurityBookPage = () => {
       }, { replace: true });
 
       setExpandedItemId(newSession.items?.[0]?.id || null);
-      fetchInProgressSessions();
+      fetchHistorySessions();
     } catch (err) {
       setChecklistError(err.response?.data?.message || 'Gagal memulai sesi pemeriksaan.');
     } finally {
@@ -283,24 +297,10 @@ const SecurityBookPage = () => {
     }
   };
 
-  // Exit current active session view to start another session (without deleting data!)
-  const handleSwitchToNewSetup = () => {
-    sessionStorage.removeItem(ACTIVE_SESSION_STORAGE_KEY);
-    setActiveSession(null);
-    setExpandedItemId(null);
-    setSearchParams((prev) => {
-      const next = new URLSearchParams(prev);
-      next.delete('session');
-      return next;
-    }, { replace: true });
-    fetchInProgressSessions();
-  };
-
   // Toggle checkbox for a location item
   const handleToggleItemCheck = async (item, nextChecked) => {
     if (!activeSession || activeSession.status === 'Selesai') return;
 
-    // Optimistic update
     const prevItems = activeSession.items || [];
     const optimisticItems = prevItems.map((it) =>
       it.id === item.id ? { ...it, is_checked: nextChecked } : it
@@ -329,7 +329,6 @@ const SecurityBookPage = () => {
       });
     } catch (err) {
       console.error('Gagal memperbarui status checkbox:', err);
-      // Rollback on failure
       setActiveSession((prev) => (prev ? { ...prev, items: prevItems } : prev));
       alert(err.response?.data?.message || 'Gagal memperbarui status pemeriksaan lokasi.');
     }
@@ -366,7 +365,7 @@ const SecurityBookPage = () => {
     }
   };
 
-  // Upload a photo to a specific location item (supports multiple photos per location)
+  // Upload photo to a specific location item
   const handleUploadItemPhoto = async (itemId, base64Photo) => {
     if (!base64Photo || !activeSession || activeSession.status === 'Selesai') return;
     setUploadingPhotoItemId(itemId);
@@ -393,7 +392,7 @@ const SecurityBookPage = () => {
     }
   };
 
-  // Delete a photo from a location item
+  // Delete photo from a location item
   const handleDeleteItemPhoto = async (itemId, photoId) => {
     if (!activeSession || activeSession.status === 'Selesai') return;
     try {
@@ -414,7 +413,7 @@ const SecurityBookPage = () => {
     }
   };
 
-  // Save current item and move to next item in To-Do List
+  // Save current location and open next location
   const handleSaveAndNext = async (item, index) => {
     await handleSaveDescription(item);
     const items = activeSession?.items || [];
@@ -425,7 +424,7 @@ const SecurityBookPage = () => {
     }
   };
 
-  // Complete current session
+  // Complete session and return to Security Book table
   const handleCompleteSession = async () => {
     if (!activeSession) return;
     const uncheckedCount = (activeSession.total_items || 0) - (activeSession.checked_items || 0);
@@ -438,9 +437,17 @@ const SecurityBookPage = () => {
 
     setCompletingSession(true);
     try {
-      const res = await api.post(`/security-checklists/${activeSession.id}/complete`);
-      setActiveSession(res.data.session);
-      fetchInProgressSessions();
+      await api.post(`/security-checklists/${activeSession.id}/complete`);
+      sessionStorage.removeItem(ACTIVE_SESSION_STORAGE_KEY);
+      setSearchParams((prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete('session');
+        return next;
+      }, { replace: true });
+      setIsChecklistModalOpen(false);
+      setActiveSession(null);
+      setExpandedItemId(null);
+      fetchHistorySessions();
     } catch (err) {
       alert(err.response?.data?.message || 'Gagal menyelesaikan sesi pemeriksaan.');
     } finally {
@@ -448,7 +455,7 @@ const SecurityBookPage = () => {
     }
   };
 
-  // Open detail modal in History tab
+  // Open detail modal in History table
   const handleOpenSessionDetail = async (sessionId) => {
     setDetailModal({ isOpen: true, loading: true, session: null });
     try {
@@ -460,13 +467,7 @@ const SecurityBookPage = () => {
     }
   };
 
-  // Resume session from History or Quick Resume list
-  const handleResumeSession = async (sessionId) => {
-    setActiveTab('checklist');
-    await loadSessionById(sessionId, true);
-  };
-
-  // Legacy filters helpers
+  // Legacy filters helper
   const handleResetLegacyFilters = () => {
     setStatusFilter('all');
     setBuildingFilter('all');
@@ -489,10 +490,11 @@ const SecurityBookPage = () => {
   const progressTotal = activeSession?.total_items || 0;
   const progressChecked = activeSession?.checked_items || 0;
   const progressPercent = progressTotal > 0 ? Math.round((progressChecked / progressTotal) * 100) : 0;
+  const inProgressRows = sessions.filter((s) => s.status === 'Sedang Berjalan');
 
   return (
     <div>
-      {/* Page Header */}
+      {/* Page Header — sama seperti tampilan Security Book sebelumnya */}
       <div
         style={{
           display: 'flex',
@@ -500,731 +502,106 @@ const SecurityBookPage = () => {
           justifyContent: 'space-between',
           flexWrap: 'wrap',
           gap: 16,
-          marginBottom: 20,
+          marginBottom: 22,
         }}
       >
         <div>
           <h1 style={{ fontFamily: 'var(--font-heading)', fontSize: '1.5rem', fontWeight: 700, color: '#0f172a' }}>
-            Security Book • Checklist Pemeriksaan Area
+            Security Book • Area Monitoring Gedung
           </h1>
           <p style={{ fontSize: '0.875rem', color: '#64748b' }}>
-            Pemeriksaan harian area gedung per lantai lengkap dengan uraian dan dokumentasi foto tiap lokasi
+            Riwayat pemeriksaan area per lantai dan dokumentasi kondisi tiap titik lokasi
           </p>
         </div>
 
-        {/* Navigation Tabs */}
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          <div style={{ display: 'inline-flex', background: '#f1f5f9', padding: 3, borderRadius: 8, border: '1px solid #e2e8f0' }}>
+            <button
+              type="button"
+              onClick={() => setActiveTab('sessions')}
+              className="btn btn-sm"
+              style={{
+                background: activeTab === 'sessions' ? '#ffffff' : 'transparent',
+                color: activeTab === 'sessions' ? '#047857' : '#64748b',
+                boxShadow: activeTab === 'sessions' ? '0 1px 2px rgba(0,0,0,0.06)' : 'none',
+                border: 'none',
+                fontWeight: activeTab === 'sessions' ? 600 : 500,
+              }}
+            >
+              <ListChecks size={14} />
+              <span>Checklist Pemeriksaan</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('legacy')}
+              className="btn btn-sm"
+              style={{
+                background: activeTab === 'legacy' ? '#ffffff' : 'transparent',
+                color: activeTab === 'legacy' ? '#047857' : '#64748b',
+                boxShadow: activeTab === 'legacy' ? '0 1px 2px rgba(0,0,0,0.06)' : 'none',
+                border: 'none',
+                fontWeight: activeTab === 'legacy' ? 600 : 500,
+              }}
+            >
+              <History size={14} />
+              <span>Log Patroli Lama</span>
+            </button>
+          </div>
+
           {isSecurity && (
             <button
               type="button"
-              onClick={() => setActiveTab('checklist')}
-              className={`btn ${activeTab === 'checklist' ? 'btn-primary' : 'btn-secondary'}`}
+              onClick={handleOpenAddCheckModal}
+              className="btn btn-primary"
+              style={{ display: 'flex', alignItems: 'center', gap: 8 }}
             >
-              <ListChecks size={16} />
-              <span>Checklist Pemeriksaan</span>
+              <PlusCircle size={18} />
+              <span>Tambah Pengecekan Area</span>
             </button>
           )}
-          <button
-            type="button"
-            onClick={() => setActiveTab('history')}
-            className={`btn ${activeTab === 'history' ? 'btn-primary' : 'btn-secondary'}`}
-          >
-            <History size={16} />
-            <span>Riwayat Sesi</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('legacy')}
-            className={`btn ${activeTab === 'legacy' ? 'btn-primary' : 'btn-secondary'}`}
-          >
-            <ShieldCheck size={16} />
-            <span>Log Patroli Lama</span>
-          </button>
         </div>
       </div>
 
       {/* =================================================================== */}
-      {/* TAB 1: DAILY CHECKLIST PEMERIKSAAN (SECURITY) */}
+      {/* TAB 1 (DEFAULT): TABEL RIWAYAT CHECKLIST PEMERIKSAAN */}
       {/* =================================================================== */}
-      {activeTab === 'checklist' && isSecurity && (
+      {activeTab === 'sessions' && (
         <div>
-          {loadingSession ? (
-            <div className="glass-card" style={{ padding: 48, textAlign: 'center', color: '#64748b' }}>
-              Memuat sesi checklist pemeriksaan...
-            </div>
-          ) : !activeSession ? (
-            /* SETUP SESI PEMERIKSAAN BARU */
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-              <div className="glass-card">
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 18, borderBottom: '1px solid #f1f5f9', paddingBottom: 12 }}>
-                  <div
-                    style={{
-                      width: 36,
-                      height: 36,
-                      borderRadius: 8,
-                      background: '#ecfdf5',
-                      color: '#047857',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}
-                  >
-                    <ListChecks size={20} />
-                  </div>
-                  <div>
-                    <h2 style={{ fontSize: '1.0625rem', fontWeight: 700, color: '#0f172a' }}>
-                      Mulai Sesi Checklist Pemeriksaan Baru
-                    </h2>
-                    <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
-                      Pilih gedung dan lantai untuk menampilkan daftar titik pemeriksaan
-                    </div>
-                  </div>
-                </div>
-
-                {checklistError && (
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 8,
-                      padding: '10px 14px',
-                      background: '#fef2f2',
-                      border: '1px solid #fecaca',
-                      borderRadius: 8,
-                      color: '#b91c1c',
-                      fontSize: '0.8125rem',
-                      marginBottom: 16,
-                    }}
-                  >
-                    <AlertCircle size={16} />
-                    <span>{checklistError}</span>
-                  </div>
-                )}
-
-                <form onSubmit={handleStartSession}>
-                  <div
-                    style={{
-                      display: 'grid',
-                      gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
-                      gap: 16,
-                      marginBottom: 20,
-                    }}
-                  >
-                    {/* A. Pilih Gedung */}
-                    <div className="form-group" style={{ marginBottom: 0 }}>
-                      <label className="form-label">
-                        1. Pilih Gedung <span className="required">*</span>
-                      </label>
-                      <select
-                        className="form-select"
-                        value={selectedBuildingId}
-                        onChange={(e) => setSelectedBuildingId(e.target.value)}
-                        required
-                      >
-                        <option value="">-- Pilih Gedung --</option>
-                        {buildings.map((b) => (
-                          <option key={b.id} value={b.id}>
-                            {b.name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    {/* B. Pilih Lantai */}
-                    <div className="form-group" style={{ marginBottom: 0 }}>
-                      <label className="form-label">
-                        2. Pilih Lantai <span className="required">*</span>
-                      </label>
-                      <select
-                        className="form-select"
-                        value={selectedFloor}
-                        onChange={(e) => setSelectedFloor(e.target.value)}
-                        required
-                      >
-                        {floors.map((fl) => (
-                          <option key={fl} value={fl}>
-                            {fl}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    {/* C. Shift Petugas */}
-                    <div className="form-group" style={{ marginBottom: 0 }}>
-                      <label className="form-label">
-                        3. Shift Petugas <span className="required">*</span>
-                      </label>
-                      <select
-                        className="form-select"
-                        value={selectedShift}
-                        onChange={(e) => setSelectedShift(e.target.value)}
-                        required
-                      >
-                        {SHIFT_OPTIONS.map((sh) => (
-                          <option key={sh} value={sh}>
-                            {sh}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-
-                  {/* Info Petugas & Waktu */}
-                  <div
-                    style={{
-                      display: 'grid',
-                      gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-                      gap: 12,
-                      padding: '12px 14px',
-                      background: '#f8fafc',
-                      border: '1px solid #e2e8f0',
-                      borderRadius: 8,
-                      marginBottom: 20,
-                      fontSize: '0.8125rem',
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <User size={15} style={{ color: '#047857' }} />
-                      <div>
-                        <span style={{ color: '#64748b' }}>Petugas Security: </span>
-                        <strong style={{ color: '#0f172a' }}>{user?.name || 'Security Officer'}</strong>
-                      </div>
-                    </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <Calendar size={15} style={{ color: '#047857' }} />
-                      <div>
-                        <span style={{ color: '#64748b' }}>Tanggal: </span>
-                        <strong style={{ color: '#0f172a' }}>
-                          {new Date().toLocaleDateString('id-ID', {
-                            weekday: 'long',
-                            day: 'numeric',
-                            month: 'long',
-                            year: 'numeric',
-                          })}
-                        </strong>
-                      </div>
-                    </div>
-                  </div>
-
-                  <button
-                    type="submit"
-                    className="btn btn-primary btn-lg"
-                    disabled={startingSession}
-                    style={{ width: '100%', padding: '13px 20px' }}
-                  >
-                    <PlusCircle size={18} />
-                    <span>
-                      {startingSession
-                        ? 'Menyiapkan Checklist...'
-                        : `Mulai Pemeriksaan (${selectedFloor})`}
-                    </span>
-                  </button>
-                </form>
+          {/* Banner ringkas jika ada sesi yang sedang berjalan */}
+          {isSecurity && inProgressRows.length > 0 && (
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: 12,
+                padding: '12px 16px',
+                marginBottom: 16,
+                borderRadius: 10,
+                background: '#fffbeb',
+                border: '1px solid #fde68a',
+              }}
+            >
+              <div style={{ fontSize: '0.8125rem', color: '#92400e' }}>
+                <strong>Sesi Pemeriksaan Berjalan:</strong>{' '}
+                {inProgressRows[0].building_name} — {inProgressRows[0].floor} (Shift {inProgressRows[0].shift}) •{' '}
+                <strong>
+                  {inProgressRows[0].checked_items}/{inProgressRows[0].total_items}
+                </strong>{' '}
+                lokasi diperiksa
               </div>
-
-              {/* Sesi Sedang Berjalan yang Bisa Dilanjutkan */}
-              {inProgressSessions.length > 0 && (
-                <div className="glass-card">
-                  <div style={{ fontSize: '0.9375rem', fontWeight: 700, color: '#0f172a', marginBottom: 12 }}>
-                    Sesi Pemeriksaan Sedang Berjalan
-                  </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                    {inProgressSessions.map((sess) => (
-                      <div
-                        key={sess.id}
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          flexWrap: 'wrap',
-                          gap: 12,
-                          padding: '12px 14px',
-                          borderRadius: 8,
-                          border: '1px solid #e2e8f0',
-                          background: '#f8fafc',
-                        }}
-                      >
-                        <div>
-                          <div style={{ fontWeight: 600, color: '#0f172a', fontSize: '0.9375rem' }}>
-                            #{sess.id} • {sess.building_name} — {sess.floor}
-                          </div>
-                          <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: 2 }}>
-                            Petugas: {sess.officer_name} • Shift {sess.shift} • Progres: {sess.checked_items}/{sess.total_items} lokasi
-                          </div>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => handleResumeSession(sess.id)}
-                          className="btn btn-secondary btn-sm"
-                          style={{ color: '#047857', borderColor: '#a7f3d0', background: '#ecfdf5' }}
-                        >
-                          <PlayCircle size={15} />
-                          <span>Lanjutkan Checklist</span>
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-          ) : (
-            /* SESI CHECKLIST AKTIF + TO-DO LIST */
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-              {/* Info Sesi & Indikator Progres */}
-              <div className="glass-card" style={{ padding: '20px 22px' }}>
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'flex-start',
-                    justifyContent: 'space-between',
-                    flexWrap: 'wrap',
-                    gap: 14,
-                    marginBottom: 16,
-                  }}
-                >
-                  <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 6 }}>
-                      <span
-                        style={{
-                          fontFamily: 'monospace',
-                          fontSize: '0.75rem',
-                          fontWeight: 700,
-                          padding: '2px 8px',
-                          borderRadius: 6,
-                          background: '#f1f5f9',
-                          color: '#334155',
-                          border: '1px solid #cbd5e1',
-                        }}
-                      >
-                        ID Sesi #{activeSession.id}
-                      </span>
-                      <span
-                        style={{
-                          fontSize: '0.75rem',
-                          fontWeight: 600,
-                          padding: '2px 8px',
-                          borderRadius: 6,
-                          background: activeSession.status === 'Selesai' ? '#ecfdf5' : '#fffbeb',
-                          color: activeSession.status === 'Selesai' ? '#047857' : '#b45309',
-                          border: `1px solid ${activeSession.status === 'Selesai' ? '#a7f3d0' : '#fde68a'}`,
-                        }}
-                      >
-                        {activeSession.status}
-                      </span>
-                    </div>
-
-                    <h2 style={{ fontSize: '1.25rem', fontWeight: 700, color: '#0f172a' }}>
-                      {activeSession.building_name} — {activeSession.floor}
-                    </h2>
-                    <div style={{ fontSize: '0.8125rem', color: '#475569', marginTop: 4, display: 'flex', flexWrap: 'wrap', gap: 12 }}>
-                      <span>Petugas: <strong>{activeSession.officer_name}</strong></span>
-                      <span>Shift: <strong>{activeSession.shift}</strong></span>
-                      <span>
-                        Mulai:{' '}
-                        <strong>
-                          {new Date(activeSession.started_at).toLocaleString('id-ID', {
-                            day: '2-digit',
-                            month: 'short',
-                            year: 'numeric',
-                            hour: '2-digit',
-                            minute: '2-digit',
-                          })}
-                        </strong>
-                      </span>
-                    </div>
-                  </div>
-
-                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                    <button
-                      type="button"
-                      onClick={handleSwitchToNewSetup}
-                      className="btn btn-secondary btn-sm"
-                    >
-                      <PlusCircle size={15} />
-                      <span>Sesi Baru / Ganti Lantai</span>
-                    </button>
-
-                    {activeSession.status !== 'Selesai' && (
-                      <button
-                        type="button"
-                        onClick={handleCompleteSession}
-                        disabled={completingSession}
-                        className="btn btn-primary btn-sm"
-                      >
-                        <CheckCircle2 size={15} />
-                        <span>{completingSession ? 'Menyimpan...' : 'Selesaikan Sesi'}</span>
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                {/* Progress Bar */}
-                <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 8, padding: '12px 14px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8, flexWrap: 'wrap', gap: 8 }}>
-                    <span style={{ fontSize: '0.875rem', fontWeight: 600, color: '#0f172a' }}>
-                      Progres Pemeriksaan: {progressChecked} dari {progressTotal} lokasi sudah diperiksa
-                    </span>
-                    <span style={{ fontSize: '0.8125rem', fontWeight: 700, color: '#047857' }}>
-                      {progressPercent}%
-                    </span>
-                  </div>
-                  <div style={{ width: '100%', height: 10, background: '#e2e8f0', borderRadius: 9999, overflow: 'hidden' }}>
-                    <div
-                      style={{
-                        width: `${progressPercent}%`,
-                        height: '100%',
-                        background: '#047857',
-                        transition: 'width 0.25s ease',
-                      }}
-                    />
-                  </div>
-                  <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: 8 }}>
-                    Centang menandakan lokasi selesai diperiksa. Tuliskan uraian kondisi aktual dan unggah foto dokumentasi untuk masing-masing lokasi.
-                  </div>
-                </div>
-              </div>
-
-              {/* Daftar To-Do List Lokasi */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                {(activeSession.items || []).map((item, idx) => {
-                  const isExpanded = expandedItemId === item.id;
-                  const isLocked = activeSession.status === 'Selesai';
-                  const hasDesc = Boolean((draftDescriptions[item.id] ?? item.description ?? '').trim());
-                  const photoCount = item.photos?.length || 0;
-
-                  return (
-                    <div
-                      key={item.id}
-                      className="glass-card"
-                      style={{
-                        padding: 0,
-                        overflow: 'hidden',
-                        border: isExpanded
-                          ? '1px solid #047857'
-                          : item.is_checked
-                          ? '1px solid #bbf7d0'
-                          : '1px solid #e2e8f0',
-                        background: '#ffffff',
-                      }}
-                    >
-                      {/* Row Summary (Click to open location detail) */}
-                      <div
-                        onClick={() => setExpandedItemId(isExpanded ? null : item.id)}
-                        style={{
-                          padding: '14px 18px',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          gap: 12,
-                          cursor: 'pointer',
-                          background: item.is_checked ? '#f0fdf4' : '#ffffff',
-                        }}
-                      >
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0, flex: 1 }}>
-                          {/* Checkbox */}
-                          <button
-                            type="button"
-                            disabled={isLocked}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleToggleItemCheck(item, !item.is_checked);
-                            }}
-                            title={item.is_checked ? 'Tandai belum diperiksa' : 'Tandai sudah diperiksa'}
-                            style={{
-                              background: 'transparent',
-                              border: 'none',
-                              padding: 2,
-                              cursor: isLocked ? 'default' : 'pointer',
-                              color: item.is_checked ? '#047857' : '#94a3b8',
-                              display: 'flex',
-                              alignItems: 'center',
-                              flexShrink: 0,
-                            }}
-                          >
-                            {item.is_checked ? <CheckSquare size={22} /> : <Square size={22} />}
-                          </button>
-
-                          <div style={{ minWidth: 0, flex: 1 }}>
-                            <div
-                              style={{
-                                fontWeight: 600,
-                                fontSize: '0.9375rem',
-                                color: item.is_checked ? '#065f46' : '#0f172a',
-                              }}
-                            >
-                              {idx + 1}. {item.location_name}
-                            </div>
-
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>
-                              <span
-                                style={{
-                                  fontSize: '0.6875rem',
-                                  fontWeight: 600,
-                                  padding: '2px 7px',
-                                  borderRadius: 4,
-                                  background: item.is_checked ? '#dcfce7' : '#f1f5f9',
-                                  color: item.is_checked ? '#166534' : '#475569',
-                                  border: `1px solid ${item.is_checked ? '#bbf7d0' : '#e2e8f0'}`,
-                                }}
-                              >
-                                {item.is_checked ? 'Sudah Diperiksa' : 'Belum Diperiksa'}
-                              </span>
-
-                              {hasDesc && (
-                                <span style={{ fontSize: '0.6875rem', color: '#475569', display: 'inline-flex', alignItems: 'center', gap: 3 }}>
-                                  <FileText size={12} />
-                                  <span>Uraian terisi</span>
-                                </span>
-                              )}
-
-                              {photoCount > 0 && (
-                                <span style={{ fontSize: '0.6875rem', color: '#0369a1', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 3 }}>
-                                  <Camera size={12} />
-                                  <span>{photoCount} Foto</span>
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-
-                        <div style={{ color: '#64748b', display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
-                          <span style={{ fontSize: '0.75rem', fontWeight: 500 }}>
-                            {isExpanded ? 'Tutup' : 'Isi Detail'}
-                          </span>
-                          {isExpanded ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
-                        </div>
-                      </div>
-
-                      {/* Expanded Location Detail Panel */}
-                      {isExpanded && (
-                        <div
-                          style={{
-                            padding: '18px',
-                            borderTop: '1px solid #e2e8f0',
-                            background: '#ffffff',
-                            display: 'flex',
-                            flexDirection: 'column',
-                            gap: 16,
-                          }}
-                        >
-                          {/* A. Checkbox Pemeriksaan */}
-                          <div
-                            style={{
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'space-between',
-                              flexWrap: 'wrap',
-                              gap: 10,
-                              padding: '10px 14px',
-                              borderRadius: 8,
-                              background: item.is_checked ? '#f0fdf4' : '#f8fafc',
-                              border: `1px solid ${item.is_checked ? '#bbf7d0' : '#e2e8f0'}`,
-                            }}
-                          >
-                            <label
-                              style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: 10,
-                                cursor: isLocked ? 'default' : 'pointer',
-                                fontSize: '0.875rem',
-                                fontWeight: 600,
-                                color: '#0f172a',
-                              }}
-                            >
-                              <input
-                                type="checkbox"
-                                checked={Boolean(item.is_checked)}
-                                disabled={isLocked}
-                                onChange={(e) => handleToggleItemCheck(item, e.target.checked)}
-                                style={{ width: 18, height: 18, accentColor: '#047857' }}
-                              />
-                              <span>Tandai lokasi "{item.location_name}" sudah selesai diperiksa</span>
-                            </label>
-
-                            {item.checked_at && (
-                              <span style={{ fontSize: '0.75rem', color: '#047857', fontWeight: 500 }}>
-                                Diperiksa pukul{' '}
-                                {new Date(item.checked_at).toLocaleTimeString('id-ID', {
-                                  hour: '2-digit',
-                                  minute: '2-digit',
-                                })}
-                              </span>
-                            )}
-                          </div>
-
-                          {/* B. Uraian Pemeriksaan per Lokasi */}
-                          <div className="form-group" style={{ marginBottom: 0 }}>
-                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-                              <label className="form-label" style={{ marginBottom: 0 }}>
-                                Uraian Pemeriksaan ({item.location_name})
-                              </label>
-                              {savedNoticeId === item.id && (
-                                <span style={{ fontSize: '0.75rem', color: '#047857', fontWeight: 600 }}>
-                                  Uraian tersimpan
-                                </span>
-                              )}
-                            </div>
-                            <textarea
-                              className="form-textarea"
-                              rows={3}
-                              disabled={isLocked}
-                              placeholder={`Tuliskan kondisi aktual ${item.location_name} (contoh: Kondisi pintu tertutup rapat / Area aman terkendali / APAR tersedia dan segel baik / Ada temuan...)`}
-                              value={draftDescriptions[item.id] ?? ''}
-                              onChange={(e) =>
-                                setDraftDescriptions((prev) => ({
-                                  ...prev,
-                                  [item.id]: e.target.value,
-                                }))
-                              }
-                              onBlur={() => handleSaveDescription(item)}
-                            />
-                            {!isLocked && (
-                              <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 8 }}>
-                                <button
-                                  type="button"
-                                  onClick={() => handleSaveDescription(item)}
-                                  disabled={savingItemId === item.id}
-                                  className="btn btn-secondary btn-sm"
-                                >
-                                  <span>{savingItemId === item.id ? 'Menyimpan...' : 'Simpan Uraian'}</span>
-                                </button>
-                              </div>
-                            )}
-                          </div>
-
-                          {/* C. Foto Dokumentasi (Multi-Foto per Lokasi) */}
-                          <div>
-                            <label className="form-label" style={{ display: 'block', marginBottom: 8 }}>
-                              Foto Dokumentasi ({item.location_name}) — {photoCount} Foto
-                            </label>
-
-                            {photoCount > 0 && (
-                              <div
-                                style={{
-                                  display: 'grid',
-                                  gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))',
-                                  gap: 10,
-                                  marginBottom: 12,
-                                }}
-                              >
-                                {item.photos.map((photo, pIdx) => (
-                                  <div
-                                    key={photo.id}
-                                    style={{
-                                      position: 'relative',
-                                      borderRadius: 8,
-                                      overflow: 'hidden',
-                                      border: '1px solid #cbd5e1',
-                                      background: '#f8fafc',
-                                      aspectRatio: '4 / 3',
-                                    }}
-                                  >
-                                    <img
-                                      src={photo.photo_url}
-                                      alt={`${item.location_name} #${pIdx + 1}`}
-                                      onClick={() =>
-                                        setPhotoModal({
-                                          isOpen: true,
-                                          src: photo.photo_url,
-                                          title: `${item.location_name} — Foto ${pIdx + 1}`,
-                                        })
-                                      }
-                                      style={{
-                                        width: '100%',
-                                        height: '100%',
-                                        objectFit: 'cover',
-                                        cursor: 'pointer',
-                                        display: 'block',
-                                      }}
-                                    />
-                                    {!isLocked && (
-                                      <button
-                                        type="button"
-                                        onClick={() => handleDeleteItemPhoto(item.id, photo.id)}
-                                        title="Hapus foto"
-                                        style={{
-                                          position: 'absolute',
-                                          top: 4,
-                                          right: 4,
-                                          width: 24,
-                                          height: 24,
-                                          borderRadius: '50%',
-                                          background: 'rgba(15, 23, 42, 0.75)',
-                                          color: '#ffffff',
-                                          border: 'none',
-                                          display: 'flex',
-                                          alignItems: 'center',
-                                          justifyContent: 'center',
-                                          cursor: 'pointer',
-                                        }}
-                                      >
-                                        <Trash2 size={12} />
-                                      </button>
-                                    )}
-                                  </div>
-                                ))}
-                              </div>
-                            )}
-
-                            {!isLocked && (
-                              <div>
-                                {uploadingPhotoItemId === item.id && (
-                                  <div style={{ fontSize: '0.8125rem', color: '#047857', fontWeight: 600, marginBottom: 8 }}>
-                                    Mengunggah foto dokumentasi ke server...
-                                  </div>
-                                )}
-                                <CameraCapture
-                                  resetAfterCapture={true}
-                                  multiple={true}
-                                  value=""
-                                  onChange={(dataUrl) => handleUploadItemPhoto(item.id, dataUrl)}
-                                  placeholderText={`Ambil foto kamera atau unggah gambar untuk ${item.location_name} (bisa lebih dari 1 foto)`}
-                                />
-                              </div>
-                            )}
-                          </div>
-
-                          {/* Quick Save & Next Footer */}
-                          {!isLocked && (
-                            <div
-                              style={{
-                                display: 'flex',
-                                justifyContent: 'flex-end',
-                                borderTop: '1px solid #f1f5f9',
-                                paddingTop: 12,
-                              }}
-                            >
-                              <button
-                                type="button"
-                                onClick={() => handleSaveAndNext(item, idx)}
-                                className="btn btn-primary btn-sm"
-                              >
-                                <span>
-                                  {idx + 1 < (activeSession.items?.length || 0)
-                                    ? 'Simpan & Lanjut Lokasi Berikutnya'
-                                    : 'Simpan & Tutup Detail'}
-                                </span>
-                                <ArrowRight size={14} />
-                              </button>
-                            </div>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
+              <button
+                type="button"
+                onClick={() => loadSessionIntoModal(inProgressRows[0].id, true)}
+                className="btn btn-primary btn-sm"
+              >
+                <PlayCircle size={14} />
+                <span>Lanjutkan Checklist</span>
+              </button>
             </div>
           )}
-        </div>
-      )}
 
-      {/* =================================================================== */}
-      {/* TAB 2: RIWAYAT SESI PEMERIKSAAN (ADMIN, PIMPINAN & SECURITY) */}
-      {/* =================================================================== */}
-      {activeTab === 'history' && (
-        <div>
           {/* Filter Bar */}
           <div className="glass-card" style={{ padding: '18px 20px', marginBottom: 20 }}>
             <div style={{ display: 'flex', gap: 12, alignItems: 'center', marginBottom: 14, flexWrap: 'wrap' }}>
@@ -1326,7 +703,7 @@ const SecurityBookPage = () => {
                 ) : sessions.length === 0 ? (
                   <tr>
                     <td colSpan={7} style={{ textAlign: 'center', padding: 40, color: '#94a3b8' }}>
-                      Belum ada sesi pemeriksaan checklist yang tercatat.
+                      Belum ada sesi pemeriksaan checklist. {isSecurity ? 'Klik "Tambah Pengecekan Area" untuk memulai.' : ''}
                     </td>
                   </tr>
                 ) : (
@@ -1381,7 +758,7 @@ const SecurityBookPage = () => {
                             {isSecurity && sess.status !== 'Selesai' && (
                               <button
                                 type="button"
-                                onClick={() => handleResumeSession(sess.id)}
+                                onClick={() => loadSessionIntoModal(sess.id, true)}
                                 className="btn btn-primary btn-sm"
                               >
                                 <PlayCircle size={13} />
@@ -1409,7 +786,7 @@ const SecurityBookPage = () => {
       )}
 
       {/* =================================================================== */}
-      {/* TAB 3: LOG PATROLI LAMA (LEGACY SECURITY_LOGS PRESERVED) */}
+      {/* TAB 2: LOG PATROLI LAMA (LEGACY SECURITY_LOGS PRESERVED) */}
       {/* =================================================================== */}
       {activeTab === 'legacy' && (
         <div>
@@ -1572,7 +949,551 @@ const SecurityBookPage = () => {
         </div>
       )}
 
-      {/* DETAIL SESI PEMERIKSAAN MODAL */}
+      {/* =================================================================== */}
+      {/* MODAL TAMBAH PENGECEKAN AREA (STEP 1 SETUP -> STEP 2 TO-DO CHECKLIST) */}
+      {/* =================================================================== */}
+      {isChecklistModalOpen && isSecurity && (
+        <div className="modal-overlay" onClick={handleCloseChecklistModal}>
+          <div
+            className="modal-box"
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              maxWidth: activeSession ? 880 : 580,
+              width: '95vw',
+              maxHeight: '92vh',
+              display: 'flex',
+              flexDirection: 'column',
+            }}
+          >
+            {/* Modal Header */}
+            <div className="modal-header">
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <div
+                  style={{
+                    width: 38,
+                    height: 38,
+                    borderRadius: 10,
+                    background: '#ecfdf5',
+                    color: '#047857',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <ShieldCheck size={20} />
+                </div>
+                <div>
+                  <h3 style={{ fontSize: '1.125rem', fontWeight: 700, color: '#0f172a' }}>
+                    {activeSession
+                      ? `Checklist Security Book #${activeSession.id}`
+                      : 'Tambah Pengecekan Area'}
+                  </h3>
+                  <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
+                    {activeSession
+                      ? `${activeSession.building_name} • ${activeSession.floor} • Shift ${activeSession.shift}`
+                      : `Pemeriksa: ${user?.name || 'Security Officer'}`}
+                  </div>
+                </div>
+              </div>
+              <button type="button" onClick={handleCloseChecklistModal} className="btn btn-secondary btn-sm">
+                <X size={16} />
+              </button>
+            </div>
+
+            {/* Modal Body */}
+            <div className="modal-body" style={{ overflowY: 'auto', flex: 1 }}>
+              {loadingSession ? (
+                <div style={{ padding: 48, textAlign: 'center', color: '#64748b' }}>
+                  Memuat daftar checklist lokasi...
+                </div>
+              ) : !activeSession ? (
+                /* STEP 1: PILIH GEDUNG, LANTAI & SHIFT */
+                <form id="start-checklist-form" onSubmit={handleStartSession}>
+                  {checklistError && (
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 8,
+                        padding: '10px 14px',
+                        background: '#fef2f2',
+                        border: '1px solid #fecaca',
+                        borderRadius: 8,
+                        color: '#b91c1c',
+                        fontSize: '0.8125rem',
+                        marginBottom: 16,
+                      }}
+                    >
+                      <AlertCircle size={16} />
+                      <span>{checklistError}</span>
+                    </div>
+                  )}
+
+                  <div className="form-group">
+                    <label className="form-label">
+                      Gedung yang Diperiksa <span className="required">*</span>
+                    </label>
+                    <select
+                      className="form-select"
+                      value={selectedBuildingId}
+                      onChange={(e) => setSelectedBuildingId(e.target.value)}
+                      required
+                    >
+                      <option value="">-- Pilih Gedung --</option>
+                      {buildings.map((b) => (
+                        <option key={b.id} value={b.id}>{b.name}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="form-group">
+                    <label className="form-label">
+                      Lantai yang Diperiksa <span className="required">*</span>
+                    </label>
+                    <select
+                      className="form-select"
+                      value={selectedFloor}
+                      onChange={(e) => setSelectedFloor(e.target.value)}
+                      required
+                    >
+                      {floors.map((fl) => (
+                        <option key={fl} value={fl}>{fl}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="form-group">
+                    <label className="form-label">
+                      Shift Petugas <span className="required">*</span>
+                    </label>
+                    <select
+                      className="form-select"
+                      value={selectedShift}
+                      onChange={(e) => setSelectedShift(e.target.value)}
+                      required
+                    >
+                      {SHIFT_OPTIONS.map((sh) => (
+                        <option key={sh} value={sh}>{sh}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: '1fr 1fr',
+                      gap: 10,
+                      padding: '12px 14px',
+                      background: '#f8fafc',
+                      border: '1px solid #e2e8f0',
+                      borderRadius: 8,
+                      fontSize: '0.8125rem',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <User size={14} style={{ color: '#047857' }} />
+                      <span>Petugas: <strong>{user?.name || 'Security Officer'}</strong></span>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <Calendar size={14} style={{ color: '#047857' }} />
+                      <span>
+                        {new Date().toLocaleDateString('id-ID', {
+                          day: '2-digit',
+                          month: 'short',
+                          year: 'numeric',
+                        })}
+                      </span>
+                    </div>
+                  </div>
+                </form>
+              ) : (
+                /* STEP 2: DAFTAR TO-DO LIST LOKASI */
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                  {/* Progress Bar & Info Petugas */}
+                  <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 8, padding: '12px 14px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
+                      <span style={{ fontSize: '0.875rem', fontWeight: 700, color: '#0f172a' }}>
+                        Progres: {progressChecked} dari {progressTotal} lokasi sudah diperiksa
+                      </span>
+                      <span style={{ fontSize: '0.8125rem', fontWeight: 700, color: '#047857' }}>
+                        {progressPercent}%
+                      </span>
+                    </div>
+                    <div style={{ width: '100%', height: 9, background: '#e2e8f0', borderRadius: 9999, overflow: 'hidden' }}>
+                      <div
+                        style={{
+                          width: `${progressPercent}%`,
+                          height: '100%',
+                          background: '#047857',
+                          transition: 'width 0.25s ease',
+                        }}
+                      />
+                    </div>
+                    <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: 8 }}>
+                      Petugas: <strong>{activeSession.officer_name}</strong> • Centang menandakan pemeriksaan selesai dilakukan (bukan berarti kondisi otomatis aman).
+                    </div>
+                  </div>
+
+                  {/* Checklist Items */}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    {(activeSession.items || []).map((item, idx) => {
+                      const isExpanded = expandedItemId === item.id;
+                      const isLocked = activeSession.status === 'Selesai';
+                      const hasDesc = Boolean((draftDescriptions[item.id] ?? item.description ?? '').trim());
+                      const photoCount = item.photos?.length || 0;
+
+                      return (
+                        <div
+                          key={item.id}
+                          style={{
+                            borderRadius: 8,
+                            overflow: 'hidden',
+                            border: isExpanded
+                              ? '1px solid #047857'
+                              : item.is_checked
+                              ? '1px solid #bbf7d0'
+                              : '1px solid #e2e8f0',
+                            background: '#ffffff',
+                          }}
+                        >
+                          {/* Row Header */}
+                          <div
+                            onClick={() => setExpandedItemId(isExpanded ? null : item.id)}
+                            style={{
+                              padding: '12px 14px',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'space-between',
+                              gap: 10,
+                              cursor: 'pointer',
+                              background: item.is_checked ? '#f0fdf4' : '#ffffff',
+                            }}
+                          >
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: 1 }}>
+                              <button
+                                type="button"
+                                disabled={isLocked}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleToggleItemCheck(item, !item.is_checked);
+                                }}
+                                title={item.is_checked ? 'Tandai belum diperiksa' : 'Tandai sudah diperiksa'}
+                                style={{
+                                  background: 'transparent',
+                                  border: 'none',
+                                  padding: 2,
+                                  cursor: isLocked ? 'default' : 'pointer',
+                                  color: item.is_checked ? '#047857' : '#94a3b8',
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  flexShrink: 0,
+                                }}
+                              >
+                                {item.is_checked ? <CheckSquare size={20} /> : <Square size={20} />}
+                              </button>
+
+                              <div style={{ minWidth: 0, flex: 1 }}>
+                                <div style={{ fontWeight: 600, fontSize: '0.9375rem', color: item.is_checked ? '#065f46' : '#0f172a' }}>
+                                  {idx + 1}. {item.location_name}
+                                </div>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginTop: 3 }}>
+                                  <span
+                                    style={{
+                                      fontSize: '0.6875rem',
+                                      fontWeight: 600,
+                                      padding: '1px 7px',
+                                      borderRadius: 4,
+                                      background: item.is_checked ? '#dcfce7' : '#f1f5f9',
+                                      color: item.is_checked ? '#166534' : '#475569',
+                                    }}
+                                  >
+                                    {item.is_checked ? 'Sudah Diperiksa' : 'Belum Diperiksa'}
+                                  </span>
+
+                                  {hasDesc && (
+                                    <span style={{ fontSize: '0.6875rem', color: '#475569', display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+                                      <FileText size={12} />
+                                      <span>Uraian terisi</span>
+                                    </span>
+                                  )}
+
+                                  {photoCount > 0 && (
+                                    <span style={{ fontSize: '0.6875rem', color: '#0369a1', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+                                      <Camera size={12} />
+                                      <span>{photoCount} Foto</span>
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+
+                            <div style={{ color: '#64748b', display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
+                              <span style={{ fontSize: '0.75rem', fontWeight: 500 }}>
+                                {isExpanded ? 'Tutup' : 'Isi Detail'}
+                              </span>
+                              {isExpanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                            </div>
+                          </div>
+
+                          {/* Expanded Location Detail */}
+                          {isExpanded && (
+                            <div
+                              style={{
+                                padding: '14px 16px',
+                                borderTop: '1px solid #e2e8f0',
+                                background: '#ffffff',
+                                display: 'flex',
+                                flexDirection: 'column',
+                                gap: 14,
+                              }}
+                            >
+                              {/* A. Checkbox */}
+                              <div
+                                style={{
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'space-between',
+                                  flexWrap: 'wrap',
+                                  gap: 8,
+                                  padding: '9px 12px',
+                                  borderRadius: 8,
+                                  background: item.is_checked ? '#f0fdf4' : '#f8fafc',
+                                  border: `1px solid ${item.is_checked ? '#bbf7d0' : '#e2e8f0'}`,
+                                }}
+                              >
+                                <label
+                                  style={{
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: 8,
+                                    cursor: isLocked ? 'default' : 'pointer',
+                                    fontSize: '0.8125rem',
+                                    fontWeight: 600,
+                                    color: '#0f172a',
+                                  }}
+                                >
+                                  <input
+                                    type="checkbox"
+                                    checked={Boolean(item.is_checked)}
+                                    disabled={isLocked}
+                                    onChange={(e) => handleToggleItemCheck(item, e.target.checked)}
+                                    style={{ width: 17, height: 17, accentColor: '#047857' }}
+                                  />
+                                  <span>Tandai lokasi "{item.location_name}" sudah diperiksa</span>
+                                </label>
+
+                                {item.checked_at && (
+                                  <span style={{ fontSize: '0.75rem', color: '#047857', fontWeight: 500 }}>
+                                    Pukul{' '}
+                                    {new Date(item.checked_at).toLocaleTimeString('id-ID', {
+                                      hour: '2-digit',
+                                      minute: '2-digit',
+                                    })}
+                                  </span>
+                                )}
+                              </div>
+
+                              {/* B. Uraian */}
+                              <div className="form-group" style={{ marginBottom: 0 }}>
+                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+                                  <label className="form-label" style={{ marginBottom: 0 }}>
+                                    Uraian Pemeriksaan ({item.location_name})
+                                  </label>
+                                  {savedNoticeId === item.id && (
+                                    <span style={{ fontSize: '0.75rem', color: '#047857', fontWeight: 600 }}>
+                                      Uraian tersimpan
+                                    </span>
+                                  )}
+                                </div>
+                                <textarea
+                                  className="form-textarea"
+                                  rows={3}
+                                  disabled={isLocked}
+                                  placeholder={`Tuliskan kondisi aktual ${item.location_name} (contoh: Kondisi pintu tertutup / Area aman terkendali / APAR tersedia baik / Terdapat temuan...)`}
+                                  value={draftDescriptions[item.id] ?? ''}
+                                  onChange={(e) =>
+                                    setDraftDescriptions((prev) => ({
+                                      ...prev,
+                                      [item.id]: e.target.value,
+                                    }))
+                                  }
+                                  onBlur={() => handleSaveDescription(item)}
+                                />
+                                {!isLocked && (
+                                  <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 6 }}>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleSaveDescription(item)}
+                                      disabled={savingItemId === item.id}
+                                      className="btn btn-secondary btn-sm"
+                                    >
+                                      <span>{savingItemId === item.id ? 'Menyimpan...' : 'Simpan Uraian'}</span>
+                                    </button>
+                                  </div>
+                                )}
+                              </div>
+
+                              {/* C. Foto Dokumentasi (Multi-Foto) */}
+                              <div>
+                                <label className="form-label" style={{ display: 'block', marginBottom: 8 }}>
+                                  Foto Dokumentasi ({item.location_name}) — {photoCount} Foto
+                                </label>
+
+                                {photoCount > 0 && (
+                                  <div
+                                    style={{
+                                      display: 'grid',
+                                      gridTemplateColumns: 'repeat(auto-fill, minmax(110px, 1fr))',
+                                      gap: 8,
+                                      marginBottom: 10,
+                                    }}
+                                  >
+                                    {item.photos.map((photo, pIdx) => (
+                                      <div
+                                        key={photo.id}
+                                        style={{
+                                          position: 'relative',
+                                          borderRadius: 8,
+                                          overflow: 'hidden',
+                                          border: '1px solid #cbd5e1',
+                                          background: '#f8fafc',
+                                          aspectRatio: '4 / 3',
+                                        }}
+                                      >
+                                        <img
+                                          src={photo.photo_url}
+                                          alt={`${item.location_name} #${pIdx + 1}`}
+                                          onClick={() =>
+                                            setPhotoModal({
+                                              isOpen: true,
+                                              src: photo.photo_url,
+                                              title: `${item.location_name} — Foto ${pIdx + 1}`,
+                                            })
+                                          }
+                                          style={{
+                                            width: '100%',
+                                            height: '100%',
+                                            objectFit: 'cover',
+                                            cursor: 'pointer',
+                                            display: 'block',
+                                          }}
+                                        />
+                                        {!isLocked && (
+                                          <button
+                                            type="button"
+                                            onClick={() => handleDeleteItemPhoto(item.id, photo.id)}
+                                            title="Hapus foto"
+                                            style={{
+                                              position: 'absolute',
+                                              top: 4,
+                                              right: 4,
+                                              width: 22,
+                                              height: 22,
+                                              borderRadius: '50%',
+                                              background: 'rgba(15, 23, 42, 0.75)',
+                                              color: '#ffffff',
+                                              border: 'none',
+                                              display: 'flex',
+                                              alignItems: 'center',
+                                              justifyContent: 'center',
+                                              cursor: 'pointer',
+                                            }}
+                                          >
+                                            <Trash2 size={11} />
+                                          </button>
+                                        )}
+                                      </div>
+                                    ))}
+                                  </div>
+                                )}
+
+                                {!isLocked && (
+                                  <div>
+                                    {uploadingPhotoItemId === item.id && (
+                                      <div style={{ fontSize: '0.8125rem', color: '#047857', fontWeight: 600, marginBottom: 6 }}>
+                                        Mengunggah foto dokumentasi...
+                                      </div>
+                                    )}
+                                    <CameraCapture
+                                      resetAfterCapture={true}
+                                      multiple={true}
+                                      value=""
+                                      onChange={(dataUrl) => handleUploadItemPhoto(item.id, dataUrl)}
+                                      placeholderText={`Ambil foto atau unggah gambar untuk ${item.location_name}`}
+                                    />
+                                  </div>
+                                )}
+                              </div>
+
+                              {!isLocked && (
+                                <div style={{ display: 'flex', justifyContent: 'flex-end', borderTop: '1px solid #f1f5f9', paddingTop: 10 }}>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleSaveAndNext(item, idx)}
+                                    className="btn btn-primary btn-sm"
+                                  >
+                                    <span>
+                                      {idx + 1 < (activeSession.items?.length || 0)
+                                        ? 'Simpan & Lanjut Lokasi Berikutnya'
+                                        : 'Simpan & Tutup Detail'}
+                                    </span>
+                                    <ArrowRight size={14} />
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Modal Footer */}
+            <div className="modal-footer" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
+              {!activeSession ? (
+                <>
+                  <button type="button" onClick={handleCloseChecklistModal} className="btn btn-secondary">
+                    Batal
+                  </button>
+                  <button
+                    type="submit"
+                    form="start-checklist-form"
+                    className="btn btn-primary"
+                    disabled={startingSession}
+                  >
+                    <PlusCircle size={16} />
+                    <span>{startingSession ? 'Menyiapkan...' : `Mulai Checklist (${selectedFloor})`}</span>
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button type="button" onClick={handleCloseChecklistModal} className="btn btn-secondary">
+                    Simpan & Tutup Sementara
+                  </button>
+                  {activeSession.status !== 'Selesai' && (
+                    <button
+                      type="button"
+                      onClick={handleCompleteSession}
+                      disabled={completingSession}
+                      className="btn btn-success"
+                    >
+                      <CheckCircle2 size={16} />
+                      <span>{completingSession ? 'Menyimpan...' : 'Selesaikan Pemeriksaan'}</span>
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* =================================================================== */}
+      {/* DETAIL SESI PEMERIKSAAN MODAL (ADMIN, PIMPINAN & SECURITY) */}
+      {/* =================================================================== */}
       {detailModal.isOpen && (
         <div className="modal-overlay" onClick={() => setDetailModal({ isOpen: false, loading: false, session: null })}>
           <div
@@ -1607,7 +1528,6 @@ const SecurityBookPage = () => {
                 </div>
               ) : detailModal.session ? (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-                  {/* Session Metadata Summary */}
                   <div
                     style={{
                       display: 'grid',
@@ -1662,7 +1582,6 @@ const SecurityBookPage = () => {
                     </div>
                   </div>
 
-                  {/* Location Items Breakdown */}
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                     {(detailModal.session.items || []).map((it, idx) => (
                       <div

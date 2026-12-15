@@ -24,16 +24,17 @@ class SecurityChecklistController extends Controller
         'Lantai 11' => [
             'IC Space',
             'Lobby',
-            'Pintu Emergency / Darurat',
+            'Pintu Emergency',
             'Pintu Koridor Kanan',
             'Pintu Koridor Kiri',
             'Pintu Koridor Lobby',
             'Pintu Lift Dock',
             'Sayap Kanan',
             'Sayap Kiri',
+            'Pintu Darurat',
+            'Hydrant',
             'Pintu Akses',
             'Lift Barang',
-            'Hydrant',
             'APAR',
         ],
         'Lantai 15' => [
@@ -41,17 +42,17 @@ class SecurityChecklistController extends Controller
             'Area Palm Oil 1',
             'Area Palm Oil 2',
             'Koridor Direksi',
-            'Pintu Direksi',
             'Lobby',
-            'Akses Pintu Lobby Direksi',
-            'Pintu Emergency / Darurat',
+            'Pintu Direksi',
+            'Pintu Emergency',
             'Pintu Koridor Kanan',
             'Pintu Koridor Kiri',
             'Pintu Koridor Lobby',
             'Pintu Lift Dock',
+            'Pintu Darurat',
+            'Hydrant',
             'Pintu Akses',
             'Lift Barang',
-            'Hydrant',
             'APAR',
         ],
     ];
@@ -124,6 +125,21 @@ class SecurityChecklistController extends Controller
             );
 
             foreach (self::FLOOR_CHECKLIST_TEMPLATES as $floor => $locations) {
+                // Adjust auto-seeded merged name if present from earlier seed
+                Area::where('building_id', $agro->id)
+                    ->where('floor', $floor)
+                    ->where('name', 'Pintu Emergency / Darurat')
+                    ->update(['name' => 'Pintu Emergency']);
+
+                // Remove obsolete auto-seeded item only if it was created by our previous template seeder
+                if ($floor === 'Lantai 15') {
+                    Area::where('building_id', $agro->id)
+                        ->where('floor', 'Lantai 15')
+                        ->where('name', 'Akses Pintu Lobby Direksi')
+                        ->where('description', 'Titik pemeriksaan Security Book - Lantai 15')
+                        ->delete();
+                }
+
                 $existingNames = Area::where('building_id', $agro->id)
                     ->where('floor', $floor)
                     ->pluck('name')
@@ -132,16 +148,6 @@ class SecurityChecklistController extends Controller
 
                 foreach ($locations as $locName) {
                     $lower = strtolower(trim($locName));
-                    // Avoid duplicate if either "Pintu Emergency" or "Pintu Darurat" already exists on that floor
-                    if ($locName === 'Pintu Emergency / Darurat') {
-                        $hasEmergencyAlias = collect($existingNames)->contains(function ($n) {
-                            return str_contains($n, 'emergency') || str_contains($n, 'darurat');
-                        });
-                        if ($hasEmergencyAlias) {
-                            continue;
-                        }
-                    }
-
                     if (!in_array($lower, $existingNames, true)) {
                         Area::create([
                             'building_id' => $agro->id,
@@ -324,14 +330,7 @@ class SecurityChecklistController extends Controller
 
         foreach ($templateOrder as $tplName) {
             $match = $dbAreas->first(function ($a) use ($tplName) {
-                $n = strtolower(trim($a->name));
-                if ($n === strtolower(trim($tplName))) {
-                    return true;
-                }
-                if ($tplName === 'Pintu Emergency / Darurat' && (str_contains($n, 'emergency') || str_contains($n, 'darurat'))) {
-                    return true;
-                }
-                return false;
+                return strtolower(trim($a->name)) === strtolower(trim($tplName));
             });
 
             $locationEntries[] = [
