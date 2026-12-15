@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
@@ -64,11 +64,15 @@ const SecurityBookPage = () => {
   // History sessions table state (main Security Book landing view)
   const [sessions, setSessions] = useState([]);
   const [loadingHistory, setLoadingHistory] = useState(true);
+  const [histPage, setHistPage] = useState(1);
+  const [histPagination, setHistPagination] = useState({ current_page: 1, last_page: 1, total: 0, from: 0, to: 0 });
   const [histSearch, setHistSearch] = useState('');
   const [histBuilding, setHistBuilding] = useState('all');
   const [histFloor, setHistFloor] = useState('all');
   const [histShift, setHistShift] = useState('all');
   const [histDate, setHistDate] = useState('');
+  const [selectedSessionIds, setSelectedSessionIds] = useState([]);
+  const selectAllCheckboxRef = useRef(null);
 
   // Create / Active Checklist Modal State (triggered by "+ Tambah Pengecekan Area" or "Lanjutkan")
   const [isChecklistModalOpen, setIsChecklistModalOpen] = useState(false);
@@ -87,10 +91,11 @@ const SecurityBookPage = () => {
   const [uploadingPhotoItemId, setUploadingPhotoItemId] = useState(null);
   const [completingSession, setCompletingSession] = useState(false);
 
-  // History session detail modal (Read-Only inspection for Admin, Pimpinan & Security)
+  // History session detail modal & bulk delete state
   const [detailModal, setDetailModal] = useState({ isOpen: false, loading: false, session: null });
-  const [deleteDialog, setDeleteDialog] = useState({ isOpen: false, session: null });
+  const [isBulkDeleteOpen, setIsBulkDeleteOpen] = useState(false);
   const [deletingSession, setDeletingSession] = useState(false);
+  const [feedbackNotice, setFeedbackNotice] = useState(null);
 
   // Legacy patrol logs state (preserved)
   const [logs, setLogs] = useState([]);
@@ -129,10 +134,12 @@ const SecurityBookPage = () => {
     }
   }, []);
 
-  const fetchHistorySessions = useCallback(async () => {
+  const fetchHistorySessions = useCallback(async (pageOverride = null) => {
     try {
       setLoadingHistory(true);
+      const targetPage = pageOverride ?? histPage;
       const params = {
+        page: targetPage,
         building_id: histBuilding !== 'all' ? histBuilding : undefined,
         floor: histFloor !== 'all' ? histFloor : undefined,
         shift: histShift !== 'all' ? histShift : undefined,
@@ -140,13 +147,23 @@ const SecurityBookPage = () => {
         search: histSearch || undefined,
       };
       const res = await api.get('/security-checklists', { params });
-      setSessions(res.data?.data || []);
+      const payload = res.data || {};
+      const rows = payload.data || [];
+      setSessions(rows);
+      setHistPagination({
+        current_page: payload.current_page || 1,
+        last_page: payload.last_page || 1,
+        total: payload.total || rows.length,
+        from: payload.from || 0,
+        to: payload.to || rows.length,
+      });
+      setSelectedSessionIds([]);
     } catch (err) {
       console.error('Gagal memuat riwayat sesi checklist:', err);
     } finally {
       setLoadingHistory(false);
     }
-  }, [histBuilding, histFloor, histShift, histDate, histSearch]);
+  }, [histPage, histBuilding, histFloor, histShift, histDate, histSearch]);
 
   const fetchLegacyLogs = useCallback(async () => {
     try {
@@ -471,21 +488,26 @@ const SecurityBookPage = () => {
     }
   };
 
-  // Delete a checklist session permanently
-  const handleDeleteSession = async () => {
-    const target = deleteDialog.session;
-    if (!target) return;
+  // Bulk delete selected checklist sessions permanently
+  const handleBulkDeleteSessions = async () => {
+    if (!canDeleteSession || selectedSessionIds.length === 0) return;
 
+    const idsToDelete = [...selectedSessionIds];
     setDeletingSession(true);
     try {
-      await api.delete(`/security-checklists/${target.id}`);
+      const res = await api.post('/security-checklists/bulk-delete', { ids: idsToDelete });
 
+      const deletedSet = new Set(idsToDelete.map(String));
       const storedId = sessionStorage.getItem(ACTIVE_SESSION_STORAGE_KEY);
-      if (String(activeSession?.id) === String(target.id) || String(storedId) === String(target.id)) {
+
+      if (
+        (activeSession && deletedSet.has(String(activeSession.id))) ||
+        (storedId && deletedSet.has(String(storedId)))
+      ) {
         sessionStorage.removeItem(ACTIVE_SESSION_STORAGE_KEY);
         setSearchParams((prev) => {
           const next = new URLSearchParams(prev);
-          if (next.get('session') === String(target.id)) {
+          if (next.get('session') && deletedSet.has(String(next.get('session')))) {
             next.delete('session');
           }
           return next;
@@ -495,14 +517,29 @@ const SecurityBookPage = () => {
         setExpandedItemId(null);
       }
 
-      if (String(detailModal.session?.id) === String(target.id)) {
+      if (detailModal.session && deletedSet.has(String(detailModal.session.id))) {
         setDetailModal({ isOpen: false, loading: false, session: null });
       }
 
-      setDeleteDialog({ isOpen: false, session: null });
-      fetchHistorySessions();
+      setSelectedSessionIds([]);
+      setIsBulkDeleteOpen(false);
+      setFeedbackNotice({
+        type: 'success',
+        text: res.data?.message || `${idsToDelete.length} sesi pemeriksaan berhasil dihapus.`,
+      });
+
+      const remainingOnPage = sessions.length - idsToDelete.length;
+      if (remainingOnPage <= 0 && histPage > 1) {
+        setHistPage((p) => Math.max(1, p - 1));
+      } else {
+        fetchHistorySessions();
+      }
     } catch (err) {
-      alert(err.response?.data?.message || 'Gagal menghapus sesi pemeriksaan.');
+      setIsBulkDeleteOpen(false);
+      setFeedbackNotice({
+        type: 'error',
+        text: err.response?.data?.message || 'Gagal menghapus sesi pemeriksaan yang dipilih.',
+      });
     } finally {
       setDeletingSession(false);
     }
@@ -532,6 +569,39 @@ const SecurityBookPage = () => {
   const progressChecked = activeSession?.checked_items || 0;
   const progressPercent = progressTotal > 0 ? Math.round((progressChecked / progressTotal) * 100) : 0;
   const inProgressRows = sessions.filter((s) => s.status === 'Sedang Berjalan');
+
+  const visibleSessionIds = sessions.map((s) => s.id);
+  const selectedVisibleCount = visibleSessionIds.filter((id) => selectedSessionIds.includes(id)).length;
+  const isAllVisibleSelected = visibleSessionIds.length > 0 && selectedVisibleCount === visibleSessionIds.length;
+  const isSomeVisibleSelected = selectedVisibleCount > 0 && selectedVisibleCount < visibleSessionIds.length;
+
+  useEffect(() => {
+    if (selectAllCheckboxRef.current) {
+      selectAllCheckboxRef.current.indeterminate = isSomeVisibleSelected;
+    }
+  }, [isSomeVisibleSelected]);
+
+  useEffect(() => {
+    if (!feedbackNotice) return undefined;
+    const timer = setTimeout(() => setFeedbackNotice(null), 5000);
+    return () => clearTimeout(timer);
+  }, [feedbackNotice]);
+
+  const handleToggleSelectAllVisible = () => {
+    if (!canDeleteSession || visibleSessionIds.length === 0) return;
+    if (isAllVisibleSelected) {
+      setSelectedSessionIds([]);
+    } else {
+      setSelectedSessionIds(visibleSessionIds);
+    }
+  };
+
+  const handleToggleSelectRow = (sessionId) => {
+    if (!canDeleteSession) return;
+    setSelectedSessionIds((prev) =>
+      prev.includes(sessionId) ? prev.filter((id) => id !== sessionId) : [...prev, sessionId]
+    );
+  };
 
   return (
     <div>
@@ -654,7 +724,10 @@ const SecurityBookPage = () => {
                   style={{ paddingLeft: 38 }}
                   placeholder="Cari nama petugas, gedung, lokasi, atau uraian pemeriksaan..."
                   value={histSearch}
-                  onChange={(e) => setHistSearch(e.target.value)}
+                  onChange={(e) => {
+                    setHistSearch(e.target.value);
+                    setHistPage(1);
+                  }}
                 />
               </div>
 
@@ -667,6 +740,7 @@ const SecurityBookPage = () => {
                     setHistFloor('all');
                     setHistShift('all');
                     setHistDate('');
+                    setHistPage(1);
                   }}
                   className="btn btn-secondary btn-sm"
                   style={{ color: '#dc2626', borderColor: '#fca5a5' }}
@@ -680,7 +754,14 @@ const SecurityBookPage = () => {
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12 }}>
               <div>
                 <label className="form-label">Gedung</label>
-                <select className="form-select" value={histBuilding} onChange={(e) => setHistBuilding(e.target.value)}>
+                <select
+                  className="form-select"
+                  value={histBuilding}
+                  onChange={(e) => {
+                    setHistBuilding(e.target.value);
+                    setHistPage(1);
+                  }}
+                >
                   <option value="all">Semua Gedung</option>
                   {buildings.map((b) => (
                     <option key={b.id} value={b.id}>{b.name}</option>
@@ -690,7 +771,14 @@ const SecurityBookPage = () => {
 
               <div>
                 <label className="form-label">Lantai</label>
-                <select className="form-select" value={histFloor} onChange={(e) => setHistFloor(e.target.value)}>
+                <select
+                  className="form-select"
+                  value={histFloor}
+                  onChange={(e) => {
+                    setHistFloor(e.target.value);
+                    setHistPage(1);
+                  }}
+                >
                   <option value="all">Semua Lantai</option>
                   {floors.map((fl) => (
                     <option key={fl} value={fl}>{fl}</option>
@@ -700,7 +788,14 @@ const SecurityBookPage = () => {
 
               <div>
                 <label className="form-label">Shift</label>
-                <select className="form-select" value={histShift} onChange={(e) => setHistShift(e.target.value)}>
+                <select
+                  className="form-select"
+                  value={histShift}
+                  onChange={(e) => {
+                    setHistShift(e.target.value);
+                    setHistPage(1);
+                  }}
+                >
                   <option value="all">Semua Shift</option>
                   {SHIFT_OPTIONS.map((sh) => (
                     <option key={sh} value={sh}>{sh}</option>
@@ -714,17 +809,132 @@ const SecurityBookPage = () => {
                   type="date"
                   className="form-input"
                   value={histDate}
-                  onChange={(e) => setHistDate(e.target.value)}
+                  onChange={(e) => {
+                    setHistDate(e.target.value);
+                    setHistPage(1);
+                  }}
                 />
               </div>
             </div>
           </div>
+
+          {/* Delete feedback notification */}
+          {feedbackNotice && (
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 12,
+                padding: '10px 14px',
+                marginBottom: 14,
+                borderRadius: 8,
+                fontSize: '0.875rem',
+                fontWeight: 500,
+                background: feedbackNotice.type === 'success' ? '#ecfdf5' : '#fef2f2',
+                color: feedbackNotice.type === 'success' ? '#047857' : '#dc2626',
+                border: `1px solid ${feedbackNotice.type === 'success' ? '#a7f3d0' : '#fecaca'}`,
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                {feedbackNotice.type === 'success' ? <CheckCircle2 size={16} /> : <AlertCircle size={16} />}
+                <span>{feedbackNotice.text}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setFeedbackNotice(null)}
+                style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: 'inherit', padding: 2 }}
+                aria-label="Tutup notifikasi"
+              >
+                <X size={15} />
+              </button>
+            </div>
+          )}
+
+          {/* Bulk action bar above table */}
+          {canDeleteSession && (
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: 12,
+                padding: '10px 16px',
+                marginBottom: 12,
+                borderRadius: 10,
+                background: selectedSessionIds.length > 0 ? '#fef2f2' : '#ffffff',
+                border: `1px solid ${selectedSessionIds.length > 0 ? '#fecaca' : '#e2e8f0'}`,
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                <span
+                  style={{
+                    fontSize: '0.8125rem',
+                    fontWeight: 600,
+                    padding: '3px 10px',
+                    borderRadius: 6,
+                    background: selectedSessionIds.length > 0 ? '#fee2e2' : '#f1f5f9',
+                    color: selectedSessionIds.length > 0 ? '#b91c1c' : '#475569',
+                  }}
+                >
+                  {selectedSessionIds.length} Sesi Dipilih
+                </span>
+                {selectedSessionIds.length > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedSessionIds([])}
+                    className="btn btn-secondary btn-sm"
+                    style={{ fontSize: '0.75rem' }}
+                  >
+                    Batalkan Pilihan
+                  </button>
+                ) : (
+                  <span style={{ fontSize: '0.8125rem', color: '#64748b' }}>
+                    Centang sesi pemeriksaan pada tabel untuk menghapus sekaligus
+                    {histPagination.last_page > 1 ? ' (berlaku untuk halaman ini)' : ''}.
+                  </span>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setIsBulkDeleteOpen(true)}
+                disabled={selectedSessionIds.length === 0 || deletingSession}
+                className="btn btn-danger btn-sm"
+                style={{
+                  opacity: selectedSessionIds.length === 0 || deletingSession ? 0.5 : 1,
+                  cursor: selectedSessionIds.length === 0 || deletingSession ? 'not-allowed' : 'pointer',
+                }}
+              >
+                <Trash2 size={14} />
+                <span>
+                  Hapus Terpilih
+                  {selectedSessionIds.length > 0 ? ` (${selectedSessionIds.length})` : ''}
+                </span>
+              </button>
+            </div>
+          )}
 
           {/* Sessions Table */}
           <div className="table-container">
             <table className="custom-table">
               <thead>
                 <tr>
+                  {canDeleteSession && (
+                    <th style={{ width: 44, textAlign: 'center' }}>
+                      <input
+                        ref={selectAllCheckboxRef}
+                        type="checkbox"
+                        checked={isAllVisibleSelected}
+                        onChange={handleToggleSelectAllVisible}
+                        disabled={loadingHistory || sessions.length === 0}
+                        aria-label="Pilih Semua"
+                        title="Pilih Semua sesi pada halaman ini"
+                        style={{ width: 16, height: 16, cursor: sessions.length > 0 ? 'pointer' : 'not-allowed', accentColor: '#dc2626' }}
+                      />
+                    </th>
+                  )}
                   <th>ID Sesi</th>
                   <th>Tanggal & Jam</th>
                   <th>Gedung & Lantai</th>
@@ -737,22 +947,39 @@ const SecurityBookPage = () => {
               <tbody>
                 {loadingHistory ? (
                   <tr>
-                    <td colSpan={7} style={{ textAlign: 'center', padding: 40, color: '#94a3b8' }}>
+                    <td colSpan={canDeleteSession ? 8 : 7} style={{ textAlign: 'center', padding: 40, color: '#94a3b8' }}>
                       Memuat riwayat sesi pemeriksaan...
                     </td>
                   </tr>
                 ) : sessions.length === 0 ? (
                   <tr>
-                    <td colSpan={7} style={{ textAlign: 'center', padding: 40, color: '#94a3b8' }}>
+                    <td colSpan={canDeleteSession ? 8 : 7} style={{ textAlign: 'center', padding: 40, color: '#94a3b8' }}>
                       Belum ada sesi pemeriksaan checklist. {isSecurity ? 'Klik "Tambah Pengecekan Area" untuk memulai.' : ''}
                     </td>
                   </tr>
                 ) : (
                   sessions.map((sess) => {
                     const pct = sess.total_items > 0 ? Math.round((sess.checked_items / sess.total_items) * 100) : 0;
+                    const isSelected = selectedSessionIds.includes(sess.id);
                     return (
-                      <tr key={sess.id}>
-                        <td style={{ fontFamily: 'monospace', fontWeight: 700, color: '#334155' }}>
+                      <tr
+                        key={sess.id}
+                        style={{
+                          background: isSelected ? '#fef2f2' : undefined,
+                        }}
+                      >
+                        {canDeleteSession && (
+                          <td style={{ textAlign: 'center' }}>
+                            <input
+                              type="checkbox"
+                              checked={isSelected}
+                              onChange={() => handleToggleSelectRow(sess.id)}
+                              aria-label={`Pilih sesi #${sess.id}`}
+                              style={{ width: 16, height: 16, cursor: 'pointer', accentColor: '#dc2626' }}
+                            />
+                          </td>
+                        )}
+                        <td style={{ fontFamily: 'monospace', fontWeight: 700, color: '#334155', whiteSpace: 'nowrap' }}>
                           #{sess.id}
                         </td>
                         <td style={{ fontSize: '0.8125rem' }}>
@@ -779,9 +1006,10 @@ const SecurityBookPage = () => {
                             <div style={{ width: `${pct}%`, height: '100%', background: '#047857' }} />
                           </div>
                         </td>
-                        <td>
+                        <td style={{ whiteSpace: 'nowrap' }}>
                           <span
                             style={{
+                              display: 'inline-block',
                               fontSize: '0.75rem',
                               fontWeight: 600,
                               padding: '3px 9px',
@@ -789,13 +1017,14 @@ const SecurityBookPage = () => {
                               background: sess.status === 'Selesai' ? '#ecfdf5' : '#fffbeb',
                               color: sess.status === 'Selesai' ? '#047857' : '#b45309',
                               border: `1px solid ${sess.status === 'Selesai' ? '#a7f3d0' : '#fde68a'}`,
+                              whiteSpace: 'nowrap',
                             }}
                           >
                             {sess.status}
                           </span>
                         </td>
-                        <td style={{ textAlign: 'right' }}>
-                          <div style={{ display: 'inline-flex', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                        <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                          <div style={{ display: 'inline-flex', gap: 6, justifyContent: 'flex-end' }}>
                             {isSecurity && sess.status !== 'Selesai' && (
                               <button
                                 type="button"
@@ -814,18 +1043,6 @@ const SecurityBookPage = () => {
                               <Eye size={13} />
                               <span>Lihat Detail</span>
                             </button>
-                            {canDeleteSession && (
-                              <button
-                                type="button"
-                                onClick={() => setDeleteDialog({ isOpen: true, session: sess })}
-                                className="btn btn-secondary btn-sm"
-                                style={{ color: '#dc2626', borderColor: '#fecaca', background: '#fef2f2' }}
-                                title="Hapus Sesi Pemeriksaan"
-                              >
-                                <Trash2 size={13} />
-                                <span>Hapus</span>
-                              </button>
-                            )}
                           </div>
                         </td>
                       </tr>
@@ -835,6 +1052,46 @@ const SecurityBookPage = () => {
               </tbody>
             </table>
           </div>
+
+          {/* Pagination bar */}
+          {histPagination.last_page > 1 && (
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: 12,
+                marginTop: 14,
+                padding: '10px 4px',
+                fontSize: '0.8125rem',
+                color: '#64748b',
+              }}
+            >
+              <div>
+                Menampilkan {histPagination.from}–{histPagination.to} dari {histPagination.total} sesi (Halaman{' '}
+                {histPagination.current_page} dari {histPagination.last_page})
+              </div>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button
+                  type="button"
+                  disabled={histPagination.current_page <= 1 || loadingHistory}
+                  onClick={() => setHistPage((p) => Math.max(1, p - 1))}
+                  className="btn btn-secondary btn-sm"
+                >
+                  Sebelumnya
+                </button>
+                <button
+                  type="button"
+                  disabled={histPagination.current_page >= histPagination.last_page || loadingHistory}
+                  onClick={() => setHistPage((p) => Math.min(histPagination.last_page, p + 1))}
+                  className="btn btn-secondary btn-sm"
+                >
+                  Berikutnya
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -1748,19 +2005,15 @@ const SecurityBookPage = () => {
         title={photoModal.title}
       />
 
-      {/* Delete Session Confirmation */}
+      {/* Bulk Delete Sessions Confirmation */}
       <ConfirmationDialog
-        isOpen={deleteDialog.isOpen}
-        onClose={() => !deletingSession && setDeleteDialog({ isOpen: false, session: null })}
-        onConfirm={handleDeleteSession}
-        title="Hapus Sesi Pemeriksaan"
-        message={
-          deleteDialog.session
-            ? `Apakah Anda yakin ingin menghapus sesi #${deleteDialog.session.id} (${deleteDialog.session.building_name} — ${deleteDialog.session.floor}, Shift ${deleteDialog.session.shift})? Seluruh data checklist, uraian, dan foto pada sesi ini akan dihapus permanen.`
-            : ''
-        }
+        isOpen={isBulkDeleteOpen}
+        onClose={() => !deletingSession && setIsBulkDeleteOpen(false)}
+        onConfirm={handleBulkDeleteSessions}
+        title="Hapus Sesi Pemeriksaan?"
+        message={`Apakah Anda yakin ingin menghapus ${selectedSessionIds.length} sesi pemeriksaan yang dipilih? Seluruh data checklist, uraian, dan foto dokumentasi yang terkait dengan sesi tersebut juga akan dihapus.`}
         confirmType="danger"
-        confirmText="Hapus Sesi"
+        confirmText="Ya, Hapus"
         isLoading={deletingSession}
       />
     </div>

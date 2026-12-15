@@ -55,6 +55,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/security-checklists/template', [SecurityChecklistController::class, 'template']);
     Route::get('/security-checklists', [SecurityChecklistController::class, 'index']);
     Route::post('/security-checklists', [SecurityChecklistController::class, 'store']);
+    Route::post('/security-checklists/bulk-delete', [SecurityChecklistController::class, 'bulkDestroy']);
     Route::get('/security-checklists/{id}', [SecurityChecklistController::class, 'show']);
     Route::delete('/security-checklists/{id}', [SecurityChecklistController::class, 'destroy']);
     Route::post('/security-checklists/{id}/complete', [SecurityChecklistController::class, 'complete']);

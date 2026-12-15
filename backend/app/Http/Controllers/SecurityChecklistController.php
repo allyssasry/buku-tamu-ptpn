@@ -644,6 +644,51 @@ class SecurityChecklistController extends Controller
         ]);
     }
 
+    public function bulkDestroy(Request $request)
+    {
+        self::ensureChecklistSchema();
+
+        $user = $request->user();
+        if (!in_array($user->role, ['security', 'admin'], true)) {
+            return response()->json([
+                'message' => 'Hanya Admin atau petugas berwenang yang dapat menghapus sesi pemeriksaan.'
+            ], 403);
+        }
+
+        $validated = $request->validate([
+            'ids' => 'required|array|min:1',
+            'ids.*' => 'integer|distinct|exists:security_check_sessions,id',
+        ]);
+
+        $ids = array_values(array_unique(array_map('intval', $validated['ids'])));
+
+        $deletedCount = DB::transaction(function () use ($ids, $user) {
+            $itemIds = SecurityCheckItem::whereIn('session_id', $ids)->pluck('id');
+            if ($itemIds->isNotEmpty()) {
+                SecurityCheckPhoto::whereIn('check_item_id', $itemIds)->delete();
+                SecurityCheckItem::whereIn('id', $itemIds)->delete();
+            }
+
+            $count = SecurityCheckSession::whereIn('id', $ids)->delete();
+
+            $idLabels = implode(', ', array_map(fn ($id) => "#{$id}", $ids));
+            AuditLog::log(
+                $user->id,
+                'BULK_DELETE_SECURITY_CHECKLIST',
+                'SECURITY_BOOK',
+                "{$count} sesi checklist ({$idLabels}) dihapus sekaligus oleh {$user->name}."
+            );
+
+            return $count;
+        });
+
+        return response()->json([
+            'message' => "{$deletedCount} sesi pemeriksaan berhasil dihapus.",
+            'deleted_count' => $deletedCount,
+            'deleted_ids' => $ids,
+        ]);
+    }
+
     public function photo($photoId)
     {
         self::ensureChecklistSchema();
