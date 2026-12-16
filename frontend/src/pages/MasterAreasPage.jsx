@@ -281,21 +281,20 @@ const MasterAreasPage = () => {
               feedbackNotice.type === 'success'
                 ? '#ecfdf5'
                 : feedbackNotice.type === 'warning'
-                ? '#fffbeb'
-                : '#fef2f2',
+                  ? '#fffbeb'
+                  : '#fef2f2',
             color:
               feedbackNotice.type === 'success'
                 ? '#047857'
                 : feedbackNotice.type === 'warning'
-                ? '#92400e'
-                : '#dc2626',
-            border: `1px solid ${
-              feedbackNotice.type === 'success'
+                  ? '#92400e'
+                  : '#dc2626',
+            border: `1px solid ${feedbackNotice.type === 'success'
                 ? '#a7f3d0'
                 : feedbackNotice.type === 'warning'
-                ? '#fde68a'
-                : '#fecaca'
-            }`,
+                  ? '#fde68a'
+                  : '#fecaca'
+              }`,
           }}
         >
           <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, flex: 1, minWidth: 240 }}>
