@@ -168,16 +168,28 @@ class GuestController extends Controller
 
     public function index(Request $request)
     {
-        self::ensureVendorColumns();
+        if (!$request->filled('_ts')) {
+            self::ensureVendorColumns();
+            // Auto-heal legacy 'Terverifikasi' status to 'Sedang Berkunjung'
+            Guest::where('status', 'Terverifikasi')->update([
+                'status' => 'Sedang Berkunjung',
+                'check_in_at' => DB::raw('COALESCE(check_in_at, verified_at, NOW())')
+            ]);
+        }
 
-        // Auto-heal legacy 'Terverifikasi' status to 'Sedang Berkunjung'
-        // since verification by security now directly checks the visitor in
-        Guest::where('status', 'Terverifikasi')->update([
-            'status' => 'Sedang Berkunjung',
-            'check_in_at' => DB::raw('COALESCE(check_in_at, verified_at, NOW())')
-        ]);
-
-        $query = Guest::with(['activeDeposit', 'verifiedBy', 'checkedOutBy'])->latest('submitted_at');
+        $query = Guest::with(['activeDeposit', 'verifiedBy', 'checkedOutBy'])
+            ->select([
+                'id', 'name', 'institution', 'position', 'phone', 'email', 'address', 'notes',
+                'category', 'card_number', 'purpose', 'work_order_number', 'items_brought_in',
+                'items_brought_out', 'meeting_with', 'destination_division', 'destination_floor',
+                'identity_type', 'identity_number', 'status', 'consent', 'submitted_at',
+                'verified_at', 'check_in_at', 'check_out_at', 'created_by', 'verified_by',
+                'checked_out_by', 'created_at', 'updated_at',
+                DB::raw('(identity_photo IS NOT NULL AND identity_photo != \'\') as has_identity_photo'),
+                DB::raw('(guest_photo IS NOT NULL AND guest_photo != \'\') as has_guest_photo'),
+                DB::raw('(work_order_document IS NOT NULL AND work_order_document != \'\') as has_work_order_document'),
+            ])
+            ->latest('submitted_at');
 
         // Filter: Date
         if ($request->filled('date')) {
@@ -250,14 +262,11 @@ class GuestController extends Controller
 
         $guests = $query->paginate($request->input('per_page', 20));
 
-        // Format photo indicators (strip heavy Base64 strings from listing to prevent Vercel 4.5MB payload limit)
+        // Normalize boolean flags from lightweight select query
         $guests->getCollection()->transform(function ($guest) {
-            $guest->has_identity_photo = !empty($guest->identity_photo);
-            $guest->has_guest_photo = !empty($guest->guest_photo);
-            $guest->has_work_order_document = !empty($guest->work_order_document);
-            unset($guest->identity_photo);
-            unset($guest->guest_photo);
-            unset($guest->work_order_document);
+            $guest->has_identity_photo = (bool) $guest->has_identity_photo;
+            $guest->has_guest_photo = (bool) $guest->has_guest_photo;
+            $guest->has_work_order_document = (bool) $guest->has_work_order_document;
             return $guest;
         });
 

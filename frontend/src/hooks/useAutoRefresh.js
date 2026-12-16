@@ -1,26 +1,48 @@
 import { useEffect, useRef } from 'react';
 
 const CHANNEL_NAME = 'buku_tamu_live_sync';
+const STORAGE_PING_KEY = 'buku_tamu_sync_ping';
+
+let sharedChannel = null;
+const getBroadcastChannel = () => {
+  if (typeof BroadcastChannel === 'undefined') return null;
+  if (!sharedChannel) {
+    try {
+      sharedChannel = new BroadcastChannel(CHANNEL_NAME);
+    } catch {
+      return null;
+    }
+  }
+  return sharedChannel;
+};
 
 export const notifyLiveDataChange = (topic = 'all') => {
-  try {
-    if (typeof BroadcastChannel !== 'undefined') {
-      const channel = new BroadcastChannel(CHANNEL_NAME);
-      channel.postMessage({ topic, at: Date.now() });
-      channel.close();
+  const payload = { topic, at: Date.now(), nonce: Math.random() };
+
+  const ch = getBroadcastChannel();
+  if (ch) {
+    try {
+      ch.postMessage(payload);
+    } catch {
+      // Ignore BroadcastChannel errors
     }
+  }
+
+  try {
+    localStorage.setItem(STORAGE_PING_KEY, JSON.stringify(payload));
   } catch {
-    // Ignore BroadcastChannel errors in restricted browsers
+    // Ignore storage quota / private mode errors
   }
 };
 
 /**
  * Silently refreshes page data in the background without blocking UI or losing scroll/state.
- * Pauses automatically when the tab is hidden or when a modal/selection is active.
+ * Updates instantly across same-origin windows via BroadcastChannel + storage events,
+ * and polls periodically for cross-device / split-domain updates.
  */
 export const useAutoRefresh = (
   onRefresh,
-  { intervalMs = 8000, enabled = true, minFocusGapMs = 2000 } = {}
+  { intervalMs = 5000, enabled = true, minFocusGapMs = 1500 } = {}
 ) => {
   const callbackRef = useRef(onRefresh);
   const inFlightRef = useRef(false);
@@ -63,28 +85,36 @@ export const useAutoRefresh = (
       trigger(false);
     };
 
+    const handleStorage = (e) => {
+      if (e.key === STORAGE_PING_KEY) {
+        trigger(true);
+      }
+    };
+
     window.addEventListener('focus', handleFocus);
+    window.addEventListener('storage', handleStorage);
     document.addEventListener('visibilitychange', handleVisibility);
 
-    let channel = null;
+    let listenerChannel = null;
     if (typeof BroadcastChannel !== 'undefined') {
       try {
-        channel = new BroadcastChannel(CHANNEL_NAME);
-        channel.onmessage = () => {
+        listenerChannel = new BroadcastChannel(CHANNEL_NAME);
+        listenerChannel.onmessage = () => {
           trigger(true);
         };
       } catch {
-        channel = null;
+        listenerChannel = null;
       }
     }
 
     return () => {
       clearInterval(intervalId);
       window.removeEventListener('focus', handleFocus);
+      window.removeEventListener('storage', handleStorage);
       document.removeEventListener('visibilitychange', handleVisibility);
-      if (channel) {
+      if (listenerChannel) {
         try {
-          channel.close();
+          listenerChannel.close();
         } catch {
           // Ignore close error
         }

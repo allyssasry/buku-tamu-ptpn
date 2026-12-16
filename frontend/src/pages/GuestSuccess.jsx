@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
+import { notifyLiveDataChange } from '../hooks/useAutoRefresh';
 import { CheckCircle2, ArrowLeft, PlusCircle, CreditCard } from 'lucide-react';
 import StatusBadge from '../components/StatusBadge';
 
@@ -8,6 +9,12 @@ const GuestSuccess = () => {
   const navigate = useNavigate();
   const guest = location.state?.guest;
   const message = location.state?.message || "Data kunjungan berhasil dicatat. Silakan menuju pos security untuk verifikasi identitas dan konfirmasi kedatangan.";
+
+  useEffect(() => {
+    if (guest?.id) {
+      notifyLiveDataChange('guests');
+    }
+  }, [guest?.id]);
 
   return (
     <div style={{

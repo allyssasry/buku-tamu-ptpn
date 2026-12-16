@@ -171,6 +171,7 @@ const GuestList = () => {
         floor: floor !== 'all' ? floor : undefined,
         date: date || undefined,
         period: period || undefined,
+        ...(silent ? { _ts: Date.now() } : {}),
       };
       const res = await api.get('/guests', { params });
       setGuests(res.data.data || []);
@@ -196,12 +197,13 @@ const GuestList = () => {
   }, [search, status, category, floor, date, period]);
 
   useAutoRefresh(
-    () => {
-      fetchGuests(pagination.current_page, { silent: true });
-      fetchActiveCards();
-    },
+    () =>
+      Promise.all([
+        fetchGuests(pagination.current_page, { silent: true }),
+        fetchActiveCards(),
+      ]),
     {
-      intervalMs: 8000,
+      intervalMs: 3000,
       enabled: !actionConfirm.isOpen && !selectedGuest && !photoModal.isOpen,
     }
   );

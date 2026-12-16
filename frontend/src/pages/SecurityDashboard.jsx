@@ -90,7 +90,10 @@ const SecurityDashboard = () => {
         setLoading(true);
         setErrorMessage('');
       }
-      const res = await api.get('/dashboard', { timeout: 30000 });
+      const res = await api.get('/dashboard', {
+        params: silent ? { _ts: Date.now() } : undefined,
+        timeout: 30000,
+      });
       setData(res.data);
     } catch (err) {
       console.error("Gagal mengambil data dashboard security:", err);
@@ -115,7 +118,7 @@ const SecurityDashboard = () => {
   useAutoRefresh(
     () => fetchDashboard({ silent: true }),
     {
-      intervalMs: 8000,
+      intervalMs: 3000,
       enabled: !verifyingGuest && !checkingOutGuest && !selectedPhoto,
     }
   );
