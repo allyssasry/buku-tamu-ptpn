@@ -75,11 +75,11 @@ const GuestSuccess = () => {
                     borderRadius: 6,
                     fontSize: '0.75rem',
                     fontWeight: 500,
-                    background: guest.category === 'magang' ? '#f3e8ff' : '#ecfdf5',
-                    color: guest.category === 'magang' ? '#6b21a8' : '#047857',
-                    border: guest.category === 'magang' ? '1px solid #e9d5ff' : '1px solid #bbf7d0'
+                    background: guest.category === 'magang' ? '#f3e8ff' : (guest.category === 'vendor' ? '#fefce8' : '#ecfdf5'),
+                    color: guest.category === 'magang' ? '#6b21a8' : (guest.category === 'vendor' ? '#92400e' : '#047857'),
+                    border: guest.category === 'magang' ? '1px solid #e9d5ff' : (guest.category === 'vendor' ? '1px solid #fde68a' : '1px solid #bbf7d0')
                   }}>
-                    {guest.category === 'magang' ? 'Peserta Magang' : 'Tamu Umum'}
+                    {guest.category === 'magang' ? 'Peserta Magang' : (guest.category === 'vendor' ? 'Vendor / Kontraktor' : 'Tamu Umum')}
                   </span>
                 </div>
                 <StatusBadge status={guest.status} />
@@ -104,17 +104,19 @@ const GuestSuccess = () => {
                   <div style={{ color: '#64748b', fontSize: '0.75rem' }}>Tujuan Kunjungan:</div>
                   <div style={{ color: '#0f172a' }}>{guest.destination_division}</div>
                 </div>
-                {guest.card_number && (
-                  <div style={{ gridColumn: '1 / -1', background: '#ffffff', border: '1px solid #cbd5e1', padding: '8px 12px', borderRadius: 8, display: 'flex', alignItems: 'center', gap: 10 }}>
-                    <CreditCard size={18} style={{ color: '#047857' }} />
-                    <div>
-                      <div style={{ fontSize: '0.75rem', color: '#64748b' }}>Nomor Kartu Akses Fisik (Otomatis):</div>
-                      <div style={{ fontSize: '0.875rem', fontWeight: 600, color: '#0f172a' }}>
-                        {guest.category === 'magang' ? `Kartu Magang ${guest.card_number}` : `Kartu Tamu ${guest.card_number}`}
-                      </div>
+                <div style={{ gridColumn: '1 / -1', background: '#ffffff', border: '1px solid #cbd5e1', padding: '8px 12px', borderRadius: 8, display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <CreditCard size={18} style={{ color: '#047857' }} />
+                  <div>
+                    <div style={{ fontSize: '0.75rem', color: '#64748b' }}>Nomor Kartu Akses Fisik:</div>
+                    <div style={{ fontSize: '0.875rem', fontWeight: 600, color: guest.card_number ? '#0f172a' : '#0284c7' }}>
+                      {guest.card_number
+                        ? (guest.category === 'magang'
+                            ? `Kartu Magang ${guest.card_number}`
+                            : (guest.category === 'vendor' ? `Kartu Vendor ${guest.card_number}` : `Kartu Tamu ${guest.card_number}`))
+                        : 'Diberikan oleh Security saat verifikasi di Lt. 11'}
                     </div>
                   </div>
-                )}
+                </div>
               </div>
             </div>
           )}

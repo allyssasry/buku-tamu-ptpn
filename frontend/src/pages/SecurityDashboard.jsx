@@ -76,6 +76,7 @@ const SecurityDashboard = () => {
   const [depositNotes, setDepositNotes] = useState('Disimpan di loker security.');
   const [verifyGuestNotes, setVerifyGuestNotes] = useState('');
   const [destinationFloor, setDestinationFloor] = useState('Lantai 11');
+  const [verifyCardNumber, setVerifyCardNumber] = useState('');
   const [actionLoading, setActionLoading] = useState(false);
 
   // Quick checkout modal state
@@ -116,10 +117,15 @@ const SecurityDashboard = () => {
       ? guest.destination_floor
       : (isMagang ? 'Lantai Penempatan' : 'Lantai 11');
     setDestinationFloor(defaultFloor);
+    setVerifyCardNumber(guest.card_number || '');
   };
 
   const submitVerify = async () => {
     if (!verifyingGuest) return;
+    if (!String(verifyCardNumber || '').trim()) {
+      alert('Silakan masukkan nomor kartu akses fisik yang akan diberikan kepada tamu.');
+      return;
+    }
     setActionLoading(true);
     try {
       await api.post(`/guests/${verifyingGuest.id}/verify`, {
@@ -130,7 +136,7 @@ const SecurityDashboard = () => {
         identity_number: depositIdentityNumber !== undefined ? depositIdentityNumber : undefined,
         notes: verifyGuestNotes || undefined,
         destination_floor: destinationFloor || undefined,
-        card_number: verifyingGuest.card_number || undefined,
+        card_number: String(verifyCardNumber).trim(),
       });
       setVerifyingGuest(null);
       fetchDashboard();
@@ -565,7 +571,7 @@ const SecurityDashboard = () => {
                 </select>
               </div>
 
-              {/* 2. Nomor Kartu Akses Fisik */}
+              {/* 2. Nomor Kartu Akses Fisik (Input Manual Security) */}
               <div style={{
                 background: '#eff6ff',
                 border: '1px solid #bfdbfe',
@@ -573,38 +579,34 @@ const SecurityDashboard = () => {
                 borderRadius: 'var(--radius-md)',
                 marginBottom: 12
               }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.8125rem', fontWeight: 700, color: '#1e40af', marginBottom: 6 }}>
-                  <CreditCard size={16} />
-                  <span>No. Kartu Akses Fisik (001 - 050):</span>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginBottom: 6, flexWrap: 'wrap' }}>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.8125rem', fontWeight: 700, color: '#1e40af' }}>
+                    <CreditCard size={16} />
+                    <span>No. Kartu Akses Fisik <span style={{ color: '#dc2626' }}>*</span></span>
+                  </label>
+                  <span style={{
+                    padding: '2px 8px',
+                    background: verifyingGuest.category === 'magang' ? '#f8fafc' : (verifyingGuest.category === 'vendor' ? '#fefce8' : '#ffffff'),
+                    color: verifyingGuest.category === 'magang' ? '#475569' : (verifyingGuest.category === 'vendor' ? '#92400e' : '#1d4ed8'),
+                    border: verifyingGuest.category === 'magang' ? '1px solid #cbd5e1' : (verifyingGuest.category === 'vendor' ? '1px solid #fde68a' : '1px solid #93c5fd'),
+                    borderRadius: 4,
+                    fontSize: '0.75rem',
+                    fontWeight: 600
+                  }}>
+                    {verifyingGuest.category === 'magang' ? 'Kartu Magang' : (verifyingGuest.category === 'vendor' ? 'Kartu Vendor' : 'Kartu Tamu')}
+                  </span>
                 </div>
 
-                <div style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  padding: '8px 12px',
-                  background: '#ffffff',
-                  border: '1px solid #93c5fd',
-                  borderRadius: 6,
-                  fontWeight: 700,
-                  color: '#1e40af'
-                }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <span style={{
-                      padding: '2px 8px',
-                      background: verifyingGuest.category === 'magang' ? '#f8fafc' : (verifyingGuest.category === 'vendor' ? '#fefce8' : '#eff6ff'),
-                      color: verifyingGuest.category === 'magang' ? '#475569' : (verifyingGuest.category === 'vendor' ? '#92400e' : '#1d4ed8'),
-                      border: verifyingGuest.category === 'magang' ? '1px solid #cbd5e1' : (verifyingGuest.category === 'vendor' ? '1px solid #fde68a' : '1px solid #bfdbfe'),
-                      borderRadius: 4,
-                      fontSize: '0.75rem',
-                      fontWeight: 600
-                    }}>
-                      {verifyingGuest.category === 'magang' ? 'Kartu Magang' : (verifyingGuest.category === 'vendor' ? 'Kartu Vendor' : 'Kartu Tamu')}
-                    </span>
-                    <span style={{ fontFamily: 'monospace', fontSize: '1.125rem', letterSpacing: '0.05em' }}>
-                      {verifyingGuest.card_number || '001'}
-                    </span>
-                  </div>
+                <input
+                  type="text"
+                  className="form-input"
+                  value={verifyCardNumber}
+                  onChange={(e) => setVerifyCardNumber(e.target.value)}
+                  placeholder="Masukkan nomor kartu (contoh: 001, 012)"
+                  style={{ fontFamily: 'monospace', fontSize: '1rem', fontWeight: 700, color: '#1e3a8a', background: '#ffffff' }}
+                />
+                <div style={{ fontSize: '0.75rem', color: '#475569', marginTop: 6 }}>
+                  Masukkan nomor kartu akses fisik sesuai dengan kartu yang diserahkan oleh petugas security.
                 </div>
               </div>
 

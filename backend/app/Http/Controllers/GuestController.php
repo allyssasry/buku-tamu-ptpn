@@ -323,9 +323,6 @@ class GuestController extends Controller
                     'message' => "Nomor {$cardLabel} {$cardNumber} sedang digunakan oleh {$inUse->name} ({$inUse->institution}) dan belum dikembalikan."
                 ], 422);
             }
-        } else {
-            // Auto-assign next looping card number (001 - 050)
-            $cardNumber = self::getNextAvailableCard($category);
         }
 
         $identityPhotoPath = ($request->hasFile('identity_photo') || $request->filled('identity_photo'))
@@ -418,7 +415,7 @@ class GuestController extends Controller
             }
         }
 
-        $successMsg = "Pendaftaran berhasil dicatat! Nomor {$cardTypeStr} Anda: {$guestPayload['card_number']}. Silakan menuju ke pos security lantai 11 untuk verifikasi identitas dan pengambilan kartu akses.";
+        $successMsg = "Pendaftaran berhasil dicatat! Silakan menuju ke pos security lantai 11 untuk verifikasi identitas dan pengambilan kartu akses.";
 
         return response()->json([
             'message' => $successMsg,
@@ -616,7 +613,9 @@ class GuestController extends Controller
             }
             $updateData['card_number'] = $cardNumber;
         } elseif (empty($guest->card_number)) {
-            $updateData['card_number'] = self::getNextAvailableCard($guest->category);
+            return response()->json([
+                'message' => 'Nomor kartu akses fisik wajib diisi oleh petugas security sesuai kartu yang diberikan.'
+            ], 422);
         }
 
         if ($request->filled('category')) {

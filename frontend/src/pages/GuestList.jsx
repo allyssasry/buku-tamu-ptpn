@@ -205,7 +205,7 @@ const GuestList = () => {
     const defaultFloor = guest.destination_floor && guest.destination_floor !== '-'
       ? guest.destination_floor
       : (isMagang ? 'Lantai Penempatan' : 'Lantai 11');
-    const autoCard = guest.card_number || (isMagang ? activeCardsData.magang?.next_card : (isVendor ? activeCardsData.vendor?.next_card : activeCardsData.tamu?.next_card)) || '';
+    const initialCard = guest.card_number || '';
     const defaultIdType = guest.identity_type || (isMagang ? 'ID Card' : 'KTP');
     const defaultIdNumber = guest.identity_number && guest.identity_number !== '-' ? guest.identity_number : '';
 
@@ -215,11 +215,11 @@ const GuestList = () => {
         type: 'verify',
         guest,
         title: `Verifikasi & Check-In ${labelUser}: ${guest.name}`,
-        message: `Verifikasi kedatangan dan otomatis check-in ${labelUser.toLowerCase()} ${guest.name} dari ${guest.institution} (status langsung menjadi Sedang Berkunjung). Petugas security lantai 11 memvalidasi lantai tujuan dan menyerahkan nomor kartu akses fisik.`,
+        message: `Verifikasi kedatangan dan otomatis check-in ${labelUser.toLowerCase()} ${guest.name} dari ${guest.institution} (status langsung menjadi Sedang Berkunjung). Petugas security lantai 11 memvalidasi lantai tujuan dan menginput nomor kartu akses fisik yang diberikan.`,
         notes: 'Disimpan di loker security.',
         guestNotes: guest.notes || '',
         depositId: true,
-        cardNumber: autoCard,
+        cardNumber: initialCard,
         destinationFloor: defaultFloor,
         itemsBroughtOut: guest.items_brought_out || '',
         identityType: defaultIdType,
@@ -235,7 +235,7 @@ const GuestList = () => {
         notes: 'Disimpan di loker security.',
         guestNotes: guest.notes || '',
         depositId: true,
-        cardNumber: autoCard,
+        cardNumber: initialCard,
         destinationFloor: defaultFloor,
         itemsBroughtOut: guest.items_brought_out || '',
         identityType: defaultIdType,
@@ -290,6 +290,11 @@ const GuestList = () => {
 
     try {
       if (type === 'verify') {
+        if (!String(cardNumber || '').trim()) {
+          setActionLoading(false);
+          alert('Silakan masukkan nomor kartu akses fisik yang akan diberikan kepada tamu.');
+          return;
+        }
         await api.post(`/guests/${guest.id}/verify`, {
           status: 'Sedang Berkunjung',
           deposit_id: depositId,
@@ -1192,41 +1197,36 @@ const GuestList = () => {
                   </select>
                 </div>
 
-                {/* 2. Nomor Kartu Akses Fisik */}
+                {/* 2. Nomor Kartu Akses Fisik (Input Manual Security) */}
                 <div style={{ background: '#eff6ff', border: '1px solid #bfdbfe', padding: 12, borderRadius: 8 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.8125rem', fontWeight: 700, color: '#1e40af', marginBottom: 8 }}>
-                    <CreditCard size={16} />
-                    <span>No. Kartu Akses Fisik (001 - 050):</span>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginBottom: 8, flexWrap: 'wrap' }}>
+                    <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.8125rem', fontWeight: 700, color: '#1e40af' }}>
+                      <CreditCard size={16} />
+                      <span>No. Kartu Akses Fisik <span style={{ color: '#dc2626' }}>*</span></span>
+                    </label>
+                    <span style={{
+                      padding: '2px 8px',
+                      background: actionConfirm.guest?.category === 'magang' ? '#f8fafc' : (actionConfirm.guest?.category === 'vendor' ? '#fefce8' : '#ffffff'),
+                      color: actionConfirm.guest?.category === 'magang' ? '#475569' : (actionConfirm.guest?.category === 'vendor' ? '#92400e' : '#1d4ed8'),
+                      border: actionConfirm.guest?.category === 'magang' ? '1px solid #cbd5e1' : (actionConfirm.guest?.category === 'vendor' ? '1px solid #fde68a' : '1px solid #93c5fd'),
+                      borderRadius: 6,
+                      fontSize: '0.75rem',
+                      fontWeight: 600
+                    }}>
+                      {actionConfirm.guest?.category === 'magang' ? 'Kartu Magang' : (actionConfirm.guest?.category === 'vendor' ? 'Kartu Vendor' : 'Kartu Tamu')}
+                    </span>
                   </div>
 
-                  <div style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    padding: '10px 14px',
-                    background: '#ffffff',
-                    border: '1px solid #93c5fd',
-                    borderRadius: 8,
-                    fontWeight: 700,
-                    fontSize: '1rem',
-                    color: '#1e40af'
-                  }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <span style={{
-                        padding: '3px 8px',
-                        background: actionConfirm.guest?.category === 'magang' ? '#f8fafc' : (actionConfirm.guest?.category === 'vendor' ? '#fefce8' : '#eff6ff'),
-                        color: actionConfirm.guest?.category === 'magang' ? '#475569' : (actionConfirm.guest?.category === 'vendor' ? '#92400e' : '#1d4ed8'),
-                        border: actionConfirm.guest?.category === 'magang' ? '1px solid #cbd5e1' : (actionConfirm.guest?.category === 'vendor' ? '1px solid #fde68a' : '1px solid #bfdbfe'),
-                        borderRadius: 6,
-                        fontSize: '0.8125rem',
-                        fontWeight: 600
-                      }}>
-                        {actionConfirm.guest?.category === 'magang' ? 'Kartu Magang' : (actionConfirm.guest?.category === 'vendor' ? 'Kartu Vendor' : 'Kartu Tamu')}
-                      </span>
-                      <span style={{ fontFamily: 'monospace', fontSize: '1.125rem', letterSpacing: '0.05em' }}>
-                        {actionConfirm.cardNumber || '001'}
-                      </span>
-                    </div>
+                  <input
+                    type="text"
+                    className="form-input"
+                    value={actionConfirm.cardNumber || ''}
+                    onChange={(e) => setActionConfirm(p => ({ ...p, cardNumber: e.target.value }))}
+                    placeholder="Masukkan nomor kartu (contoh: 001, 012)"
+                    style={{ fontFamily: 'monospace', fontSize: '1rem', fontWeight: 700, color: '#1e3a8a', background: '#ffffff' }}
+                  />
+                  <div style={{ fontSize: '0.75rem', color: '#475569', marginTop: 6 }}>
+                    Masukkan nomor kartu akses fisik sesuai dengan kartu yang diserahkan oleh petugas security.
                   </div>
                 </div>
 
