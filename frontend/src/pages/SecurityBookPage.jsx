@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import { useAutoRefresh, notifyLiveDataChange } from '../hooks/useAutoRefresh';
 import StatusBadge from '../components/StatusBadge';
 import CameraCapture from '../components/CameraCapture';
 import ConfirmationDialog from '../components/ConfirmationDialog';
@@ -134,9 +135,11 @@ const SecurityBookPage = () => {
     }
   }, []);
 
-  const fetchHistorySessions = useCallback(async (pageOverride = null) => {
+  const fetchHistorySessions = useCallback(async (pageOverride = null, { silent = false } = {}) => {
     try {
-      setLoadingHistory(true);
+      if (!silent) {
+        setLoadingHistory(true);
+      }
       const targetPage = pageOverride ?? histPage;
       const params = {
         page: targetPage,
@@ -157,17 +160,23 @@ const SecurityBookPage = () => {
         from: payload.from || 0,
         to: payload.to || rows.length,
       });
-      setSelectedSessionIds([]);
+      if (!silent) {
+        setSelectedSessionIds([]);
+      }
     } catch (err) {
       console.error('Gagal memuat riwayat sesi checklist:', err);
     } finally {
-      setLoadingHistory(false);
+      if (!silent) {
+        setLoadingHistory(false);
+      }
     }
   }, [histPage, histBuilding, histFloor, histShift, histDate, histSearch]);
 
-  const fetchLegacyLogs = useCallback(async () => {
+  const fetchLegacyLogs = useCallback(async ({ silent = false } = {}) => {
     try {
-      setLoadingLogs(true);
+      if (!silent) {
+        setLoadingLogs(true);
+      }
       const params = {
         status: statusFilter !== 'all' ? statusFilter : undefined,
         building_id: buildingFilter !== 'all' ? buildingFilter : undefined,
@@ -180,7 +189,9 @@ const SecurityBookPage = () => {
     } catch (err) {
       console.error('Gagal memuat riwayat patroli lama:', err);
     } finally {
-      setLoadingLogs(false);
+      if (!silent) {
+        setLoadingLogs(false);
+      }
     }
   }, [statusFilter, buildingFilter, areaFilter, dateFilter, search]);
 
@@ -238,6 +249,24 @@ const SecurityBookPage = () => {
       fetchLegacyLogs();
     }
   }, [activeTab, fetchHistorySessions, fetchLegacyLogs]);
+
+  useAutoRefresh(
+    () => {
+      if (activeTab === 'sessions') {
+        fetchHistorySessions(null, { silent: true });
+      } else if (activeTab === 'legacy') {
+        fetchLegacyLogs({ silent: true });
+      }
+    },
+    {
+      intervalMs: 12000,
+      enabled:
+        !isChecklistModalOpen &&
+        !detailModal.isOpen &&
+        !isBulkDeleteOpen &&
+        selectedSessionIds.length === 0,
+    }
+  );
 
   // Open "+ Tambah Pengecekan Area" modal (Step 1: Pilih Gedung, Lantai, Shift)
   const handleOpenAddCheckModal = () => {
@@ -311,6 +340,7 @@ const SecurityBookPage = () => {
 
       setExpandedItemId(newSession.items?.[0]?.id || null);
       fetchHistorySessions();
+      notifyLiveDataChange('security-book');
     } catch (err) {
       setChecklistError(err.response?.data?.message || 'Gagal memulai sesi pemeriksaan.');
     } finally {
@@ -469,6 +499,7 @@ const SecurityBookPage = () => {
       setActiveSession(null);
       setExpandedItemId(null);
       fetchHistorySessions();
+      notifyLiveDataChange('security-book');
     } catch (err) {
       alert(err.response?.data?.message || 'Gagal menyelesaikan sesi pemeriksaan.');
     } finally {
@@ -534,6 +565,7 @@ const SecurityBookPage = () => {
       } else {
         fetchHistorySessions();
       }
+      notifyLiveDataChange('security-book');
     } catch (err) {
       const data = typeof err.response?.data === 'object' && err.response?.data !== null ? err.response.data : {};
       let errorText = data.message;

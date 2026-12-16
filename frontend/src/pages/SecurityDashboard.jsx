@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import api from '../api/client';
+import { useAutoRefresh, notifyLiveDataChange } from '../hooks/useAutoRefresh';
 import StatCard from '../components/StatCard';
 import StatusBadge from '../components/StatusBadge';
 import ImageModal from '../components/ImageModal';
@@ -83,27 +84,41 @@ const SecurityDashboard = () => {
   const [checkingOutGuest, setCheckingOutGuest] = useState(null);
   const [checkoutItemsBroughtOut, setCheckoutItemsBroughtOut] = useState('');
 
-  const fetchDashboard = async () => {
+  const fetchDashboard = async ({ silent = false } = {}) => {
     try {
-      setLoading(true);
-      setErrorMessage('');
+      if (!silent) {
+        setLoading(true);
+        setErrorMessage('');
+      }
       const res = await api.get('/dashboard', { timeout: 30000 });
       setData(res.data);
     } catch (err) {
       console.error("Gagal mengambil data dashboard security:", err);
-      setErrorMessage(
-        err.code === 'ECONNABORTED'
-          ? 'Koneksi ke server dashboard melebihi batas waktu (timeout). Silakan klik Coba Lagi.'
-          : (err.response?.data?.message || 'Gagal memuat data dashboard security dari server.')
-      );
+      if (!silent) {
+        setErrorMessage(
+          err.code === 'ECONNABORTED'
+            ? 'Koneksi ke server dashboard melebihi batas waktu (timeout). Silakan klik Coba Lagi.'
+            : (err.response?.data?.message || 'Gagal memuat data dashboard security dari server.')
+        );
+      }
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   };
 
   useEffect(() => {
     fetchDashboard();
   }, []);
+
+  useAutoRefresh(
+    () => fetchDashboard({ silent: true }),
+    {
+      intervalMs: 8000,
+      enabled: !verifyingGuest && !checkingOutGuest && !selectedPhoto,
+    }
+  );
 
   const handleOpenVerifyModal = (guest) => {
     setVerifyingGuest(guest);
@@ -140,6 +155,7 @@ const SecurityDashboard = () => {
       });
       setVerifyingGuest(null);
       fetchDashboard();
+      notifyLiveDataChange('guests');
     } catch (err) {
       alert(err.response?.data?.message || 'Gagal memverifikasi tamu.');
     } finally {
@@ -165,6 +181,7 @@ const SecurityDashboard = () => {
       });
       setCheckingOutGuest(null);
       fetchDashboard();
+      notifyLiveDataChange('guests');
     } catch (err) {
       alert(err.response?.data?.message || 'Gagal memproses check-out tamu.');
     } finally {

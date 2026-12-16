@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import { useAutoRefresh, notifyLiveDataChange } from '../hooks/useAutoRefresh';
 import StatusBadge from '../components/StatusBadge';
 import ConfirmationDialog from '../components/ConfirmationDialog';
 import { Search, RotateCcw, CheckCircle2 } from 'lucide-react';
@@ -20,9 +21,11 @@ const IdentityDepositPage = () => {
   });
   const [actionLoading, setActionLoading] = useState(false);
 
-  const fetchDeposits = async () => {
+  const fetchDeposits = async ({ silent = false } = {}) => {
     try {
-      setLoading(true);
+      if (!silent) {
+        setLoading(true);
+      }
       const params = {
         status: statusFilter !== 'all' ? statusFilter : undefined,
         search: search || undefined,
@@ -32,13 +35,23 @@ const IdentityDepositPage = () => {
     } catch (err) {
       console.error("Gagal memuat daftar penitipan ID:", err);
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   };
 
   useEffect(() => {
     fetchDeposits();
   }, [statusFilter, search]);
+
+  useAutoRefresh(
+    () => fetchDeposits({ silent: true }),
+    {
+      intervalMs: 10000,
+      enabled: !returnConfirm.isOpen,
+    }
+  );
 
   const handleOpenReturn = (deposit) => {
     setReturnConfirm({
@@ -57,6 +70,7 @@ const IdentityDepositPage = () => {
       });
       setReturnConfirm({ isOpen: false, deposit: null, notes: '' });
       fetchDeposits();
+      notifyLiveDataChange('deposits');
     } catch (err) {
       alert(err.response?.data?.message || 'Gagal mengembalikan ID.');
     } finally {

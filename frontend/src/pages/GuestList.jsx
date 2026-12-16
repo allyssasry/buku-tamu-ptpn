@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import { useAutoRefresh, notifyLiveDataChange } from '../hooks/useAutoRefresh';
 import StatusBadge from '../components/StatusBadge';
 import ImageModal from '../components/ImageModal';
 import ConfirmationDialog from '../components/ConfirmationDialog';
@@ -156,10 +157,12 @@ const GuestList = () => {
     }
   }, [searchParams]);
 
-  const fetchGuests = async (page = 1) => {
+  const fetchGuests = async (page = 1, { silent = false } = {}) => {
     try {
-      setLoading(true);
-      setErrorMessage('');
+      if (!silent) {
+        setLoading(true);
+        setErrorMessage('');
+      }
       const params = {
         page,
         search: search || undefined,
@@ -178,15 +181,30 @@ const GuestList = () => {
       });
     } catch (err) {
       console.error("Gagal memuat daftar tamu:", err);
-      setErrorMessage(err.response?.data?.message || err.message || 'Gagal memuat data tamu dari server.');
+      if (!silent) {
+        setErrorMessage(err.response?.data?.message || err.message || 'Gagal memuat data tamu dari server.');
+      }
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   };
 
   useEffect(() => {
     fetchGuests(1);
   }, [search, status, category, floor, date, period]);
+
+  useAutoRefresh(
+    () => {
+      fetchGuests(pagination.current_page, { silent: true });
+      fetchActiveCards();
+    },
+    {
+      intervalMs: 8000,
+      enabled: !actionConfirm.isOpen && !selectedGuest && !photoModal.isOpen,
+    }
+  );
 
   const handleViewDetail = async (guestId) => {
     try {
@@ -345,6 +363,7 @@ const GuestList = () => {
       }
       fetchGuests(pagination.current_page);
       fetchActiveCards();
+      notifyLiveDataChange('guests');
     } catch (err) {
       alert(err.response?.data?.message || 'Gagal mengeksekusi aksi.');
     } finally {

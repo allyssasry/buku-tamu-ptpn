@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../api/client';
+import { useAutoRefresh } from '../hooks/useAutoRefresh';
 import StatCard from '../components/StatCard';
 import StatusBadge from '../components/StatusBadge';
 import ImageModal from '../components/ImageModal';
@@ -33,20 +34,33 @@ const PimpinanDashboard = () => {
   const [selectedPhoto, setSelectedPhoto] = useState(null);
   const [photoTitle, setPhotoTitle] = useState('');
 
-  useEffect(() => {
-    const fetchDashboard = async () => {
-      try {
+  const fetchDashboard = async ({ silent = false } = {}) => {
+    try {
+      if (!silent) {
         setLoading(true);
-        const res = await api.get('/dashboard');
-        setData(res.data);
-      } catch (err) {
-        console.error("Gagal memuat dashboard pimpinan:", err);
-      } finally {
+      }
+      const res = await api.get('/dashboard');
+      setData(res.data);
+    } catch (err) {
+      console.error("Gagal memuat dashboard pimpinan:", err);
+    } finally {
+      if (!silent) {
         setLoading(false);
       }
-    };
+    }
+  };
+
+  useEffect(() => {
     fetchDashboard();
   }, []);
+
+  useAutoRefresh(
+    () => fetchDashboard({ silent: true }),
+    {
+      intervalMs: 12000,
+      enabled: !selectedPhoto,
+    }
+  );
 
   if (loading) {
     return (

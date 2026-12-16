@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../api/client';
+import { notifyLiveDataChange } from '../hooks/useAutoRefresh';
 import CameraCapture from '../components/CameraCapture';
 import VendorItemsSelect from '../components/VendorItemsSelect';
 import { dataUriToBlobInfo } from '../utils/documentHelper';
@@ -229,6 +230,7 @@ const GuestForm = () => {
 
     try {
       const res = await api.post('/guests', payload, { timeout: 45000 });
+      notifyLiveDataChange('guests');
       navigate('/guest-success', {
         state: {
           guest: res.data.guest,

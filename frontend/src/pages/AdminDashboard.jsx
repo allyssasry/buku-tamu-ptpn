@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../api/client';
+import { useAutoRefresh } from '../hooks/useAutoRefresh';
 import StatCard from '../components/StatCard';
 import StatusBadge from '../components/StatusBadge';
 import ImageModal from '../components/ImageModal';
@@ -69,27 +70,41 @@ const AdminDashboard = () => {
   const [divisionFilter, setDivisionFilter] = useState('all'); // 'all', 'direksi', 'divisi'
   const [divisionSearch, setDivisionSearch] = useState('');
 
-  const fetchDashboard = async () => {
+  const fetchDashboard = async ({ silent = false } = {}) => {
     try {
-      setLoading(true);
-      setErrorMessage('');
+      if (!silent) {
+        setLoading(true);
+        setErrorMessage('');
+      }
       const res = await api.get('/dashboard', { timeout: 30000 });
       setData(res.data);
     } catch (err) {
       console.error("Gagal memuat dashboard admin:", err);
-      setErrorMessage(
-        err.code === 'ECONNABORTED'
-          ? 'Koneksi ke server dashboard melebihi batas waktu (timeout). Silakan klik Coba Lagi.'
-          : (err.response?.data?.message || 'Gagal memuat data metrik dashboard dari server.')
-      );
+      if (!silent) {
+        setErrorMessage(
+          err.code === 'ECONNABORTED'
+            ? 'Koneksi ke server dashboard melebihi batas waktu (timeout). Silakan klik Coba Lagi.'
+            : (err.response?.data?.message || 'Gagal memuat data metrik dashboard dari server.')
+        );
+      }
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   };
 
   useEffect(() => {
     fetchDashboard();
   }, []);
+
+  useAutoRefresh(
+    () => fetchDashboard({ silent: true }),
+    {
+      intervalMs: 12000,
+      enabled: !drilldownModal.isOpen && !selectedPhoto,
+    }
+  );
 
   const handleCardClick = async (type, extraParams = {}) => {
     setDrilldownModal({
