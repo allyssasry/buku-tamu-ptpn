@@ -40,54 +40,36 @@ const Navbar = ({ onToggleSidebar }) => {
   });
 
   return (
-    <header style={{
-      height: 64,
-      background: '#ffffff',
-      borderBottom: '1px solid var(--border-subtle)',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      padding: '0 28px',
-      position: 'sticky',
-      top: 0,
-      zIndex: 50,
-      boxShadow: '0 1px 2px rgba(0,0,0,0.02)'
-    }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+    <header className="app-navbar">
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
         <button
           type="button"
           onClick={onToggleSidebar}
           className="btn btn-secondary btn-sm mobile-menu-btn"
           title="Buka Menu Navigasi"
-          style={{ padding: '6px 10px' }}
+          style={{ padding: '6px 10px', flexShrink: 0 }}
         >
           <Menu size={18} />
         </button>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.8125rem', color: '#475569' }}>
-          <Clock size={15} style={{ color: '#059669' }} />
-          <span style={{ fontWeight: 600, color: '#0f172a' }}>{formattedTime}</span>
-          <span style={{ color: '#cbd5e1' }}>•</span>
-          <span>{formattedDate}</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.8125rem', color: '#475569', minWidth: 0 }}>
+          <Clock size={15} style={{ color: '#059669', flexShrink: 0 }} />
+          <span style={{ fontWeight: 600, color: '#0f172a', whiteSpace: 'nowrap' }}>{formattedTime}</span>
+          <span className="navbar-date-sep" style={{ color: '#cbd5e1' }}>•</span>
+          <span className="navbar-date" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            {formattedDate}
+          </span>
         </div>
       </div>
 
-      <div style={{ display: 'flex', alignItems: 'center' }}>
+      <div style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
         <div
+          className="navbar-role-badge"
           title={isConnected ? 'Server & API terhubung' : 'Koneksi ke server terputus'}
           style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 8,
-            padding: '6px 16px',
             background: isConnected ? '#f0fdf4' : '#fef2f2',
             border: `1px solid ${isConnected ? '#bbf7d0' : '#fecaca'}`,
-            borderRadius: 'var(--radius-md)',
-            fontSize: '0.75rem',
-            fontWeight: 600,
             color: isConnected ? '#047857' : '#b91c1c',
-            textTransform: 'uppercase',
-            letterSpacing: '0.04em',
           }}
         >
           <span

@@ -171,7 +171,7 @@ const Login = () => {
             <div style={{ fontSize: '0.75rem', color: '#64748b', marginBottom: 10, textAlign: 'center', fontWeight: 600 }}>
               AKSES CEPAT DEMO ROLE:
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 140px), 1fr))', gap: 10 }}>
               <button
                 type="button"
                 className="btn btn-secondary btn-sm"

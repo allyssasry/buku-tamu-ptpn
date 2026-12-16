@@ -102,8 +102,8 @@ const IdentityDepositPage = () => {
       {/* Filter bar */}
       <div className="glass-card" style={{ padding: '16px 20px', marginBottom: 20 }}>
         <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
-          <div style={{ position: 'relative', flex: 1, minWidth: 240 }}>
-            <Search size={16} style={{ position: 'absolute', left: 12, top: 12, color: '#94a3b8' }} />
+          <div style={{ position: 'relative', flex: '2 1 220px', minWidth: 0 }}>
+            <Search size={16} style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
             <input
               type="text"
               className="form-input"
@@ -114,7 +114,7 @@ const IdentityDepositPage = () => {
             />
           </div>
 
-          <div style={{ minWidth: 180 }}>
+          <div style={{ flex: '1 1 180px', minWidth: 0 }}>
             <select
               className="form-select"
               value={statusFilter}

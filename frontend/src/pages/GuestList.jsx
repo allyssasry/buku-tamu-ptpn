@@ -411,19 +411,20 @@ const GuestList = () => {
 
       {/* Filter Toolbar */}
       <div className="glass-card" style={{ padding: '16px 20px', marginBottom: 20 }}>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 12 }}>
-          {/* Search Box */}
-          <div style={{ position: 'relative', gridColumn: 'span 2' }}>
-            <Search size={16} style={{ position: 'absolute', left: 12, top: 12, color: '#94a3b8' }} />
-            <input
-              type="text"
-              className="form-input"
-              style={{ paddingLeft: 38 }}
-              placeholder="Cari nama, instansi/kampus, no. kartu, NIK, keperluan..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          </div>
+        {/* Search Box on top so it never breaks grid columns on narrow screens */}
+        <div style={{ position: 'relative', marginBottom: 12 }}>
+          <Search size={16} style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
+          <input
+            type="text"
+            className="form-input"
+            style={{ paddingLeft: 38 }}
+            placeholder="Cari nama, instansi/kampus, no. kartu, NIK, keperluan..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))', gap: 12 }}>
 
           {/* Category Filter */}
           <div>
@@ -913,7 +914,7 @@ const GuestList = () => {
               </div>
 
               {/* Profile Grid */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16, marginBottom: 20 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: 16, marginBottom: 20 }}>
                 <div>
                   <span className="form-label">Nama {selectedGuest.category === 'magang' ? 'Mahasiswa/Siswa' : 'Lengkap'}</span>
                   <div style={{ fontWeight: 600, color: '#0f172a', fontSize: '1rem' }}>{selectedGuest.name}</div>
@@ -1359,7 +1360,7 @@ const GuestList = () => {
                   Perbandingan Barang Bawaan Vendor (Masuk vs Keluar):
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: 12 }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 230px), 1fr))', gap: 12 }}>
                   {/* Kiri: Barang Masuk */}
                   <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', padding: 12, borderRadius: 8, display: 'flex', flexDirection: 'column' }}>
                     <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#065f46', marginBottom: 6, display: 'flex', alignItems: 'center', gap: 6 }}>

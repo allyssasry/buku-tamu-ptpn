@@ -177,7 +177,7 @@ const AiAnalysisPage = () => {
         )}
 
         <form onSubmit={handleRunAnalysis} style={{ display: 'flex', gap: 16, flexWrap: 'wrap', alignItems: 'flex-end' }}>
-          <div className="form-group" style={{ marginBottom: 0, minWidth: 200 }}>
+          <div className="form-group" style={{ marginBottom: 0, flex: '1 1 180px', minWidth: 0 }}>
             <label className="form-label">Tanggal Mulai</label>
             <input
               type="date"
@@ -188,7 +188,7 @@ const AiAnalysisPage = () => {
             />
           </div>
 
-          <div className="form-group" style={{ marginBottom: 0, minWidth: 200 }}>
+          <div className="form-group" style={{ marginBottom: 0, flex: '1 1 180px', minWidth: 0 }}>
             <label className="form-label">Tanggal Selesai</label>
             <input
               type="date"
@@ -232,7 +232,7 @@ const AiAnalysisPage = () => {
           </div>
 
           {/* TWO MAIN COLUMNS */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(460px, 1fr))', gap: 24, marginBottom: 28 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 340px), 1fr))', gap: 20, marginBottom: 24 }}>
             {/* Analisis Tamu Box */}
             <div className="glass-card">
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16, borderBottom: '1px solid #f1f5f9', paddingBottom: 10 }}>
@@ -242,7 +242,7 @@ const AiAnalysisPage = () => {
                 </h3>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 170px), 1fr))', gap: 14 }}>
                 <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', padding: 12, borderRadius: 8 }}>
                   <div style={{ fontSize: '0.75rem', color: '#64748b' }}>Total Kunjungan:</div>
                   <div style={{ fontSize: '1.25rem', fontWeight: 700, color: '#059669' }}>
@@ -330,7 +330,7 @@ const AiAnalysisPage = () => {
                 </h3>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 170px), 1fr))', gap: 14 }}>
                 <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', padding: 12, borderRadius: 8 }}>
                   <div style={{ fontSize: '0.75rem', color: '#64748b' }}>Jumlah Security Check:</div>
                   <div style={{ fontSize: '1.25rem', fontWeight: 700, color: '#059669' }}>
@@ -387,7 +387,7 @@ const AiAnalysisPage = () => {
           </div>
 
           {/* INSIGHTS & REKOMENDASI SECTION */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(460px, 1fr))', gap: 24 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 340px), 1fr))', gap: 20 }}>
             {/* Insights */}
             <div className="glass-card">
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16 }}>

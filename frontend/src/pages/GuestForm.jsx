@@ -293,7 +293,7 @@ const GuestForm = () => {
     <div style={{
       minHeight: '100vh',
       backgroundColor: '#f8fafc',
-      padding: '36px 16px',
+      padding: '24px 14px',
     }}>
       <div style={{ maxWidth: 880, margin: '0 auto' }}>
         {/* Top Header */}
@@ -301,11 +301,13 @@ const GuestForm = () => {
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: 12,
           marginBottom: 24,
           paddingBottom: 20,
           borderBottom: '1px solid #e2e8f0'
         }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 14, minWidth: 0, flex: '1 1 240px' }}>
             <div style={{
               width: 48,
               height: 48,
@@ -367,7 +369,7 @@ const GuestForm = () => {
               <Tag size={16} style={{ color: '#047857' }} />
               <span>Pilih Kategori Kunjungan <span className="required">*</span></span>
             </label>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 12 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: 12 }}>
               {/* 1. Tamu Umum / Dinas */}
               <button
                 type="button"
@@ -500,7 +502,7 @@ const GuestForm = () => {
                 </h2>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 18, marginBottom: 20 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: 18, marginBottom: 20 }}>
                 {/* 1. Nama Lengkap */}
                 <div className="form-group">
                   <label className="form-label" style={{ fontWeight: 600 }}>
@@ -590,7 +592,7 @@ const GuestForm = () => {
                   </h2>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 16 }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: 16 }}>
                   <div className="form-group">
                     <label className="form-label">
                       Nama Lengkap Teknisi / Petugas Vendor <span className="required">*</span>
@@ -667,7 +669,7 @@ const GuestForm = () => {
                   </h2>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 16 }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: 16 }}>
                   <div className="form-group" style={{ gridColumn: '1 / -1' }}>
                     <label className="form-label">
                       Uraian Pekerjaan / Keperluan Kunjungan <span className="required">*</span>
@@ -818,7 +820,7 @@ const GuestForm = () => {
                   </h2>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 16 }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: 16 }}>
                   {/* Barang Bawaan Masuk */}
                   <div className="form-group" style={{ gridColumn: '1 / -1' }}>
                     <label className="form-label" style={{ fontWeight: 600 }}>
@@ -908,7 +910,7 @@ const GuestForm = () => {
                   </h2>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 16 }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: 16 }}>
                   <div className="form-group">
                     <label className="form-label">
                       Nama Lengkap <span className="required">*</span>
@@ -984,7 +986,7 @@ const GuestForm = () => {
                   </h2>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 16 }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: 16 }}>
                   <div className="form-group" style={{ gridColumn: '1 / -1' }}>
                     <label className="form-label">Keperluan Kunjungan <span className="required">*</span></label>
                     <textarea
@@ -1035,7 +1037,7 @@ const GuestForm = () => {
                   </h2>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 16 }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: 16 }}>
                   <div className="form-group" style={{ gridColumn: 'span 1' }}>
                     <label className="form-label">Jenis Identitas yang Dititipkan ke Security <span className="required">*</span></label>
                     <select

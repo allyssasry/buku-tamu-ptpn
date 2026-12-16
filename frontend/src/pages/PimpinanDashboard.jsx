@@ -92,7 +92,7 @@ const PimpinanDashboard = () => {
           </p>
         </div>
 
-        <div style={{ display: 'flex', gap: 10 }}>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           <Link to="/ai-analysis" className="btn btn-secondary">
             <TrendingUp size={16} />
             <span>Analisis Kunjungan</span>
@@ -107,7 +107,7 @@ const PimpinanDashboard = () => {
       {/* KPI Cards */}
       <div style={{
         display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
+        gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))',
         gap: 16,
         marginBottom: 28
       }}>
@@ -156,7 +156,7 @@ const PimpinanDashboard = () => {
       </div>
 
       {/* Charts */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(460px, 1fr))', gap: 24, marginBottom: 32 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 340px), 1fr))', gap: 20, marginBottom: 28 }}>
         <div className="glass-card">
           <h3 style={{ fontSize: '1rem', fontWeight: 600, color: '#0f172a', marginBottom: 12 }}>
             Tren Kunjungan 7 Hari Terakhir
@@ -193,10 +193,10 @@ const PimpinanDashboard = () => {
       </div>
 
       {/* Tables View for Pimpinan */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(460px, 1fr))', gap: 24 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 340px), 1fr))', gap: 20 }}>
         {/* Tamu */}
         <div className="glass-card">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 16 }}>
             <h3 style={{ fontSize: '1rem', fontWeight: 600, color: '#0f172a' }}>
               Monitoring Tamu Terkini
             </h3>

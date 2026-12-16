@@ -263,7 +263,7 @@ const SecurityDashboard = () => {
       {/* Metric Cards Grid */}
       <div style={{
         display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+        gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))',
         gap: 16,
         marginBottom: 28
       }}>
@@ -305,10 +305,10 @@ const SecurityDashboard = () => {
       </div>
 
       {/* Two Column Layout */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(440px, 1fr))', gap: 24 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 340px), 1fr))', gap: 20 }}>
         {/* Card 1: Kunjungan Terkini & Check-Out */}
         <div className="glass-card">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 16 }}>
             <div>
               <h2 style={{ fontSize: '1.0625rem', fontWeight: 600, color: '#0f172a' }}>
                 Kunjungan Terkini & Check-Out
@@ -417,7 +417,7 @@ const SecurityDashboard = () => {
 
         {/* Card 2: Riwayat Pengecekan Area Terkini */}
         <div className="glass-card">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 16 }}>
             <div>
               <h2 style={{ fontSize: '1.0625rem', fontWeight: 600, color: '#0f172a' }}>
                 Patroli Area Terkini (Security Book)
@@ -498,7 +498,7 @@ const SecurityDashboard = () => {
               </button>
             </div>
             <div className="modal-body">
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14, marginBottom: 18 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))', gap: 14, marginBottom: 18 }}>
                 <div>
                   <div style={{ fontSize: '0.75rem', color: '#64748b' }}>Instansi / Perusahaan:</div>
                   <div style={{ fontWeight: 600, color: '#0f172a' }}>{verifyingGuest.institution || '-'}</div>
@@ -759,7 +759,7 @@ const SecurityDashboard = () => {
                 Konfirmasi bahwa {checkingOutGuest.category === 'magang' ? 'anak magang' : (checkingOutGuest.category === 'vendor' ? 'vendor' : 'tamu')} <strong>{checkingOutGuest.name}</strong> ({checkingOutGuest.institution}) telah selesai berkunjung dan keluar dari gedung. Kartu akses fisik dikembalikan dan identitas otomatis dicatat kembali.
               </p>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 16 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))', gap: 12, marginBottom: 16 }}>
                 <div style={{ background: '#f8fafc', border: '1px solid #cbd5e1', padding: 10, borderRadius: 8 }}>
                   <div style={{ fontSize: '0.75rem', color: '#64748b' }}>Nomor Kartu Akses:</div>
                   <div style={{ fontWeight: 700, color: '#1e40af', fontFamily: 'monospace' }}>
@@ -786,7 +786,7 @@ const SecurityDashboard = () => {
                     Perbandingan Barang Bawaan Vendor (Masuk vs Keluar):
                   </div>
 
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: 12 }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 230px), 1fr))', gap: 12 }}>
                     {/* Kiri: Barang Masuk */}
                     <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', padding: 12, borderRadius: 8, display: 'flex', flexDirection: 'column' }}>
                       <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#065f46', marginBottom: 6, display: 'flex', alignItems: 'center', gap: 6 }}>

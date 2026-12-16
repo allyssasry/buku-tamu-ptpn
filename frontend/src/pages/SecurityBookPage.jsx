@@ -759,7 +759,7 @@ const SecurityBookPage = () => {
           {/* Filter Bar */}
           <div className="glass-card" style={{ padding: '18px 20px', marginBottom: 20 }}>
             <div style={{ display: 'flex', gap: 12, alignItems: 'center', marginBottom: 14, flexWrap: 'wrap' }}>
-              <div style={{ position: 'relative', flex: 1, minWidth: 240 }}>
+              <div style={{ position: 'relative', flex: '1 1 200px', minWidth: 0 }}>
                 <Search size={16} style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
                 <input
                   type="text"
@@ -794,7 +794,7 @@ const SecurityBookPage = () => {
               )}
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))', gap: 12 }}>
               <div>
                 <label className="form-label">Gedung</label>
                 <select
@@ -1145,7 +1145,7 @@ const SecurityBookPage = () => {
         <div>
           <div className="glass-card" style={{ padding: '18px 20px', marginBottom: 20 }}>
             <div style={{ display: 'flex', gap: 12, alignItems: 'center', marginBottom: 14, flexWrap: 'wrap' }}>
-              <div style={{ position: 'relative', flex: 1, minWidth: 240 }}>
+              <div style={{ position: 'relative', flex: '1 1 200px', minWidth: 0 }}>
                 <Search size={16} style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
                 <input
                   type="text"
@@ -1170,7 +1170,7 @@ const SecurityBookPage = () => {
               )}
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))', gap: 12 }}>
               <div>
                 <label className="form-label">Gedung</label>
                 <select
@@ -1434,7 +1434,7 @@ const SecurityBookPage = () => {
                   <div
                     style={{
                       display: 'grid',
-                      gridTemplateColumns: '1fr 1fr',
+                      gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))',
                       gap: 10,
                       padding: '12px 14px',
                       background: '#f8fafc',

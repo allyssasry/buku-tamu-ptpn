@@ -215,7 +215,7 @@ const ReportsPage = () => {
         </div>
 
         {/* Export Buttons */}
-        <div style={{ display: 'flex', gap: 10 }}>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           <button
             onClick={activeTab === 'guests' ? exportGuestsExcel : exportSecurityExcel}
             className="btn btn-secondary btn-sm"
@@ -236,7 +236,7 @@ const ReportsPage = () => {
       </div>
 
       {/* Tabs */}
-      <div style={{ display: 'flex', gap: 12, marginBottom: 20 }}>
+      <div style={{ display: 'flex', gap: 12, marginBottom: 20, flexWrap: 'wrap' }}>
         <button
           onClick={() => setActiveTab('guests')}
           className={`btn ${activeTab === 'guests' ? 'btn-primary' : 'btn-secondary'}`}
@@ -255,13 +255,12 @@ const ReportsPage = () => {
 
       {/* Filters Card */}
       <div className="glass-card" style={{ padding: '16px 20px', marginBottom: 24 }}>
-        <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', alignItems: 'center' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))', gap: 12, alignItems: 'center' }}>
           <div>
             <select
               className="form-select"
               value={period}
               onChange={(e) => setPeriod(e.target.value)}
-              style={{ minWidth: 160 }}
             >
               <option value="today">Hari Ini</option>
               <option value="this_week">Minggu Ini</option>
@@ -277,15 +276,12 @@ const ReportsPage = () => {
                 className="form-input"
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
-                style={{ width: 160 }}
               />
-              <span style={{ color: '#64748b' }}>s/d</span>
               <input
                 type="date"
                 className="form-input"
                 value={endDate}
                 onChange={(e) => setEndDate(e.target.value)}
-                style={{ width: 160 }}
               />
             </>
           )}
@@ -297,7 +293,6 @@ const ReportsPage = () => {
                 value={categoryFilter}
                 onChange={(e) => setCategoryFilter(e.target.value)}
                 style={{
-                  minWidth: 160,
                   fontWeight: 600,
                   color: categoryFilter === 'magang' ? '#7e22ce' : (categoryFilter === 'tamu' ? '#047857' : undefined),
                   background: categoryFilter === 'magang' ? '#faf5ff' : (categoryFilter === 'tamu' ? '#f0fdf4' : undefined)
@@ -316,7 +311,6 @@ const ReportsPage = () => {
               className="form-select"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              style={{ minWidth: 160 }}
             >
               <option value="all">Semua Status</option>
               {activeTab === 'guests' ? (

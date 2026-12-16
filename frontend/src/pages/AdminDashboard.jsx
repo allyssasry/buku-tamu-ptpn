@@ -277,7 +277,7 @@ const AdminDashboard = () => {
           </p>
         </div>
 
-        <div style={{ display: 'flex', gap: 10 }}>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           <Link to="/ai-analysis" className="btn btn-secondary">
             <TrendingUp size={16} />
             <span>Analisis Kunjungan</span>
@@ -299,7 +299,7 @@ const AdminDashboard = () => {
 
       <div style={{
         display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
+        gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))',
         gap: 16,
         marginBottom: 28
       }}>
@@ -503,7 +503,7 @@ const AdminDashboard = () => {
 
         <div style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))',
           gap: 16
         }}>
           {/* Card Rekapan Lantai 11 */}
@@ -741,7 +741,7 @@ const AdminDashboard = () => {
 
               {/* Filter Tabs & Search */}
               <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-                <div style={{ display: 'inline-flex', background: '#f1f5f9', padding: 3, borderRadius: 8 }}>
+                <div style={{ display: 'inline-flex', flexWrap: 'wrap', background: '#f1f5f9', padding: 3, borderRadius: 8 }}>
                   <button
                     onClick={() => setDivisionFilter('all')}
                     style={{
@@ -1029,7 +1029,7 @@ const AdminDashboard = () => {
       </div>
 
       {/* CHARTS GRID */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(460px, 1fr))', gap: 24, marginBottom: 32 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 360px), 1fr))', gap: 20, marginBottom: 28 }}>
         {/* Trend 7 Hari (Line Chart) */}
         <div className="glass-card">
           <div style={{ marginBottom: 16 }}>
@@ -1079,29 +1079,31 @@ const AdminDashboard = () => {
               Komposisi hasil inspeksi area oleh tim security
             </p>
           </div>
-          <div style={{ width: '100%', height: 260, display: 'flex', alignItems: 'center' }}>
-            <ResponsiveContainer width="60%" height="100%">
-              <PieChart>
-                <Pie
-                  data={securityPieData}
-                  cx="50%"
-                  cy="50%"
-                  innerRadius={60}
-                  outerRadius={90}
-                  paddingAngle={5}
-                  dataKey="value"
-                >
-                  {securityPieData.map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={SECURITY_PIE_COLORS[index % SECURITY_PIE_COLORS.length]} />
-                  ))}
-                </Pie>
-                <Tooltip />
-              </PieChart>
-            </ResponsiveContainer>
-            <div style={{ width: '40%', display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div className="responsive-pie-wrap">
+            <div className="responsive-pie-chart">
+              <ResponsiveContainer>
+                <PieChart>
+                  <Pie
+                    data={securityPieData}
+                    cx="50%"
+                    cy="50%"
+                    innerRadius={60}
+                    outerRadius={90}
+                    paddingAngle={5}
+                    dataKey="value"
+                  >
+                    {securityPieData.map((entry, index) => (
+                      <Cell key={`cell-${index}`} fill={SECURITY_PIE_COLORS[index % SECURITY_PIE_COLORS.length]} />
+                    ))}
+                  </Pie>
+                  <Tooltip />
+                </PieChart>
+              </ResponsiveContainer>
+            </div>
+            <div className="responsive-pie-legend">
               {securityPieData.map((item, idx) => (
                 <div key={item.name} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <div style={{ width: 12, height: 12, borderRadius: 3, background: SECURITY_PIE_COLORS[idx] }} />
+                  <div style={{ width: 12, height: 12, borderRadius: 3, background: SECURITY_PIE_COLORS[idx], flexShrink: 0 }} />
                   <div style={{ fontSize: '0.8125rem' }}>
                     <div style={{ color: '#64748b' }}>{item.name}</div>
                     <div style={{ fontWeight: 700, color: '#0f172a' }}>{item.value} Inspeksi</div>
@@ -1114,7 +1116,7 @@ const AdminDashboard = () => {
       </div>
 
       {/* SECONDARY GRIDS (Floor & Division Distribution) */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(460px, 1fr))', gap: 24, marginBottom: 32 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 360px), 1fr))', gap: 20, marginBottom: 28 }}>
         {/* Lantai Tujuan (Bar Chart) */}
         <div className="glass-card">
           <div style={{ marginBottom: 16 }}>
@@ -1170,10 +1172,10 @@ const AdminDashboard = () => {
       </div>
 
       {/* RECENT ACTIVITIES (Split Table View) */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(460px, 1fr))', gap: 24 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 360px), 1fr))', gap: 20 }}>
         {/* Recent Guests */}
         <div className="glass-card">
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, marginBottom: 16 }}>
             <div>
               <h3 style={{ fontSize: '1rem', fontWeight: 600, color: '#0f172a' }}>
                 Registrasi Tamu Terkini
@@ -1438,7 +1440,7 @@ const AdminDashboard = () => {
                     borderRadius: 10,
                     border: '1px solid #e2e8f0'
                   }}>
-                    <div style={{ position: 'relative', flex: 1, minWidth: 260 }}>
+                    <div style={{ position: 'relative', flex: '1 1 200px', minWidth: 0 }}>
                       <Search size={16} style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
                       <input
                         type="text"

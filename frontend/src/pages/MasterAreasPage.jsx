@@ -237,8 +237,8 @@ const MasterAreasPage = () => {
       {/* Filter / Search */}
       <div className="glass-card" style={{ padding: '14px 20px', marginBottom: 20 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-          <div style={{ position: 'relative', flex: 1, minWidth: 240 }}>
-            <Search size={16} style={{ position: 'absolute', left: 12, top: 12, color: 'var(--text-muted)' }} />
+          <div style={{ position: 'relative', flex: '2 1 220px', minWidth: 0 }}>
+            <Search size={16} style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
             <input
               type="text"
               className="form-input"
@@ -249,7 +249,7 @@ const MasterAreasPage = () => {
             />
           </div>
 
-          <div style={{ width: 220 }}>
+          <div style={{ flex: '1 1 180px', minWidth: 0 }}>
             <select
               className="form-select"
               value={buildingFilter}

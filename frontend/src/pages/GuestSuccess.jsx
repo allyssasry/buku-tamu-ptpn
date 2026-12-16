@@ -27,7 +27,7 @@ const GuestSuccess = () => {
     }}>
       <div style={{ width: '100%', maxWidth: 560 }}>
         {/* Success Card */}
-        <div className="glass-card" style={{ textAlign: 'center', padding: '40px 32px' }}>
+        <div className="glass-card" style={{ textAlign: 'center', padding: '28px 20px' }}>
           <div style={{
             width: 64,
             height: 64,
@@ -70,7 +70,7 @@ const GuestSuccess = () => {
               textAlign: 'left',
               marginBottom: 24,
             }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, borderBottom: '1px solid #e2e8f0', paddingBottom: 10 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 12, borderBottom: '1px solid #e2e8f0', paddingBottom: 10 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   <span style={{ fontSize: '0.75rem', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.04em', fontWeight: 600 }}>
                     Registrasi #{guest.id}
@@ -92,7 +92,7 @@ const GuestSuccess = () => {
                 <StatusBadge status={guest.status} />
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, fontSize: '0.875rem' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))', gap: 12, fontSize: '0.875rem' }}>
                 <div>
                   <div style={{ color: '#64748b', fontSize: '0.75rem' }}>Nama {guest.category === 'magang' ? 'Mahasiswa/Siswa' : 'Tamu'}:</div>
                   <div style={{ fontWeight: 600, color: '#0f172a' }}>{guest.name}</div>
