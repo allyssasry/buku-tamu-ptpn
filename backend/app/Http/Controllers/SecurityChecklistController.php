@@ -291,13 +291,18 @@ class SecurityChecklistController extends Controller
         $validated = $request->validate([
             'building_id' => 'required|exists:buildings,id',
             'floor' => 'required|string|max:100',
-            'shift' => 'required|string|max:100',
+            'officer_name' => 'required|string|max:150',
+            'shift' => 'nullable|string|max:100',
             'notes' => 'nullable|string',
+        ], [
+            'officer_name.required' => 'Nama petugas jaga wajib diisi.',
         ]);
 
         $building = Building::findOrFail($validated['building_id']);
         $floor = $validated['floor'];
+        $officerName = trim($validated['officer_name']);
         $now = Carbon::now();
+        $autoTimestampLabel = $now->format('d/m/Y H:i') . ' WIB';
 
         // Build ordered locations from active Master Areas for this building & floor,
         // prioritizing the official template order while also including any custom areas added by Admin.
@@ -334,14 +339,14 @@ class SecurityChecklistController extends Controller
             }
         }
 
-        $session = DB::transaction(function () use ($building, $floor, $validated, $user, $now, $locationEntries) {
+        $session = DB::transaction(function () use ($building, $floor, $officerName, $autoTimestampLabel, $validated, $user, $now, $locationEntries) {
             $session = SecurityCheckSession::create([
                 'building_id' => $building->id,
                 'building_name' => $building->name,
                 'floor' => $floor,
                 'security_id' => $user->id,
-                'officer_name' => $user->name,
-                'shift' => $validated['shift'],
+                'officer_name' => $officerName,
+                'shift' => !empty($validated['shift']) ? trim($validated['shift']) : $autoTimestampLabel,
                 'checked_date' => $now->toDateString(),
                 'started_at' => $now,
                 'status' => 'Sedang Berjalan',
@@ -366,7 +371,7 @@ class SecurityChecklistController extends Controller
                 $user->id,
                 'CREATE_SECURITY_CHECKLIST',
                 'SECURITY_BOOK',
-                "Sesi checklist #{$session->id} dimulai oleh {$user->name} ({$building->name} - {$floor}, Shift {$validated['shift']})."
+                "Sesi checklist #{$session->id} dimulai oleh {$officerName} ({$building->name} - {$floor}, {$autoTimestampLabel})."
             );
 
             return $session;

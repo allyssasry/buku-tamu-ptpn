@@ -28,23 +28,28 @@ import {
   Trash2,
   ListChecks,
   History,
-  PlayCircle
+  PlayCircle,
+  Clock
 } from 'lucide-react';
 
-const SHIFT_OPTIONS = [
-  'Pagi (07:00 - 15:00)',
-  'Siang / Sore (15:00 - 23:00)',
-  'Malam (23:00 - 07:00)',
-];
-
-const getDefaultShift = () => {
-  const hour = new Date().getHours();
-  if (hour >= 7 && hour < 15) return SHIFT_OPTIONS[0];
-  if (hour >= 15 && hour < 23) return SHIFT_OPTIONS[1];
-  return SHIFT_OPTIONS[2];
-};
-
 const ACTIVE_SESSION_STORAGE_KEY = 'active_security_checklist_id';
+
+const formatAutoDateTime = (dateValue) => {
+  const dt = dateValue instanceof Date ? dateValue : new Date(dateValue);
+  if (Number.isNaN(dt.getTime())) return '-';
+  const datePart = dt.toLocaleDateString('id-ID', {
+    weekday: 'long',
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
+  const timePart = dt.toLocaleTimeString('id-ID', {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  });
+  return `${datePart} • ${timePart} WIB`;
+};
 
 const SecurityBookPage = () => {
   const { user, isSecurity, isAdmin } = useAuth();
@@ -70,7 +75,7 @@ const SecurityBookPage = () => {
   const [histSearch, setHistSearch] = useState('');
   const [histBuilding, setHistBuilding] = useState('all');
   const [histFloor, setHistFloor] = useState('all');
-  const [histShift, setHistShift] = useState('all');
+  const [histStatus, setHistStatus] = useState('all');
   const [histDate, setHistDate] = useState('');
   const [selectedSessionIds, setSelectedSessionIds] = useState([]);
   const selectAllCheckboxRef = useRef(null);
@@ -79,7 +84,8 @@ const SecurityBookPage = () => {
   const [isChecklistModalOpen, setIsChecklistModalOpen] = useState(false);
   const [selectedBuildingId, setSelectedBuildingId] = useState('');
   const [selectedFloor, setSelectedFloor] = useState('Lantai 11');
-  const [selectedShift, setSelectedShift] = useState(getDefaultShift);
+  const [officerName, setOfficerName] = useState('');
+  const [liveClock, setLiveClock] = useState(() => new Date());
   const [startingSession, setStartingSession] = useState(false);
   const [checklistError, setChecklistError] = useState('');
 
@@ -145,7 +151,7 @@ const SecurityBookPage = () => {
         page: targetPage,
         building_id: histBuilding !== 'all' ? histBuilding : undefined,
         floor: histFloor !== 'all' ? histFloor : undefined,
-        shift: histShift !== 'all' ? histShift : undefined,
+        status: histStatus !== 'all' ? histStatus : undefined,
         date: histDate || undefined,
         search: histSearch || undefined,
       };
@@ -170,7 +176,7 @@ const SecurityBookPage = () => {
         setLoadingHistory(false);
       }
     }
-  }, [histPage, histBuilding, histFloor, histShift, histDate, histSearch]);
+  }, [histPage, histBuilding, histFloor, histStatus, histDate, histSearch]);
 
   const fetchLegacyLogs = useCallback(async ({ silent = false } = {}) => {
     try {
@@ -268,7 +274,15 @@ const SecurityBookPage = () => {
     }
   );
 
-  // Open "+ Tambah Pengecekan Area" modal (Step 1: Pilih Gedung, Lantai, Shift)
+  // Live clock tick while Add Check Step 1 modal is open
+  useEffect(() => {
+    if (!isChecklistModalOpen || activeSession) return undefined;
+    setLiveClock(new Date());
+    const timer = setInterval(() => setLiveClock(new Date()), 1000);
+    return () => clearInterval(timer);
+  }, [isChecklistModalOpen, activeSession]);
+
+  // Open "+ Tambah Pengecekan Area" modal (Step 1: Pilih Gedung, Lantai, Petugas Jaga & Waktu Otomatis)
   const handleOpenAddCheckModal = () => {
     const defaultBuilding =
       buildings.find((b) => b.name?.toLowerCase().includes('agro plaza'))?.id ||
@@ -276,7 +290,8 @@ const SecurityBookPage = () => {
       '';
     setSelectedBuildingId(String(defaultBuilding));
     setSelectedFloor(floors[0] || 'Lantai 11');
-    setSelectedShift(getDefaultShift());
+    setOfficerName('');
+    setLiveClock(new Date());
     setChecklistError('');
     setActiveSession(null);
     setExpandedItemId(null);
@@ -314,13 +329,16 @@ const SecurityBookPage = () => {
     if (!selectedFloor) {
       return setChecklistError('Pilih lantai yang akan diperiksa.');
     }
+    if (!officerName.trim()) {
+      return setChecklistError('Masukkan nama petugas jaga terlebih dahulu.');
+    }
 
     setStartingSession(true);
     try {
       const res = await api.post('/security-checklists', {
         building_id: Number(selectedBuildingId),
         floor: selectedFloor,
-        shift: selectedShift,
+        officer_name: officerName.trim(),
       });
       const newSession = res.data.session;
       setActiveSession(newSession);
@@ -739,7 +757,7 @@ const SecurityBookPage = () => {
             >
               <div style={{ fontSize: '0.8125rem', color: '#92400e' }}>
                 <strong>Sesi Pemeriksaan Berjalan:</strong>{' '}
-                {inProgressRows[0].building_name} — {inProgressRows[0].floor} (Shift {inProgressRows[0].shift}) •{' '}
+                {inProgressRows[0].building_name} — {inProgressRows[0].floor} • Petugas: {inProgressRows[0].officer_name} •{' '}
                 <strong>
                   {inProgressRows[0].checked_items}/{inProgressRows[0].total_items}
                 </strong>{' '}
@@ -774,14 +792,14 @@ const SecurityBookPage = () => {
                 />
               </div>
 
-              {(histSearch || histBuilding !== 'all' || histFloor !== 'all' || histShift !== 'all' || histDate) && (
+              {(histSearch || histBuilding !== 'all' || histFloor !== 'all' || histStatus !== 'all' || histDate) && (
                 <button
                   type="button"
                   onClick={() => {
                     setHistSearch('');
                     setHistBuilding('all');
                     setHistFloor('all');
-                    setHistShift('all');
+                    setHistStatus('all');
                     setHistDate('');
                     setHistPage(1);
                   }}
@@ -830,19 +848,18 @@ const SecurityBookPage = () => {
               </div>
 
               <div>
-                <label className="form-label">Shift</label>
+                <label className="form-label">Status</label>
                 <select
                   className="form-select"
-                  value={histShift}
+                  value={histStatus}
                   onChange={(e) => {
-                    setHistShift(e.target.value);
+                    setHistStatus(e.target.value);
                     setHistPage(1);
                   }}
                 >
-                  <option value="all">Semua Shift</option>
-                  {SHIFT_OPTIONS.map((sh) => (
-                    <option key={sh} value={sh}>{sh}</option>
-                  ))}
+                  <option value="all">Semua Status</option>
+                  <option value="Sedang Berjalan">Sedang Berjalan</option>
+                  <option value="Selesai">Selesai</option>
                 </select>
               </div>
 
@@ -979,9 +996,9 @@ const SecurityBookPage = () => {
                     </th>
                   )}
                   <th>ID Sesi</th>
-                  <th>Tanggal & Jam</th>
-                  <th>Gedung & Lantai</th>
-                  <th>Security Officer & Shift</th>
+                  <th>Tanggal &amp; Jam Dibuat</th>
+                  <th>Gedung &amp; Lantai</th>
+                  <th>Nama Petugas Jaga</th>
                   <th>Progres Lokasi</th>
                   <th>Status</th>
                   <th style={{ textAlign: 'right' }}>Aksi</th>
@@ -1039,7 +1056,7 @@ const SecurityBookPage = () => {
                         </td>
                         <td>
                           <div style={{ fontWeight: 600, color: '#0f172a' }}>{sess.officer_name}</div>
-                          <div style={{ fontSize: '0.75rem', color: '#64748b' }}>{sess.shift}</div>
+                          <div style={{ fontSize: '0.75rem', color: '#64748b' }}>Petugas Jaga</div>
                         </td>
                         <td>
                           <div style={{ fontWeight: 600, fontSize: '0.8125rem', color: '#0f172a' }}>
@@ -1343,8 +1360,8 @@ const SecurityBookPage = () => {
                   </h3>
                   <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
                     {activeSession
-                      ? `${activeSession.building_name} • ${activeSession.floor} • Shift ${activeSession.shift}`
-                      : `Pemeriksa: ${user?.name || 'Security Officer'}`}
+                      ? `${activeSession.building_name} • ${activeSession.floor} • Petugas: ${activeSession.officer_name}`
+                      : 'Isi gedung, lantai, dan nama petugas jaga'}
                   </div>
                 </div>
               </div>
@@ -1417,45 +1434,40 @@ const SecurityBookPage = () => {
 
                   <div className="form-group">
                     <label className="form-label">
-                      Shift Petugas <span className="required">*</span>
+                      Nama Petugas Jaga <span className="required">*</span>
                     </label>
-                    <select
-                      className="form-select"
-                      value={selectedShift}
-                      onChange={(e) => setSelectedShift(e.target.value)}
-                      required
-                    >
-                      {SHIFT_OPTIONS.map((sh) => (
-                        <option key={sh} value={sh}>{sh}</option>
-                      ))}
-                    </select>
+                    <div style={{ position: 'relative' }}>
+                      <User size={16} style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
+                      <input
+                        type="text"
+                        className="form-input"
+                        style={{ paddingLeft: 38 }}
+                        placeholder="Masukkan nama petugas jaga (contoh: Budi Santoso)"
+                        value={officerName}
+                        onChange={(e) => setOfficerName(e.target.value)}
+                        required
+                      />
+                    </div>
                   </div>
 
                   <div
                     style={{
-                      display: 'grid',
-                      gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))',
-                      gap: 10,
                       padding: '12px 14px',
-                      background: '#f8fafc',
-                      border: '1px solid #e2e8f0',
+                      background: '#f0fdf4',
+                      border: '1px solid #bbf7d0',
                       borderRadius: 8,
                       fontSize: '0.8125rem',
                     }}
                   >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <User size={14} style={{ color: '#047857' }} />
-                      <span>Petugas: <strong>{user?.name || 'Security Officer'}</strong></span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.75rem', fontWeight: 700, color: '#047857', marginBottom: 4 }}>
+                      <Clock size={14} />
+                      <span>Tanggal &amp; Jam Dibuat (Otomatis)</span>
                     </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <Calendar size={14} style={{ color: '#047857' }} />
-                      <span>
-                        {new Date().toLocaleDateString('id-ID', {
-                          day: '2-digit',
-                          month: 'short',
-                          year: 'numeric',
-                        })}
-                      </span>
+                    <div style={{ fontWeight: 700, color: '#0f172a', fontSize: '0.875rem' }}>
+                      {formatAutoDateTime(liveClock)}
+                    </div>
+                    <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: 2 }}>
+                      Tanggal dan jam pembuatan tercatat otomatis saat pemeriksaan dimulai.
                     </div>
                   </div>
                 </form>
@@ -1861,7 +1873,7 @@ const SecurityBookPage = () => {
                 </h3>
                 {detailModal.session && (
                   <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: 2 }}>
-                    {detailModal.session.building_name} • {detailModal.session.floor} • Shift {detailModal.session.shift}
+                    {detailModal.session.building_name} • {detailModal.session.floor} • Petugas: {detailModal.session.officer_name}
                   </div>
                 )}
               </div>
@@ -1900,14 +1912,13 @@ const SecurityBookPage = () => {
                       </div>
                     </div>
                     <div>
-                      <div style={{ color: '#64748b', fontSize: '0.75rem' }}>Petugas & Shift</div>
+                      <div style={{ color: '#64748b', fontSize: '0.75rem' }}>Nama Petugas Jaga</div>
                       <div style={{ fontWeight: 600, color: '#0f172a' }}>
                         {detailModal.session.officer_name}
                       </div>
-                      <div style={{ fontSize: '0.75rem', color: '#475569' }}>{detailModal.session.shift}</div>
                     </div>
                     <div>
-                      <div style={{ color: '#64748b', fontSize: '0.75rem' }}>Waktu Pemeriksaan</div>
+                      <div style={{ color: '#64748b', fontSize: '0.75rem' }}>Tanggal &amp; Jam Dibuat</div>
                       <div style={{ fontWeight: 600, color: '#0f172a' }}>
                         {new Date(detailModal.session.started_at).toLocaleString('id-ID', {
                           day: '2-digit',
