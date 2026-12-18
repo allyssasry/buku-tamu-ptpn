@@ -1,16 +1,19 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { Link } from 'react-router-dom';
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import ConfirmationDialog from '../components/ConfirmationDialog';
-import { Building, Building2, Plus, Edit2, Trash2, CheckCircle2, XCircle, Search, AlertCircle, X } from 'lucide-react';
+import { Building, Building2, Plus, Edit2, Trash2, CheckCircle2, XCircle, Search, AlertCircle, X, Layers } from 'lucide-react';
 
 const MasterAreasPage = () => {
   const { isAdmin } = useAuth();
   const [areas, setAreas] = useState([]);
   const [buildings, setBuildings] = useState([]);
+  const [floors, setFloors] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [buildingFilter, setBuildingFilter] = useState('all');
+  const [floorFilter, setFloorFilter] = useState('all');
   const [selectedAreaIds, setSelectedAreaIds] = useState([]);
   const selectAllCheckboxRef = useRef(null);
 
@@ -33,12 +36,16 @@ const MasterAreasPage = () => {
   const [deactivating, setDeactivating] = useState(false);
   const [feedbackNotice, setFeedbackNotice] = useState(null);
 
-  const fetchBuildings = async () => {
+  const fetchBuildingsAndFloors = async () => {
     try {
-      const res = await api.get('/buildings', { params: { active_only: true } });
-      setBuildings(res.data);
+      const [bRes, fRes] = await Promise.all([
+        api.get('/buildings', { params: { active_only: true } }),
+        api.get('/floors', { params: { active_only: true } }),
+      ]);
+      setBuildings(bRes.data || []);
+      setFloors(fRes.data || []);
     } catch (err) {
-      console.error('Gagal mengambil daftar gedung:', err);
+      console.error('Gagal mengambil daftar gedung dan lantai:', err);
     }
   };
 
@@ -48,6 +55,7 @@ const MasterAreasPage = () => {
       const params = {
         search: search || undefined,
         building_id: buildingFilter !== 'all' ? buildingFilter : undefined,
+        floor: floorFilter !== 'all' ? floorFilter : undefined,
       };
       const res = await api.get('/areas', { params });
       setAreas(res.data || []);
@@ -60,19 +68,29 @@ const MasterAreasPage = () => {
   };
 
   useEffect(() => {
-    fetchBuildings();
+    fetchBuildingsAndFloors();
   }, []);
 
   useEffect(() => {
     fetchAreas();
-  }, [search, buildingFilter]);
+  }, [search, buildingFilter, floorFilter]);
+
+  const getFloorsForBuilding = (bId) => {
+    if (!bId) return [];
+    return floors.filter((f) => String(f.building_id) === String(bId));
+  };
 
   const handleOpenAdd = () => {
+    const defaultBuildingId =
+      buildingFilter !== 'all'
+        ? buildingFilter
+        : String(buildings.find((b) => b.name?.toLowerCase().includes('agro plaza'))?.id || buildings[0]?.id || '');
+    const availableFloors = getFloorsForBuilding(defaultBuildingId);
     setEditingArea(null);
     setFormData({
-      building_id: buildings[0]?.id || '',
+      building_id: defaultBuildingId,
       name: '',
-      floor: '',
+      floor: floorFilter !== 'all' ? floorFilter : (availableFloors[0]?.name || ''),
       description: '',
       active: true,
     });
@@ -81,9 +99,10 @@ const MasterAreasPage = () => {
   };
 
   const handleOpenEdit = (area) => {
+    const bId = String(area.building_id || area.building?.id || (buildings.find(b => b.name?.toLowerCase().includes('graha nusa tiga'))?.id || buildings[0]?.id || ''));
     setEditingArea(area);
     setFormData({
-      building_id: area.building_id || area.building?.id || (buildings.find(b => b.name?.toLowerCase().includes('graha nusa tiga'))?.id || buildings[0]?.id || ''),
+      building_id: bId,
       name: area.name,
       floor: area.floor,
       description: area.description || '',
@@ -228,10 +247,16 @@ const MasterAreasPage = () => {
           </p>
         </div>
 
-        <button onClick={handleOpenAdd} className="btn btn-primary" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <Plus size={16} />
-          <span>Tambah Area Baru</span>
-        </button>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          <Link to="/admin/floors" className="btn btn-secondary" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <Layers size={16} />
+            <span>Master Lantai</span>
+          </Link>
+          <button onClick={handleOpenAdd} className="btn btn-primary" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <Plus size={16} />
+            <span>Tambah Area Baru</span>
+          </button>
+        </div>
       </div>
 
       {/* Filter / Search */}
@@ -253,11 +278,34 @@ const MasterAreasPage = () => {
             <select
               className="form-select"
               value={buildingFilter}
-              onChange={(e) => setBuildingFilter(e.target.value)}
+              onChange={(e) => {
+                setBuildingFilter(e.target.value);
+                setFloorFilter('all');
+              }}
             >
               <option value="all">Semua Gedung</option>
               {buildings.map((b) => (
                 <option key={b.id} value={b.id}>{b.name}</option>
+              ))}
+            </select>
+          </div>
+
+          <div style={{ flex: '1 1 160px', minWidth: 0 }}>
+            <select
+              className="form-select"
+              value={floorFilter}
+              onChange={(e) => setFloorFilter(e.target.value)}
+            >
+              <option value="all">Semua Lantai</option>
+              {Array.from(
+                new Set(
+                  (buildingFilter !== 'all'
+                    ? floors.filter((f) => String(f.building_id) === String(buildingFilter))
+                    : floors
+                  ).map((f) => f.name)
+                )
+              ).map((floorName) => (
+                <option key={floorName} value={floorName}>{floorName}</option>
               ))}
             </select>
           </div>
@@ -527,7 +575,16 @@ const MasterAreasPage = () => {
                   <select
                     className="form-select"
                     value={formData.building_id}
-                    onChange={(e) => setFormData(p => ({ ...p, building_id: e.target.value }))}
+                    onChange={(e) => {
+                      const nextBuildingId = e.target.value;
+                      const nextFloors = getFloorsForBuilding(nextBuildingId);
+                      const keepCurrent = nextFloors.some((f) => f.name === formData.floor);
+                      setFormData((p) => ({
+                        ...p,
+                        building_id: nextBuildingId,
+                        floor: keepCurrent ? p.floor : (nextFloors[0]?.name || ''),
+                      }));
+                    }}
                     required
                   >
                     <option value="">-- Pilih Gedung --</option>
@@ -551,14 +608,40 @@ const MasterAreasPage = () => {
 
                 <div className="form-group">
                   <label className="form-label">Tingkat Lantai <span className="required">*</span></label>
-                  <input
-                    type="text"
-                    className="form-input"
-                    placeholder="Contoh: Lantai 15"
-                    value={formData.floor}
-                    onChange={(e) => setFormData(p => ({ ...p, floor: e.target.value }))}
-                    required
-                  />
+                  {(() => {
+                    const buildingFloors = getFloorsForBuilding(formData.building_id);
+                    const hasCurrentInList =
+                      !formData.floor || buildingFloors.some((f) => f.name === formData.floor);
+                    return (
+                      <select
+                        className="form-select"
+                        value={formData.floor}
+                        onChange={(e) => setFormData((p) => ({ ...p, floor: e.target.value }))}
+                        required
+                      >
+                        <option value="">
+                          {!formData.building_id
+                            ? '-- Pilih Gedung Terlebih Dahulu --'
+                            : buildingFloors.length === 0
+                            ? '-- Belum ada lantai di Master Lantai --'
+                            : '-- Pilih Tingkat Lantai --'}
+                        </option>
+                        {!hasCurrentInList && formData.floor && (
+                          <option value={formData.floor}>{formData.floor}</option>
+                        )}
+                        {buildingFloors.map((fl) => (
+                          <option key={fl.id} value={fl.name}>{fl.name}</option>
+                        ))}
+                      </select>
+                    );
+                  })()}
+                  <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: 4 }}>
+                    Daftar lantai diambil dari{' '}
+                    <Link to="/admin/floors" onClick={() => setIsModalOpen(false)} style={{ color: '#047857', fontWeight: 600, textDecoration: 'underline' }}>
+                      Master Lantai Gedung
+                    </Link>
+                    .
+                  </div>
                 </div>
 
                 <div className="form-group">

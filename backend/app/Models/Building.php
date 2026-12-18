@@ -25,5 +25,10 @@ class Building extends Model
     {
         return $this->hasMany(Area::class);
     }
+
+    public function floors()
+    {
+        return $this->hasMany(Floor::class);
+    }
 }
 

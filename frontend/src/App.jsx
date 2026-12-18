@@ -16,6 +16,7 @@ import SecurityBookPage from './pages/SecurityBookPage';
 import ReportsPage from './pages/ReportsPage';
 import AiAnalysisPage from './pages/AiAnalysisPage';
 import MasterBuildingsPage from './pages/MasterBuildingsPage';
+import MasterFloorsPage from './pages/MasterFloorsPage';
 import MasterAreasPage from './pages/MasterAreasPage';
 import UserManagementPage from './pages/UserManagementPage';
 import AuditLogsPage from './pages/AuditLogsPage';
@@ -112,6 +113,7 @@ function App() {
                 <Route path="/ai-analysis" element={<AiAnalysisPage />} />
 
                 <Route path="/admin/buildings" element={<MasterBuildingsPage />} />
+                <Route path="/admin/floors" element={<MasterFloorsPage />} />
                 <Route path="/admin/areas" element={<MasterAreasPage />} />
                 <Route path="/admin/users" element={<UserManagementPage />} />
                 <Route path="/admin/audit-logs" element={<AuditLogsPage />} />

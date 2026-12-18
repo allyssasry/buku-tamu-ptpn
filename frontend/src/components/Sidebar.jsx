@@ -14,7 +14,8 @@ import {
   LogOut,
   History,
   QrCode,
-  Shield
+  Shield,
+  Layers
 } from 'lucide-react';
 
 const Sidebar = ({ mobileOpen = false, onClose }) => {
@@ -154,6 +155,11 @@ const Sidebar = ({ mobileOpen = false, onClose }) => {
             <NavLink to="/admin/buildings" style={navItemStyle}>
               <Building2 size={18} />
               <span>Master Gedung</span>
+            </NavLink>
+
+            <NavLink to="/admin/floors" style={navItemStyle}>
+              <Layers size={18} />
+              <span>Master Lantai Gedung</span>
             </NavLink>
 
             <NavLink to="/admin/areas" style={navItemStyle}>

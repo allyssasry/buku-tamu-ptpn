@@ -5,6 +5,7 @@ use App\Http\Controllers\AreaController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BuildingController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\FloorController;
 use App\Http\Controllers\GuestController;
 use App\Http\Controllers\IdentityDepositController;
 use App\Http\Controllers\ReportController;
@@ -19,6 +20,7 @@ use Illuminate\Support\Facades\Route;
 Route::post('/login', [AuthController::class, 'login']);
 Route::post('/guests', [GuestController::class, 'store']); // Public guest registration form
 Route::get('/areas', [AreaController::class, 'index']); // Public so guest form can load available floors
+Route::get('/floors', [FloorController::class, 'index']); // Public list of building floors
 Route::get('/buildings', [BuildingController::class, 'index']); // Public list of buildings
 Route::get('/active-cards', [GuestController::class, 'activeCards']); // Public list of currently occupied access cards
 Route::get('/guests/{id}/photo', [GuestController::class, 'photo']);
@@ -75,6 +77,13 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/buildings/{id}', [BuildingController::class, 'show']);
     Route::put('/buildings/{id}', [BuildingController::class, 'update']);
     Route::delete('/buildings/{id}', [BuildingController::class, 'destroy']);
+
+    // Floors (Master Data Lantai Gedung)
+    Route::post('/floors', [FloorController::class, 'store']);
+    Route::post('/floors/bulk-delete', [FloorController::class, 'bulkDestroy']);
+    Route::post('/floors/bulk-deactivate', [FloorController::class, 'bulkDeactivate']);
+    Route::put('/floors/{id}', [FloorController::class, 'update']);
+    Route::delete('/floors/{id}', [FloorController::class, 'destroy']);
 
     // Users Management
     Route::get('/users', [UserController::class, 'index']);

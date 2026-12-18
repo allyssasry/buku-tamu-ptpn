@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Area;
 use App\Models\AuditLog;
+use App\Models\Floor;
 use App\Models\SecurityCheckItem;
 use App\Models\SecurityLog;
 use Illuminate\Http\Request;
@@ -29,6 +30,10 @@ class AreaController extends Controller
 
         if ($request->filled('building_id') && $request->building_id !== 'all') {
             $query->where('building_id', $request->building_id);
+        }
+
+        if ($request->filled('floor') && $request->floor !== 'all') {
+            $query->where('floor', $request->floor);
         }
 
         if ($request->filled('search')) {
@@ -67,10 +72,23 @@ class AreaController extends Controller
         $area = Area::create([
             'building_id' => $buildingId,
             'name' => $request->name,
-            'floor' => $request->floor,
+            'floor' => trim($request->floor),
             'description' => $request->description,
             'active' => $request->boolean('active', true),
         ]);
+
+        FloorController::ensureFloorSchema();
+        $floorExists = Floor::where('building_id', $buildingId)
+            ->whereRaw('LOWER(name) = ?', [strtolower(trim($request->floor))])
+            ->exists();
+        if (!$floorExists) {
+            Floor::create([
+                'building_id' => $buildingId,
+                'name' => trim($request->floor),
+                'description' => "Tingkat " . trim($request->floor),
+                'active' => true,
+            ]);
+        }
 
         $area->load('building');
 
