@@ -247,7 +247,10 @@ const SecurityDashboard = () => {
   }
 
   const { guest_stats, security_stats, recent_guests } = data || {};
-  const waitingCount = Number(guest_stats?.by_status?.['Menunggu Verifikasi'] || 0);
+  const statusMap = guest_stats?.by_status || {};
+  const waitingCount = Number(statusMap['Menunggu Verifikasi'] || 0);
+  const visitingCount = Number(statusMap['Sedang Berkunjung'] || 0);
+  const checkedOutCount = Number(statusMap['Sudah Keluar'] || 0);
 
   // 1. Donut Chart data (Distribusi Tamu)
   const catDataMap = guest_stats?.by_category_periods?.[distPeriod] || guest_stats?.by_category || {};
@@ -264,18 +267,22 @@ const SecurityDashboard = () => {
   const hasPieData = catTotal > 0;
   const chartPieData = hasPieData ? pieSlices.filter((s) => s.value > 0) : [{ name: 'Kosong', value: 1, color: '#e2e8f0' }];
 
-  // 2. Top 5 Divisions horizontal progress data
-  const topDivisions = (guest_stats?.by_division || []).slice(0, 5).map((d) => ({
-    name: d.division || 'Lainnya',
-    count: Number(d.count || 0),
-  }));
-  const maxDivisionCount = Math.max(1, ...topDivisions.map((d) => d.count));
+  // 2. Operational Status Horizontal Bars (Security focus: antrean, aktif, keluar, vendor, magang)
+  const securityStatusBars = [
+    { name: 'Sedang Berkunjung', count: visitingCount, to: '/guests?status=Sedang+Berkunjung' },
+    { name: 'Menunggu Verifikasi', count: waitingCount, to: '/guests?status=Menunggu+Verifikasi' },
+    { name: 'Sudah Keluar', count: checkedOutCount, to: '/guests?status=Sudah+Keluar' },
+    { name: 'Tamu Vendor Aktif', count: Number(guest_stats?.vendor_currently_in || 0), to: '/guests?category=vendor&status=Sedang+Berkunjung' },
+    { name: 'Anak Magang Aktif', count: Number(guest_stats?.magang_currently_in || 0), to: '/guests?category=magang&status=Sedang+Berkunjung' },
+  ];
+  const maxStatusBarCount = Math.max(1, ...securityStatusBars.map((s) => s.count));
 
   // 3. Floor Bar Chart data
   const floorBars = (guest_stats?.by_floor || [])
     .filter((f) => f.floor && f.floor !== '-')
     .slice(0, 4)
     .map((f) => ({
+      rawFloor: f.floor,
       name: f.floor.replace('Lantai Penempatan', 'Penempatan'),
       count: Number(f.count || 0),
     }));
@@ -290,36 +297,40 @@ const SecurityDashboard = () => {
 
   const kpiCards = [
     {
-      title: 'Total Pengunjung Hari Ini',
+      title: 'Tamu Hari Ini',
       value: guest_stats?.today || 0,
-      sub: `${waitingCount} menunggu verifikasi`,
+      sub: `${guest_stats?.vendor_today || 0} vendor • ${guest_stats?.magang_today || 0} magang`,
       icon: Users,
       accent: '#047857',
       bg: '#ecfdf5',
+      to: '/guests',
     },
     {
-      title: 'Total Pemeriksaan Security',
-      value: security_stats?.checks_today || 0,
-      sub: `${security_stats?.checked_areas_count || 0} dari ${security_stats?.total_areas || 0} area hari ini`,
-      icon: ShieldCheck,
+      title: 'Menunggu Verifikasi',
+      value: waitingCount,
+      sub: 'Perlu verifikasi Pos Lt. 11',
+      icon: Clock,
       accent: '#059669',
       bg: '#ecfdf5',
-    },
-    {
-      title: 'Total Kunjungan Bulan Ini',
-      value: (guest_stats?.this_month || 0).toLocaleString('id-ID'),
-      sub: `${guest_stats?.this_week || 0} kunjungan minggu ini`,
-      icon: Calendar,
-      accent: '#047857',
-      bg: '#ecfdf5',
+      to: '/guests?status=Menunggu+Verifikasi',
     },
     {
       title: 'Sedang di Gedung',
       value: guest_stats?.currently_in || 0,
-      sub: 'Pengunjung aktif di area',
+      sub: `${guest_stats?.vendor_currently_in || 0} vendor aktif di area`,
       icon: Building2,
+      accent: '#047857',
+      bg: '#ecfdf5',
+      to: '/guests?status=Sedang+Berkunjung',
+    },
+    {
+      title: 'Patroli Area Hari Ini',
+      value: security_stats?.checks_today || 0,
+      sub: `${security_stats?.checked_areas_count || 0} dari ${security_stats?.total_areas || 0} area dicek`,
+      icon: ShieldCheck,
       accent: '#059669',
       bg: '#ecfdf5',
+      to: '/security-book',
     },
   ];
 
@@ -385,11 +396,7 @@ const SecurityDashboard = () => {
 
           <Link to="/security-book" className="btn btn-primary btn-sm" style={{ padding: '9px 14px' }}>
             <PlusCircle size={15} />
-            <span>Pengecekan Patroli Baru</span>
-          </Link>
-          <Link to="/guests" className="btn btn-secondary btn-sm" style={{ padding: '9px 14px' }}>
-            <Users size={15} />
-            <span>Daftar Tamu</span>
+            <span>Patroli Baru</span>
           </Link>
         </div>
       </div>
@@ -404,8 +411,10 @@ const SecurityDashboard = () => {
         {kpiCards.map((card) => {
           const IconComp = card.icon;
           return (
-            <div
+            <button
               key={card.title}
+              type="button"
+              onClick={() => navigate(card.to)}
               className="glass-card"
               style={{
                 padding: '18px 20px',
@@ -414,6 +423,9 @@ const SecurityDashboard = () => {
                 display: 'flex',
                 alignItems: 'flex-start',
                 gap: 14,
+                textAlign: 'left',
+                cursor: 'pointer',
+                width: '100%',
               }}
             >
               <div style={{
@@ -462,7 +474,7 @@ const SecurityDashboard = () => {
                   fill="#d1fae5"
                 />
               </svg>
-            </div>
+            </button>
           );
         })}
       </div>
@@ -544,13 +556,13 @@ const SecurityDashboard = () => {
           </div>
         </div>
 
-        {/* Card 2: Tamu per Divisi (Top 5 Horizontal Bars) */}
+        {/* Card 2: Status Operasional Tamu (5 Horizontal Bars) */}
         <div className="glass-card" style={{ padding: '18px 20px' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 16 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <Users size={18} style={{ color: '#047857' }} />
               <h2 style={{ fontSize: '0.9375rem', fontWeight: 700, color: '#0f172a' }}>
-                Tamu per Divisi
+                Status Kunjungan
               </h2>
             </div>
             <Link to="/guests" style={{ fontSize: '0.75rem', fontWeight: 600, color: '#047857', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
@@ -559,40 +571,49 @@ const SecurityDashboard = () => {
             </Link>
           </div>
 
-          {topDivisions.length === 0 ? (
-            <div style={{ padding: '48px 16px', textAlign: 'center', color: '#94a3b8', fontSize: '0.8125rem' }}>
-              Belum ada data kunjungan per divisi.
-            </div>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
-              {topDivisions.map((div, idx) => {
-                const widthPct = Math.max(8, Math.round((div.count / maxDivisionCount) * 100));
-                const barColor = idx === 0 ? '#047857' : (idx === 1 ? '#6ee7b7' : '#a7f3d0');
-                return (
-                  <div key={div.name} style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-                      <span
-                        style={{
-                          fontSize: '0.78rem',
-                          fontWeight: 600,
-                          color: '#334155',
-                          lineHeight: 1.25,
-                        }}
-                      >
-                        {div.name}
-                      </span>
-                      <span style={{ fontSize: '0.8125rem', fontWeight: 700, color: '#0f172a', flexShrink: 0 }}>
-                        {div.count}
-                      </span>
-                    </div>
-                    <div style={{ height: 8, background: '#f1f5f9', borderRadius: 999, overflow: 'hidden' }}>
-                      <div style={{ width: `${widthPct}%`, height: '100%', background: barColor, borderRadius: 999, transition: 'width 0.3s ease' }} />
-                    </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
+            {securityStatusBars.map((item, idx) => {
+              const widthPct = item.count > 0 ? Math.max(8, Math.round((item.count / maxStatusBarCount) * 100)) : 0;
+              const barColor = idx === 0 ? '#047857' : (idx === 1 ? '#6ee7b7' : '#a7f3d0');
+              return (
+                <button
+                  key={item.name}
+                  type="button"
+                  onClick={() => navigate(item.to)}
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 5,
+                    border: 'none',
+                    background: 'transparent',
+                    padding: 0,
+                    cursor: 'pointer',
+                    textAlign: 'left',
+                    width: '100%',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                    <span
+                      style={{
+                        fontSize: '0.78rem',
+                        fontWeight: 600,
+                        color: '#334155',
+                        lineHeight: 1.25,
+                      }}
+                    >
+                      {item.name}
+                    </span>
+                    <span style={{ fontSize: '0.8125rem', fontWeight: 700, color: '#0f172a', flexShrink: 0 }}>
+                      {item.count}
+                    </span>
                   </div>
-                );
-              })}
-            </div>
-          )}
+                  <div style={{ height: 8, background: '#f1f5f9', borderRadius: 999, overflow: 'hidden', width: '100%' }}>
+                    <div style={{ width: `${widthPct}%`, height: '100%', background: barColor, borderRadius: 999, transition: 'width 0.3s ease' }} />
+                  </div>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         {/* Card 3: Tamu per Lantai (Vertical Bar Chart with value labels) */}
@@ -629,7 +650,17 @@ const SecurityDashboard = () => {
                       boxShadow: '0 4px 12px rgba(15, 23, 42, 0.08)',
                     }}
                   />
-                  <Bar dataKey="count" radius={[6, 6, 0, 0]} maxBarSize={52}>
+                  <Bar
+                    dataKey="count"
+                    radius={[6, 6, 0, 0]}
+                    maxBarSize={52}
+                    style={{ cursor: 'pointer' }}
+                    onClick={(entry) => {
+                      if (entry?.rawFloor) {
+                        navigate(`/guests?floor=${encodeURIComponent(entry.rawFloor)}`);
+                      }
+                    }}
+                  >
                     {floorBars.map((entry, idx) => (
                       <Cell key={`bar-${entry.name}`} fill={idx === 0 ? '#047857' : (idx === 1 ? '#6ee7b7' : '#a7f3d0')} />
                     ))}
