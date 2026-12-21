@@ -19,6 +19,56 @@ class DashboardController extends Controller
         $startOfMonth = Carbon::now()->startOfMonth()->toDateTimeString();
         $sevenDaysAgo = Carbon::today()->subDays(6)->toDateString();
 
+        $indMonthsFull = [
+            '01' => 'Januari', '02' => 'Februari', '03' => 'Maret', '04' => 'April',
+            '05' => 'Mei', '06' => 'Juni', '07' => 'Juli', '08' => 'Agustus',
+            '09' => 'September', '10' => 'Oktober', '11' => 'November', '12' => 'Desember',
+        ];
+        $indMonthsShort = [
+            '01' => 'Jan', '02' => 'Feb', '03' => 'Mar', '04' => 'Apr',
+            '05' => 'Mei', '06' => 'Jun', '07' => 'Jul', '08' => 'Agu',
+            '09' => 'Sep', '10' => 'Okt', '11' => 'Nov', '12' => 'Des',
+        ];
+        $formatIndMonth = function (string $ym, bool $short = false) use ($indMonthsFull, $indMonthsShort): string {
+            [$y, $m] = explode('-', $ym);
+            $name = ($short ? ($indMonthsShort[$m] ?? $m) : ($indMonthsFull[$m] ?? $m));
+            return "{$name} {$y}";
+        };
+
+        $reqMonth = trim((string) $request->input('month', ''));
+        $reqPeriod = trim((string) $request->input('period', 'all'));
+        $activeMonthValue = null;
+        $periodStart = null;
+        $periodEnd = null;
+        $activePeriodKey = 'all';
+        $periodLabel = 'Semua Waktu';
+
+        if (preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $reqMonth)) {
+            $parsedMonth = Carbon::createFromFormat('Y-m', $reqMonth);
+            $periodStart = (clone $parsedMonth)->startOfMonth();
+            $periodEnd = (clone $parsedMonth)->endOfMonth();
+            $activeMonthValue = $reqMonth;
+            $activePeriodKey = 'custom_month';
+            $periodLabel = $formatIndMonth($reqMonth);
+        } elseif ($reqPeriod === 'today') {
+            $periodStart = Carbon::today();
+            $periodEnd = Carbon::now()->endOfDay();
+            $activePeriodKey = 'today';
+            $periodLabel = 'Hari Ini';
+        } elseif ($reqPeriod === 'week') {
+            $periodStart = Carbon::now()->startOfWeek();
+            $periodEnd = Carbon::now()->endOfWeek();
+            $activePeriodKey = 'week';
+            $periodLabel = 'Minggu Ini';
+        } elseif ($reqPeriod === 'month') {
+            $currentYm = Carbon::now()->format('Y-m');
+            $periodStart = Carbon::now()->startOfMonth();
+            $periodEnd = Carbon::now()->endOfMonth();
+            $activePeriodKey = 'month';
+            $activeMonthValue = $currentYm;
+            $periodLabel = 'Bulan Ini (' . $formatIndMonth($currentYm) . ')';
+        }
+
         // 1. Guest Metrics in single aggregate query
         $guestSummary = DB::table('guests')->selectRaw("
             COUNT(*) as total_all,
@@ -186,9 +236,9 @@ class DashboardController extends Controller
             'Divisi Strategi dan Manajemen Kinerja Korporasi',
         ];
 
-        // Fetch all active guests with floor & division for accurate mapping
+        // Fetch all active guests with floor, division, & category for accurate mapping + period filtering
         $allGuestDivRows = DB::table('guests')
-            ->select('destination_division', 'destination_floor', 'status', 'submitted_at', 'meeting_with')
+            ->select('destination_division', 'destination_floor', 'status', 'submitted_at', 'meeting_with', 'category')
             ->get();
 
         $divisionStats = [];
@@ -284,6 +334,12 @@ class DashboardController extends Controller
         };
 
         $floorCountsByDiv = [];
+        $monthBucketsCounts = [Carbon::now()->format('Y-m') => 0];
+        $periodTotal = 0;
+        $periodCategories = ['tamu' => 0, 'magang' => 0, 'vendor' => 0];
+        $periodStatusCounts = [];
+        $periodFloorCounts = [];
+        $periodDivCounts = [];
 
         foreach ($allGuestDivRows as $row) {
             $mapped = $mapToOfficialDivision($row->destination_division, $row->meeting_with);
@@ -303,11 +359,32 @@ class DashboardController extends Controller
             if ($row->status === 'Sedang Berkunjung') {
                 $divisionStats[$mapped]['currently_in']++;
             }
-            if ($row->submitted_at && Carbon::parse($row->submitted_at)->isToday()) {
-                $divisionStats[$mapped]['today']++;
+            $submittedDt = $row->submitted_at ? Carbon::parse($row->submitted_at) : null;
+            if ($submittedDt) {
+                $ym = $submittedDt->format('Y-m');
+                $monthBucketsCounts[$ym] = ($monthBucketsCounts[$ym] ?? 0) + 1;
+                if ($submittedDt->isToday()) {
+                    $divisionStats[$mapped]['today']++;
+                }
+                if ($submittedDt->gte(Carbon::now()->startOfMonth())) {
+                    $divisionStats[$mapped]['this_month']++;
+                }
             }
-            if ($row->submitted_at && Carbon::parse($row->submitted_at)->gte(Carbon::now()->startOfMonth())) {
-                $divisionStats[$mapped]['this_month']++;
+
+            $inSelectedPeriod = true;
+            if ($periodStart !== null && $periodEnd !== null) {
+                $inSelectedPeriod = $submittedDt !== null && $submittedDt->betweenIncluded($periodStart, $periodEnd);
+            }
+            if ($inSelectedPeriod) {
+                $periodTotal++;
+                $catKey = ($row->category === 'magang' || $row->category === 'vendor') ? $row->category : 'tamu';
+                $periodCategories[$catKey]++;
+                $st = $row->status ?: 'Menunggu Verifikasi';
+                $periodStatusCounts[$st] = ($periodStatusCounts[$st] ?? 0) + 1;
+                if (!empty($row->destination_floor) && $row->destination_floor !== '-') {
+                    $periodFloorCounts[$row->destination_floor] = ($periodFloorCounts[$row->destination_floor] ?? 0) + 1;
+                }
+                $periodDivCounts[$mapped] = ($periodDivCounts[$mapped] ?? 0) + 1;
             }
 
             if (!empty($row->destination_floor) && $row->destination_floor !== '-') {
@@ -317,6 +394,29 @@ class DashboardController extends Controller
                 }
                 $floorCountsByDiv[$mapped][$fl] = ($floorCountsByDiv[$mapped][$fl] ?? 0) + 1;
             }
+        }
+
+        krsort($monthBucketsCounts);
+        $availableMonths = [];
+        foreach ($monthBucketsCounts as $ym => $cnt) {
+            $availableMonths[] = [
+                'value' => $ym,
+                'label' => $formatIndMonth($ym, false),
+                'short_label' => $formatIndMonth($ym, true),
+                'count' => (int) $cnt,
+            ];
+        }
+
+        arsort($periodFloorCounts);
+        $periodByFloor = [];
+        foreach ($periodFloorCounts as $fl => $cnt) {
+            $periodByFloor[] = ['floor' => $fl, 'count' => (int) $cnt];
+        }
+
+        arsort($periodDivCounts);
+        $periodByDivision = [];
+        foreach ($periodDivCounts as $dv => $cnt) {
+            $periodByDivision[] = ['division' => $dv, 'count' => (int) $cnt];
         }
 
         // Attach floor breakdown
@@ -507,6 +607,8 @@ class DashboardController extends Controller
         $checklistChecksToday = 0;
         $checklistCheckedAreaIds = [];
         $activeSessionsCount = 0;
+        $periodChecklistChecks = 0;
+        $totalChecklistChecksAll = 0;
         if (\Illuminate\Support\Facades\Schema::hasTable('security_check_sessions')) {
             $activeSessionsCount = DB::table('security_check_sessions')
                 ->where('status', 'Sedang Berjalan')
@@ -517,6 +619,14 @@ class DashboardController extends Controller
                 ->where('is_checked', 1)
                 ->whereDate('checked_at', $today)
                 ->count();
+            $totalChecklistChecksAll = DB::table('security_check_items')
+                ->where('is_checked', 1)
+                ->count();
+            $periodChecklistQuery = DB::table('security_check_items')->where('is_checked', 1);
+            if ($periodStart !== null && $periodEnd !== null) {
+                $periodChecklistQuery->whereBetween('checked_at', [$periodStart->toDateTimeString(), $periodEnd->toDateTimeString()]);
+            }
+            $periodChecklistChecks = $periodChecklistQuery->count();
             $checklistCheckedAreaIds = DB::table('security_check_items')
                 ->where('is_checked', 1)
                 ->whereDate('checked_at', $today)
@@ -524,6 +634,14 @@ class DashboardController extends Controller
                 ->pluck('area_id')
                 ->toArray();
         }
+
+        $periodLegacyChecksQuery = DB::table('security_logs');
+        if ($periodStart !== null && $periodEnd !== null) {
+            $periodLegacyChecksQuery->whereBetween('checked_at', [$periodStart->toDateTimeString(), $periodEnd->toDateTimeString()]);
+        }
+        $periodLegacyChecks = $periodLegacyChecksQuery->count();
+        $periodChecksCount = (int) $periodLegacyChecks + (int) $periodChecklistChecks;
+        $totalChecksAll = (int) ($secSummary->total_checks ?? 0) + (int) $totalChecklistChecksAll;
 
         $checkedAreasCount = count(array_unique(array_merge($legacyCheckedAreaIds, $checklistCheckedAreaIds)));
         $uncheckedAreasCount = max(0, $totalActiveAreasCount - $checkedAreasCount);
@@ -614,9 +732,24 @@ class DashboardController extends Controller
                 'trend' => $sevenDaysTrend,
                 'weekly_trend' => $weeklyTrend,
                 'monthly_trend' => $monthlyTrend,
+                'available_months' => $availableMonths,
+                'period_summary' => [
+                    'key' => $activePeriodKey,
+                    'month' => $activeMonthValue,
+                    'label' => $periodLabel,
+                    'total' => $periodTotal,
+                    'tamu' => $periodCategories['tamu'],
+                    'magang' => $periodCategories['magang'],
+                    'vendor' => $periodCategories['vendor'],
+                    'by_status' => $periodStatusCounts,
+                    'by_floor' => $periodByFloor,
+                    'by_division' => $periodByDivision,
+                ],
             ],
             'security_stats' => [
                 'checks_today' => (int) ($secSummary->checks_today ?? 0) + (int) $checklistChecksToday,
+                'checks_in_period' => $periodChecksCount,
+                'total_checks_all' => $totalChecksAll,
                 'total_areas' => (int) $totalActiveAreasCount,
                 'checked_areas_count' => (int) $checkedAreasCount,
                 'unchecked_areas_count' => (int) $uncheckedAreasCount,
@@ -689,6 +822,40 @@ class DashboardController extends Controller
                 $subtitle = 'Akumulasi seluruh pengunjung terdaftar pada bulan ' . Carbon::now()->translatedFormat('F Y');
                 $category = 'guest';
                 $linkTo = '/guests?period=this_month';
+                break;
+
+            case 'period_guests':
+                $dMonth = trim((string) $request->input('month', ''));
+                $dPeriod = trim((string) $request->input('period', 'all'));
+                $q = Guest::select($guestColumns);
+                if (preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $dMonth)) {
+                    $pm = Carbon::createFromFormat('Y-m', $dMonth);
+                    $q->whereBetween('submitted_at', [(clone $pm)->startOfMonth(), (clone $pm)->endOfMonth()]);
+                    $title = 'Kunjungan Bulan ' . $pm->translatedFormat('F Y');
+                    $subtitle = 'Daftar seluruh pengunjung terdaftar pada bulan ' . $pm->translatedFormat('F Y');
+                    $linkTo = '/guests';
+                } elseif ($dPeriod === 'today') {
+                    $q->whereDate('submitted_at', $today);
+                    $title = 'Tamu Hari Ini';
+                    $subtitle = 'Registrasi kunjungan hari ini (' . $today->translatedFormat('d F Y') . ')';
+                    $linkTo = '/guests?date=' . $today->format('Y-m-d');
+                } elseif ($dPeriod === 'week') {
+                    $q->where('submitted_at', '>=', $startOfWeek);
+                    $title = 'Tamu Minggu Ini';
+                    $subtitle = 'Akumulasi pengunjung terdaftar pada minggu berjalan';
+                    $linkTo = '/guests?period=this_week';
+                } elseif ($dPeriod === 'month') {
+                    $q->where('submitted_at', '>=', $startOfMonth);
+                    $title = 'Tamu Bulan Ini';
+                    $subtitle = 'Akumulasi seluruh pengunjung terdaftar pada bulan ' . Carbon::now()->translatedFormat('F Y');
+                    $linkTo = '/guests?period=this_month';
+                } else {
+                    $title = 'Semua Kunjungan Tamu';
+                    $subtitle = 'Seluruh riwayat kunjungan tamu yang tercatat di sistem';
+                    $linkTo = '/guests';
+                }
+                $items = $q->latest('submitted_at')->get();
+                $category = 'guest';
                 break;
 
             case 'currently_in':

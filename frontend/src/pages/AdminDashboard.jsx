@@ -4,6 +4,7 @@ import api from '../api/client';
 import { useAutoRefresh } from '../hooks/useAutoRefresh';
 import StatusBadge from '../components/StatusBadge';
 import ImageModal from '../components/ImageModal';
+import DashboardPeriodFilter, { parseDashboardFilter } from '../components/DashboardPeriodFilter';
 import {
   Users,
   Building,
@@ -68,7 +69,8 @@ const AdminDashboard = () => {
   const [photoTitle, setPhotoTitle] = useState('');
 
   // Visual filter states matching reference dashboard
-  const [distPeriod, setDistPeriod] = useState('month'); // 'today' | 'week' | 'month' | 'all'
+  const [periodFilter, setPeriodFilter] = useState('month'); // 'today' | 'week' | 'month' | 'all' | 'custom:YYYY-MM'
+  const [periodLoading, setPeriodLoading] = useState(false);
   const [trendMode, setTrendMode] = useState('daily'); // 'daily' | 'weekly' | 'monthly'
 
   // Modal for full 19 Official Divisions matrix
@@ -89,14 +91,23 @@ const AdminDashboard = () => {
     searchQuery: '',
   });
 
-  const fetchDashboard = async ({ silent = false } = {}) => {
+  const fetchDashboard = async ({ silent = false, targetFilter = periodFilter } = {}) => {
     try {
       if (!silent) {
-        setLoading(true);
+        if (!data) {
+          setLoading(true);
+        } else {
+          setPeriodLoading(true);
+        }
         setErrorMessage('');
       }
+      const { period, month } = parseDashboardFilter(targetFilter);
       const res = await api.get('/dashboard', {
-        params: silent ? { _ts: Date.now() } : undefined,
+        params: {
+          period,
+          month,
+          ...(silent ? { _ts: Date.now() } : {}),
+        },
         timeout: 30000,
       });
       setData(res.data);
@@ -112,16 +123,17 @@ const AdminDashboard = () => {
     } finally {
       if (!silent) {
         setLoading(false);
+        setPeriodLoading(false);
       }
     }
   };
 
   useEffect(() => {
-    fetchDashboard();
-  }, []);
+    fetchDashboard({ targetFilter: periodFilter });
+  }, [periodFilter]);
 
   useAutoRefresh(
-    () => fetchDashboard({ silent: true }),
+    () => fetchDashboard({ silent: true, targetFilter: periodFilter }),
     {
       intervalMs: 12000,
       enabled: !drilldownModal.isOpen && !divisionModalOpen && !selectedPhoto,
@@ -206,12 +218,18 @@ const AdminDashboard = () => {
   const { guest_stats, security_stats, recent_guests } = data || {};
   const { division_monitoring } = guest_stats || {};
   const waitingCount = Number(guest_stats?.by_status?.['Menunggu Verifikasi'] || 0);
+  const availableMonths = guest_stats?.available_months || [];
+  const periodSummary = guest_stats?.period_summary;
+  const activePeriodLabel =
+    periodSummary?.label ||
+    (periodFilter.startsWith('custom:')
+      ? (availableMonths.find((m) => `custom:${m.value}` === periodFilter)?.label || periodFilter.slice(7))
+      : PERIOD_LABELS[periodFilter] || 'Bulan Ini');
 
   // 1. Donut Chart data (Distribusi Tamu)
-  const catDataMap = guest_stats?.by_category_periods?.[distPeriod] || guest_stats?.by_category || {};
-  const catTamu = Number(catDataMap.tamu || 0);
-  const catMagang = Number(catDataMap.magang || 0);
-  const catVendor = Number(catDataMap.vendor || 0);
+  const catTamu = Number(periodSummary?.tamu ?? guest_stats?.by_category?.tamu ?? 0);
+  const catMagang = Number(periodSummary?.magang ?? guest_stats?.by_category?.magang ?? 0);
+  const catVendor = Number(periodSummary?.vendor ?? guest_stats?.by_category?.vendor ?? 0);
   const catTotal = catTamu + catMagang + catVendor;
 
   const pieSlices = [
@@ -224,15 +242,15 @@ const AdminDashboard = () => {
     ? pieSlices.filter((s) => s.value > 0)
     : [{ name: 'Kosong', value: 1, color: '#e2e8f0' }];
 
-  // 2. Top 5 Divisions horizontal progress data
-  const topDivisions = (guest_stats?.by_division || []).slice(0, 5).map((d) => ({
+  // 2. Top 5 Divisions horizontal progress data (filtered by selected month / period)
+  const topDivisions = (periodSummary?.by_division || guest_stats?.by_division || []).slice(0, 5).map((d) => ({
     name: d.division || 'Lainnya',
     count: Number(d.count || 0),
   }));
   const maxDivisionCount = Math.max(1, ...topDivisions.map((d) => d.count));
 
-  // 3. Floor Bar Chart data
-  const floorBars = (guest_stats?.by_floor || [])
+  // 3. Floor Bar Chart data (filtered by selected month / period)
+  const floorBars = (periodSummary?.by_floor || guest_stats?.by_floor || [])
     .filter((f) => f.floor && f.floor !== '-')
     .slice(0, 4)
     .map((f) => ({
@@ -319,11 +337,19 @@ const AdminDashboard = () => {
       onClick: () => handleCardClick('checks_today'),
     },
     {
-      title: 'Total Kunjungan Bulan Ini',
-      value: (guest_stats?.this_month || 0).toLocaleString('id-ID'),
-      sub: `${guest_stats?.this_week || 0} kunjungan minggu ini`,
+      title: periodFilter === 'all'
+        ? 'Total Semua Kunjungan'
+        : periodFilter === 'today'
+        ? 'Kunjungan Hari Ini'
+        : periodFilter === 'week'
+        ? 'Kunjungan Minggu Ini'
+        : periodFilter.startsWith('custom:')
+        ? `Kunjungan ${availableMonths.find((m) => `custom:${m.value}` === periodFilter)?.short_label || ''}`
+        : 'Total Kunjungan Bulan Ini',
+      value: (periodSummary?.total ?? guest_stats?.this_month ?? 0).toLocaleString('id-ID'),
+      sub: `Bulan ini: ${guest_stats?.this_month || 0} • Semua: ${guest_stats?.total_all || 0}`,
       icon: Calendar,
-      onClick: () => handleCardClick('month_guests'),
+      onClick: () => handleCardClick('period_guests', parseDashboardFilter(periodFilter)),
     },
     {
       title: 'Sedang di Gedung',
@@ -355,36 +381,14 @@ const AdminDashboard = () => {
         </div>
 
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-          <div style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 8,
-            background: '#ffffff',
-            border: '1px solid #cbd5e1',
-            borderRadius: 8,
-            padding: '4px 10px',
-            boxShadow: 'var(--shadow-sm)',
-          }}>
-            <Calendar size={15} style={{ color: '#047857', flexShrink: 0 }} />
-            <select
-              value={distPeriod}
-              onChange={(e) => setDistPeriod(e.target.value)}
-              aria-label="Pilih Periode Distribusi"
-              style={{
-                border: 'none',
-                outline: 'none',
-                background: 'transparent',
-                fontSize: '0.8125rem',
-                fontWeight: 600,
-                color: '#0f172a',
-                cursor: 'pointer',
-              }}
-            >
-              {Object.entries(PERIOD_LABELS).map(([key, label]) => (
-                <option key={key} value={key}>{label}</option>
-              ))}
-            </select>
-          </div>
+          <DashboardPeriodFilter
+            value={periodFilter}
+            onChange={setPeriodFilter}
+            thisMonthCount={guest_stats?.this_month || 0}
+            allTimeCount={guest_stats?.total_all || 0}
+            availableMonths={availableMonths}
+            isFetching={periodLoading}
+          />
 
           <Link to="/reports" className="btn btn-primary btn-sm" style={{ padding: '9px 14px' }}>
             <BarChart2 size={15} />
@@ -487,7 +491,7 @@ const AdminDashboard = () => {
               </h2>
             </div>
             <span style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 500 }}>
-              {PERIOD_LABELS[distPeriod]}
+              {activePeriodLabel}
             </span>
           </div>
 
@@ -642,7 +646,7 @@ const AdminDashboard = () => {
                 Tamu per Lantai
               </h2>
             </div>
-            <span style={{ fontSize: '0.75rem', color: '#64748b' }}>Total kunjungan</span>
+            <span style={{ fontSize: '0.75rem', color: '#64748b' }}>{activePeriodLabel}</span>
           </div>
 
           {floorBars.length === 0 ? (

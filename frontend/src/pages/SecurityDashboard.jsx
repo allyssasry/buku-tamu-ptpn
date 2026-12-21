@@ -5,6 +5,7 @@ import { useAutoRefresh, notifyLiveDataChange } from '../hooks/useAutoRefresh';
 import StatusBadge from '../components/StatusBadge';
 import ImageModal from '../components/ImageModal';
 import VendorItemsSelect from '../components/VendorItemsSelect';
+import DashboardPeriodFilter, { parseDashboardFilter } from '../components/DashboardPeriodFilter';
 import { loadGuestDocumentForPreview } from '../utils/documentHelper';
 import {
   ResponsiveContainer,
@@ -98,21 +99,31 @@ const SecurityDashboard = () => {
   const [actionLoading, setActionLoading] = useState(false);
 
   // Visual filter states matching Security Dashboard layout
-  const [distPeriod, setDistPeriod] = useState('month'); // 'today' | 'week' | 'month' | 'all'
+  const [periodFilter, setPeriodFilter] = useState('month'); // 'today' | 'week' | 'month' | 'all' | 'custom:YYYY-MM'
+  const [periodLoading, setPeriodLoading] = useState(false);
   const [trendMode, setTrendMode] = useState('daily'); // 'daily' | 'weekly' | 'monthly'
 
   // Quick checkout modal state
   const [checkingOutGuest, setCheckingOutGuest] = useState(null);
   const [checkoutItemsBroughtOut, setCheckoutItemsBroughtOut] = useState('');
 
-  const fetchDashboard = async ({ silent = false } = {}) => {
+  const fetchDashboard = async ({ silent = false, targetFilter = periodFilter } = {}) => {
     try {
       if (!silent) {
-        setLoading(true);
+        if (!data) {
+          setLoading(true);
+        } else {
+          setPeriodLoading(true);
+        }
         setErrorMessage('');
       }
+      const { period, month } = parseDashboardFilter(targetFilter);
       const res = await api.get('/dashboard', {
-        params: silent ? { _ts: Date.now() } : undefined,
+        params: {
+          period,
+          month,
+          ...(silent ? { _ts: Date.now() } : {}),
+        },
         timeout: 30000,
       });
       setData(res.data);
@@ -128,16 +139,17 @@ const SecurityDashboard = () => {
     } finally {
       if (!silent) {
         setLoading(false);
+        setPeriodLoading(false);
       }
     }
   };
 
   useEffect(() => {
-    fetchDashboard();
-  }, []);
+    fetchDashboard({ targetFilter: periodFilter });
+  }, [periodFilter]);
 
   useAutoRefresh(
-    () => fetchDashboard({ silent: true }),
+    () => fetchDashboard({ silent: true, targetFilter: periodFilter }),
     {
       intervalMs: 3000,
       enabled: !verifyingGuest && !checkingOutGuest && !selectedPhoto,
@@ -249,14 +261,29 @@ const SecurityDashboard = () => {
   const { guest_stats, security_stats, recent_guests } = data || {};
   const statusMap = guest_stats?.by_status || {};
   const waitingCount = Number(statusMap['Menunggu Verifikasi'] || 0);
-  const visitingCount = Number(statusMap['Sedang Berkunjung'] || 0);
-  const checkedOutCount = Number(statusMap['Sudah Keluar'] || 0);
+  const availableMonths = guest_stats?.available_months || [];
+  const periodSummary = guest_stats?.period_summary;
+  const periodStatusMap = periodSummary?.by_status || statusMap;
+  const visitingCount = Number(periodStatusMap['Sedang Berkunjung'] || 0);
+  const periodWaitingCount = Number(periodStatusMap['Menunggu Verifikasi'] || 0);
+  const checkedOutCount = Number(periodStatusMap['Sudah Keluar'] || 0);
+
+  const periodLabels = {
+    today: 'Hari Ini',
+    week: 'Minggu Ini',
+    month: 'Bulan Ini',
+    all: 'Semua Waktu',
+  };
+  const activePeriodLabel =
+    periodSummary?.label ||
+    (periodFilter.startsWith('custom:')
+      ? (availableMonths.find((m) => `custom:${m.value}` === periodFilter)?.label || periodFilter.slice(7))
+      : periodLabels[periodFilter] || 'Bulan Ini');
 
   // 1. Donut Chart data (Distribusi Tamu)
-  const catDataMap = guest_stats?.by_category_periods?.[distPeriod] || guest_stats?.by_category || {};
-  const catTamu = Number(catDataMap.tamu || 0);
-  const catMagang = Number(catDataMap.magang || 0);
-  const catVendor = Number(catDataMap.vendor || 0);
+  const catTamu = Number(periodSummary?.tamu ?? guest_stats?.by_category?.tamu ?? 0);
+  const catMagang = Number(periodSummary?.magang ?? guest_stats?.by_category?.magang ?? 0);
+  const catVendor = Number(periodSummary?.vendor ?? guest_stats?.by_category?.vendor ?? 0);
   const catTotal = catTamu + catMagang + catVendor;
 
   const pieSlices = [
@@ -267,18 +294,18 @@ const SecurityDashboard = () => {
   const hasPieData = catTotal > 0;
   const chartPieData = hasPieData ? pieSlices.filter((s) => s.value > 0) : [{ name: 'Kosong', value: 1, color: '#e2e8f0' }];
 
-  // 2. Operational Status Horizontal Bars (Security focus: antrean, aktif, keluar, vendor, magang)
+  // 2. Operational Status Horizontal Bars (reflects selected month / all time + live active counts)
   const securityStatusBars = [
     { name: 'Sedang Berkunjung', count: visitingCount, to: '/guests?status=Sedang+Berkunjung' },
-    { name: 'Menunggu Verifikasi', count: waitingCount, to: '/guests?status=Menunggu+Verifikasi' },
+    { name: 'Menunggu Verifikasi', count: periodWaitingCount, to: '/guests?status=Menunggu+Verifikasi' },
     { name: 'Sudah Keluar', count: checkedOutCount, to: '/guests?status=Sudah+Keluar' },
     { name: 'Tamu Vendor Aktif', count: Number(guest_stats?.vendor_currently_in || 0), to: '/guests?category=vendor&status=Sedang+Berkunjung' },
     { name: 'Anak Magang Aktif', count: Number(guest_stats?.magang_currently_in || 0), to: '/guests?category=magang&status=Sedang+Berkunjung' },
   ];
   const maxStatusBarCount = Math.max(1, ...securityStatusBars.map((s) => s.count));
 
-  // 3. Floor Bar Chart data
-  const floorBars = (guest_stats?.by_floor || [])
+  // 3. Floor Bar Chart data (reflects selected month / all time)
+  const floorBars = (periodSummary?.by_floor || guest_stats?.by_floor || [])
     .filter((f) => f.floor && f.floor !== '-')
     .slice(0, 4)
     .map((f) => ({
@@ -297,9 +324,17 @@ const SecurityDashboard = () => {
 
   const kpiCards = [
     {
-      title: 'Tamu Hari Ini',
-      value: guest_stats?.today || 0,
-      sub: `${guest_stats?.vendor_today || 0} vendor • ${guest_stats?.magang_today || 0} magang`,
+      title: periodFilter === 'all'
+        ? 'Semua Kunjungan Tamu'
+        : periodFilter === 'today'
+        ? 'Tamu Hari Ini'
+        : periodFilter === 'week'
+        ? 'Tamu Minggu Ini'
+        : periodFilter.startsWith('custom:')
+        ? `Tamu ${availableMonths.find((m) => `custom:${m.value}` === periodFilter)?.short_label || ''}`
+        : 'Tamu Bulan Ini',
+      value: (periodSummary?.total ?? guest_stats?.today ?? 0).toLocaleString('id-ID'),
+      sub: `Bulan ini: ${guest_stats?.this_month || 0} • Semua: ${guest_stats?.total_all || 0}`,
       icon: Users,
       accent: '#047857',
       bg: '#ecfdf5',
@@ -334,13 +369,6 @@ const SecurityDashboard = () => {
     },
   ];
 
-  const periodLabels = {
-    today: 'Hari Ini',
-    week: 'Minggu Ini',
-    month: 'Bulan Ini',
-    all: 'Semua Waktu',
-  };
-
   return (
     <div>
       {/* Top Header Row */}
@@ -362,37 +390,14 @@ const SecurityDashboard = () => {
         </div>
 
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-          <div style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 8,
-            background: '#ffffff',
-            border: '1px solid #cbd5e1',
-            borderRadius: 8,
-            padding: '4px 10px',
-            boxShadow: 'var(--shadow-sm)',
-          }}>
-            <Calendar size={15} style={{ color: '#047857', flexShrink: 0 }} />
-            <select
-              value={distPeriod}
-              onChange={(e) => setDistPeriod(e.target.value)}
-              aria-label="Pilih Periode Distribusi"
-              style={{
-                border: 'none',
-                outline: 'none',
-                background: 'transparent',
-                fontSize: '0.8125rem',
-                fontWeight: 600,
-                color: '#0f172a',
-                cursor: 'pointer',
-              }}
-            >
-              <option value="today">Hari Ini</option>
-              <option value="week">Minggu Ini</option>
-              <option value="month">Bulan Ini</option>
-              <option value="all">Semua Waktu</option>
-            </select>
-          </div>
+          <DashboardPeriodFilter
+            value={periodFilter}
+            onChange={setPeriodFilter}
+            thisMonthCount={guest_stats?.this_month || 0}
+            allTimeCount={guest_stats?.total_all || 0}
+            availableMonths={availableMonths}
+            isFetching={periodLoading}
+          />
 
           <Link to="/security-book" className="btn btn-primary btn-sm" style={{ padding: '9px 14px' }}>
             <PlusCircle size={15} />
@@ -496,7 +501,7 @@ const SecurityDashboard = () => {
               </h2>
             </div>
             <span style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 500 }}>
-              {periodLabels[distPeriod]}
+              {activePeriodLabel}
             </span>
           </div>
 
@@ -625,7 +630,7 @@ const SecurityDashboard = () => {
                 Tamu per Lantai
               </h2>
             </div>
-            <span style={{ fontSize: '0.75rem', color: '#64748b' }}>Total kunjungan</span>
+            <span style={{ fontSize: '0.75rem', color: '#64748b' }}>{activePeriodLabel}</span>
           </div>
 
           {floorBars.length === 0 ? (
