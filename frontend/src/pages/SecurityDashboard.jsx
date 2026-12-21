@@ -723,7 +723,7 @@ const SecurityDashboard = () => {
             </div>
 
             <Link
-              to="/guests?status=Menunggu+Verifikasi"
+              to="/security-book"
               style={{
                 background: '#fffbeb',
                 border: '1px solid #fde68a',
@@ -741,13 +741,13 @@ const SecurityDashboard = () => {
                 <Clock size={16} />
               </div>
               <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#92400e', lineHeight: 1.2 }}>
-                Menunggu Verifikasi
+                Sedang Berjalan
               </div>
               <div style={{ fontSize: '1.375rem', fontWeight: 700, color: '#0f172a', lineHeight: 1.1 }}>
-                {waitingCount}
+                {security_stats?.active_sessions_count || 0}
               </div>
               <div style={{ fontSize: '0.6875rem', color: '#b45309', fontWeight: 600 }}>
-                Antrean tamu
+                Sesi patroli aktif
               </div>
             </Link>
 

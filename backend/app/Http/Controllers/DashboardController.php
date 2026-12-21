@@ -506,6 +506,12 @@ class DashboardController extends Controller
 
         $checklistChecksToday = 0;
         $checklistCheckedAreaIds = [];
+        $activeSessionsCount = 0;
+        if (\Illuminate\Support\Facades\Schema::hasTable('security_check_sessions')) {
+            $activeSessionsCount = DB::table('security_check_sessions')
+                ->where('status', 'Sedang Berjalan')
+                ->count();
+        }
         if (\Illuminate\Support\Facades\Schema::hasTable('security_check_items')) {
             $checklistChecksToday = DB::table('security_check_items')
                 ->where('is_checked', 1)
@@ -614,6 +620,7 @@ class DashboardController extends Controller
                 'total_areas' => (int) $totalActiveAreasCount,
                 'checked_areas_count' => (int) $checkedAreasCount,
                 'unchecked_areas_count' => (int) $uncheckedAreasCount,
+                'active_sessions_count' => (int) $activeSessionsCount,
                 'today_aman' => (int) ($secSummary->today_aman ?? 0),
                 'today_perlu_perhatian' => (int) ($secSummary->today_perlu_perhatian ?? 0),
                 'today_insiden' => (int) ($secSummary->today_insiden ?? 0),
