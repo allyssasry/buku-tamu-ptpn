@@ -51,7 +51,10 @@ const Sidebar = ({ mobileOpen = false, onClose }) => {
     <aside className={`app-sidebar ${mobileOpen ? 'open' : ''}`}>
       {/* Brand Header */}
       <div style={{
-        padding: '24px 20px',
+        height: 86,
+        minHeight: 86,
+        padding: '0 20px',
+        boxSizing: 'border-box',
         borderBottom: '1px solid var(--border-subtle)',
         display: 'flex',
         alignItems: 'center',
