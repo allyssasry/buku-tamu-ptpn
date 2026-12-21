@@ -612,12 +612,23 @@ const SecurityDashboard = () => {
               Belum ada data kunjungan per lantai.
             </div>
           ) : (
-            <div style={{ width: '100%', height: 195 }}>
+            <div style={{ width: '100%', height: 205 }}>
               <ResponsiveContainer>
-                <BarChart data={floorBars} margin={{ top: 20, right: 8, left: 8, bottom: 4 }}>
-                  <XAxis dataKey="name" stroke="#64748b" fontSize={11} axisLine={false} tickLine={false} />
-                  <YAxis hide allowDecimals={false} />
-                  <Tooltip formatter={(val) => [`${val} tamu`, 'Jumlah']} />
+                <BarChart data={floorBars} margin={{ top: 22, right: 10, left: -6, bottom: 4 }}>
+                  <CartesianGrid stroke="#e2e8f0" strokeOpacity={0.9} />
+                  <XAxis dataKey="name" stroke="#64748b" fontSize={11} axisLine={{ stroke: '#e2e8f0' }} tickLine={{ stroke: '#cbd5e1' }} />
+                  <YAxis stroke="#64748b" fontSize={11} allowDecimals={false} axisLine={{ stroke: '#e2e8f0' }} tickLine={{ stroke: '#cbd5e1' }} width={30} domain={[0, (dataMax) => Math.max(4, Math.ceil(dataMax * 1.25))]} />
+                  <Tooltip
+                    formatter={(val) => [`${val} tamu`, 'Jumlah']}
+                    contentStyle={{
+                      background: '#ffffff',
+                      border: '1px solid #e2e8f0',
+                      borderRadius: 8,
+                      padding: '6px 10px',
+                      fontSize: 12,
+                      boxShadow: '0 4px 12px rgba(15, 23, 42, 0.08)',
+                    }}
+                  />
                   <Bar dataKey="count" radius={[6, 6, 0, 0]} maxBarSize={52}>
                     {floorBars.map((entry, idx) => (
                       <Cell key={`bar-${entry.name}`} fill={idx === 0 ? '#047857' : (idx === 1 ? '#6ee7b7' : '#a7f3d0')} />
