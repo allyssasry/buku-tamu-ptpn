@@ -684,11 +684,12 @@ const AdminDashboard = () => {
       <div style={{
         display: 'grid',
         gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))',
-        gap: 18
+        gap: 18,
+        alignItems: 'stretch'
       }}>
-        {/* Card 1: Buku Security (3 status tiles, clickable for drilldown) */}
-        <div className="glass-card" style={{ padding: '18px 20px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 14 }}>
+        {/* Card 1: Buku Security (3 status tiles + patrol progress) */}
+        <div className="glass-card" style={{ padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <ShieldCheck size={18} style={{ color: '#047857' }} />
               <h2 style={{ fontSize: '0.9375rem', fontWeight: 700, color: '#0f172a' }}>
@@ -701,7 +702,7 @@ const AdminDashboard = () => {
             </Link>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 10 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 10, flex: 1, alignItems: 'stretch' }}>
             <button
               type="button"
               onClick={() => handleCardClick('checked_areas')}
@@ -714,6 +715,7 @@ const AdminDashboard = () => {
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
+                justifyContent: 'center',
                 gap: 6,
                 cursor: 'pointer',
               }}
@@ -743,10 +745,11 @@ const AdminDashboard = () => {
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
+                justifyContent: 'center',
                 gap: 6,
               }}
             >
-              <div style={{ width: 28, height: 28, borderRadius: '50%', background: '#e2e8f0', color: '#475569', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <div style={{ width: 28, height: 28, borderRadius: '50%', background: '#fef3c7', color: '#b45309', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 <Clock size={16} />
               </div>
               <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#92400e', lineHeight: 1.2 }}>
@@ -772,6 +775,7 @@ const AdminDashboard = () => {
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
+                justifyContent: 'center',
                 gap: 6,
                 cursor: 'pointer',
               }}
@@ -790,19 +794,36 @@ const AdminDashboard = () => {
               </div>
             </button>
           </div>
+
+          <div style={{ paddingTop: 2 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', color: '#64748b', marginBottom: 6 }}>
+              <span>Cakupan Patroli Hari Ini</span>
+              <span style={{ fontWeight: 700, color: '#0f172a' }}>
+                {security_stats?.checked_areas_count || 0} / {security_stats?.total_areas || 0} Area
+              </span>
+            </div>
+            <div style={{ height: 6, background: '#f1f5f9', borderRadius: 999, overflow: 'hidden' }}>
+              <div style={{
+                width: `${security_stats?.total_areas ? Math.min(100, Math.round(((security_stats?.checked_areas_count || 0) / security_stats.total_areas) * 100)) : 0}%`,
+                height: '100%',
+                background: '#047857',
+                borderRadius: 999,
+              }} />
+            </div>
+          </div>
         </div>
 
         {/* Card 2: Tren Kunjungan (AreaChart with Harian/Mingguan/Bulanan pills) */}
-        <div className="glass-card" style={{ padding: '18px 20px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, marginBottom: 14 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <TrendingUp size={18} style={{ color: '#047857' }} />
-              <h2 style={{ fontSize: '0.9375rem', fontWeight: 700, color: '#0f172a' }}>
+        <div className="glass-card" style={{ padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
+              <TrendingUp size={17} style={{ color: '#047857', flexShrink: 0 }} />
+              <h2 style={{ fontSize: '0.9375rem', fontWeight: 700, color: '#0f172a', whiteSpace: 'nowrap' }}>
                 Tren Kunjungan
               </h2>
             </div>
 
-            <div style={{ display: 'inline-flex', background: '#f1f5f9', padding: 3, borderRadius: 8 }}>
+            <div style={{ display: 'inline-flex', background: '#f1f5f9', padding: 2, borderRadius: 8, flexShrink: 0 }}>
               {TREND_TABS.map((tab) => (
                 <button
                   key={tab.key}
@@ -811,12 +832,13 @@ const AdminDashboard = () => {
                   style={{
                     border: 'none',
                     borderRadius: 6,
-                    padding: '4px 10px',
-                    fontSize: '0.75rem',
+                    padding: '4px 8px',
+                    fontSize: '0.6875rem',
                     fontWeight: trendMode === tab.key ? 700 : 500,
                     cursor: 'pointer',
                     background: trendMode === tab.key ? '#047857' : 'transparent',
                     color: trendMode === tab.key ? '#ffffff' : '#64748b',
+                    whiteSpace: 'nowrap',
                   }}
                 >
                   {tab.label}
@@ -825,9 +847,9 @@ const AdminDashboard = () => {
             </div>
           </div>
 
-          <div style={{ width: '100%', height: 185 }}>
-            <ResponsiveContainer>
-              <AreaChart data={trendSeries} margin={{ top: 8, right: 10, left: -16, bottom: 0 }}>
+          <div style={{ width: '100%', flex: 1, minHeight: 190 }}>
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={trendSeries} margin={{ top: 10, right: 10, left: -18, bottom: 0 }}>
                 <defs>
                   <linearGradient id="adminTrendGradient" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="5%" stopColor="#10b981" stopOpacity={0.28} />
@@ -837,7 +859,17 @@ const AdminDashboard = () => {
                 <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
                 <XAxis dataKey="label" stroke="#94a3b8" fontSize={11} axisLine={false} tickLine={false} />
                 <YAxis stroke="#94a3b8" fontSize={11} allowDecimals={false} axisLine={false} tickLine={false} />
-                <Tooltip formatter={(val) => [`${val} kunjungan`, 'Total']} />
+                <Tooltip
+                  formatter={(val) => [`${val} kunjungan`, 'Total']}
+                  contentStyle={{
+                    background: '#ffffff',
+                    border: '1px solid #e2e8f0',
+                    borderRadius: 8,
+                    padding: '6px 10px',
+                    fontSize: 12,
+                    boxShadow: '0 4px 12px rgba(15, 23, 42, 0.08)',
+                  }}
+                />
                 <Area
                   type="monotone"
                   dataKey="count"
@@ -853,8 +885,8 @@ const AdminDashboard = () => {
         </div>
 
         {/* Card 3: Aktivitas Terbaru */}
-        <div className="glass-card" style={{ padding: '18px 20px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 14 }}>
+        <div className="glass-card" style={{ padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <Clock size={18} style={{ color: '#047857' }} />
               <h2 style={{ fontSize: '0.9375rem', fontWeight: 700, color: '#0f172a' }}>
@@ -872,30 +904,47 @@ const AdminDashboard = () => {
               Belum ada aktivitas kunjungan terbaru.
             </div>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              {recent_guests.slice(0, 4).map((g) => {
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10, flex: 1, justifyContent: 'center' }}>
+              {recent_guests.slice(0, 3).map((g) => {
                 const isMagang = g.category === 'magang';
                 const isVendor = g.category === 'vendor';
-                const iconBg = isMagang ? '#eff6ff' : (isVendor ? '#fff7ed' : '#fef2f2');
-                const iconColor = isMagang ? '#2563eb' : (isVendor ? '#ea580c' : '#dc2626');
+                const iconBg = isMagang ? '#eff6ff' : (isVendor ? '#fff7ed' : '#ecfdf5');
+                const iconColor = isMagang ? '#2563eb' : (isVendor ? '#ea580c' : '#047857');
                 const catLabel = isMagang ? 'Tamu Magang' : (isVendor ? 'Tamu Vendor' : 'Tamu Umum');
                 const timeRef = g.check_in_at || g.submitted_at;
                 const formattedClock = timeRef
                   ? new Date(timeRef).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
                   : '-';
+                const subLocation = isVendor ? (g.institution || catLabel) : (g.destination_division || catLabel);
+                const photoSrc = g.guest_photo_url || g.identity_photo_url;
+
+                const statusBadgeStyle =
+                  g.status === 'Menunggu Verifikasi'
+                    ? { bg: '#fffbeb', color: '#b45309', border: '#fde68a', text: 'Menunggu' }
+                    : g.status === 'Sedang Berkunjung'
+                    ? { bg: '#ecfdf5', color: '#047857', border: '#bbf7d0', text: 'Berkunjung' }
+                    : { bg: '#f1f5f9', color: '#475569', border: '#e2e8f0', text: 'Selesai' };
 
                 return (
                   <div
                     key={g.id}
+                    onClick={() => {
+                      if (photoSrc) {
+                        setSelectedPhoto(photoSrc);
+                        setPhotoTitle(`Foto Tamu: ${g.name} (${g.institution})`);
+                      }
+                    }}
+                    title={photoSrc ? `Klik untuk melihat foto ${g.name}` : g.status}
                     style={{
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'space-between',
                       gap: 10,
-                      padding: '8px 10px',
+                      padding: '10px 12px',
                       borderRadius: 10,
                       border: '1px solid #f1f5f9',
-                      background: '#ffffff',
+                      background: '#f8fafc',
+                      cursor: photoSrc ? 'pointer' : 'default',
                     }}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: 1 }}>
@@ -912,33 +961,29 @@ const AdminDashboard = () => {
                       }}>
                         {isMagang ? <GraduationCap size={16} /> : (isVendor ? <Wrench size={16} /> : <Users size={16} />)}
                       </div>
-                      <div style={{ minWidth: 0 }}>
+                      <div style={{ minWidth: 0, flex: 1 }}>
                         <div style={{ fontSize: '0.8125rem', fontWeight: 600, color: '#0f172a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                          {g.name} • {isVendor ? (g.institution || catLabel) : (g.destination_division || catLabel)}
+                          {g.name}
                         </div>
-                        <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
-                          {g.check_in_at ? 'Masuk' : 'Daftar'} pukul {formattedClock} WIB
+                        <div style={{ fontSize: '0.72rem', color: '#64748b', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', marginTop: 1 }}>
+                          {subLocation} • {formattedClock} WIB
                         </div>
                       </div>
                     </div>
 
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
-                      {(g.guest_photo_url || g.identity_photo_url) && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSelectedPhoto(g.guest_photo_url || g.identity_photo_url);
-                            setPhotoTitle(`Foto Tamu: ${g.name} (${g.institution})`);
-                          }}
-                          className="btn btn-secondary btn-sm"
-                          style={{ padding: '4px 6px' }}
-                          title="Lihat foto tamu"
-                        >
-                          <Eye size={13} />
-                        </button>
-                      )}
-                      <StatusBadge status={g.status} />
-                    </div>
+                    <span style={{
+                      flexShrink: 0,
+                      fontSize: '0.6875rem',
+                      fontWeight: 700,
+                      padding: '3px 9px',
+                      borderRadius: 999,
+                      background: statusBadgeStyle.bg,
+                      color: statusBadgeStyle.color,
+                      border: `1px solid ${statusBadgeStyle.border}`,
+                      whiteSpace: 'nowrap',
+                    }}>
+                      {statusBadgeStyle.text}
+                    </span>
                   </div>
                 );
               })}
