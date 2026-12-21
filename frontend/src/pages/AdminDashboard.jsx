@@ -2,16 +2,12 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../api/client';
 import { useAutoRefresh } from '../hooks/useAutoRefresh';
-import StatCard from '../components/StatCard';
 import StatusBadge from '../components/StatusBadge';
 import ImageModal from '../components/ImageModal';
 import {
   Users,
   Building,
   ShieldCheck,
-  AlertTriangle,
-  AlertCircle,
-  Briefcase,
   TrendingUp,
   BarChart2,
   Eye,
@@ -23,20 +19,19 @@ import {
   ExternalLink,
   ArrowRight,
   Clock,
-  MapPin,
   CheckCircle2,
   Info,
   Building2,
-  Layers,
-  ChevronRight,
-  Wrench
+  Wrench,
+  PieChart as PieChartIcon
 } from 'lucide-react';
 import {
   ResponsiveContainer,
-  LineChart,
-  Line,
+  AreaChart,
+  Area,
   BarChart,
   Bar,
+  LabelList,
   PieChart,
   Pie,
   Cell,
@@ -46,12 +41,40 @@ import {
   CartesianGrid
 } from 'recharts';
 
+const PERIOD_LABELS = {
+  today: 'Hari Ini',
+  week: 'Minggu Ini',
+  month: 'Bulan Ini',
+  all: 'Semua Waktu',
+};
+
+const TREND_TABS = [
+  { key: 'daily', label: 'Harian' },
+  { key: 'weekly', label: 'Mingguan' },
+  { key: 'monthly', label: 'Bulanan' },
+];
+
+const DIVISION_TABS = [
+  { key: 'all', label: 'Semua' },
+  { key: 'direksi', label: 'Jajaran Direktur (5)' },
+  { key: 'divisi', label: 'Divisi & PMO (14)' },
+];
+
 const AdminDashboard = () => {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState('');
   const [selectedPhoto, setSelectedPhoto] = useState(null);
   const [photoTitle, setPhotoTitle] = useState('');
+
+  // Visual filter states matching reference dashboard
+  const [distPeriod, setDistPeriod] = useState('month'); // 'today' | 'week' | 'month' | 'all'
+  const [trendMode, setTrendMode] = useState('daily'); // 'daily' | 'weekly' | 'monthly'
+
+  // Modal for full 19 Official Divisions matrix
+  const [divisionModalOpen, setDivisionModalOpen] = useState(false);
+  const [divisionFilter, setDivisionFilter] = useState('all');
+  const [divisionSearch, setDivisionSearch] = useState('');
 
   // Interactive Drilldown Modal state
   const [drilldownModal, setDrilldownModal] = useState({
@@ -66,20 +89,19 @@ const AdminDashboard = () => {
     searchQuery: '',
   });
 
-  // 19 Official Divisions Matrix filter & search
-  const [divisionFilter, setDivisionFilter] = useState('all'); // 'all', 'direksi', 'divisi'
-  const [divisionSearch, setDivisionSearch] = useState('');
-
   const fetchDashboard = async ({ silent = false } = {}) => {
     try {
       if (!silent) {
         setLoading(true);
         setErrorMessage('');
       }
-      const res = await api.get('/dashboard', { timeout: 30000 });
+      const res = await api.get('/dashboard', {
+        params: silent ? { _ts: Date.now() } : undefined,
+        timeout: 30000,
+      });
       setData(res.data);
     } catch (err) {
-      console.error("Gagal memuat dashboard admin:", err);
+      console.error('Gagal memuat dashboard admin:', err);
       if (!silent) {
         setErrorMessage(
           err.code === 'ECONNABORTED'
@@ -102,7 +124,7 @@ const AdminDashboard = () => {
     () => fetchDashboard({ silent: true }),
     {
       intervalMs: 12000,
-      enabled: !drilldownModal.isOpen && !selectedPhoto,
+      enabled: !drilldownModal.isOpen && !divisionModalOpen && !selectedPhoto,
     }
   );
 
@@ -122,7 +144,7 @@ const AdminDashboard = () => {
     try {
       const res = await api.get('/dashboard/drilldown', {
         params: { type, ...extraParams },
-        timeout: 30000
+        timeout: 30000,
       });
       setDrilldownModal({
         isOpen: true,
@@ -136,8 +158,8 @@ const AdminDashboard = () => {
         searchQuery: '',
       });
     } catch (err) {
-      console.error("Gagal memuat drilldown dashboard:", err);
-      setDrilldownModal(prev => ({
+      console.error('Gagal memuat drilldown dashboard:', err);
+      setDrilldownModal((prev) => ({
         ...prev,
         loading: false,
         title: 'Gagal Memuat Data',
@@ -173,7 +195,7 @@ const AdminDashboard = () => {
           <p style={{ color: '#7f1d1d', fontSize: '0.875rem', marginBottom: 18, lineHeight: 1.5 }}>
             {errorMessage || 'Tidak dapat terhubung ke server untuk memuat metrik kunjungan dan keamanan.'}
           </p>
-          <button className="btn btn-primary" onClick={fetchDashboard} style={{ margin: '0 auto' }}>
+          <button className="btn btn-primary" onClick={() => fetchDashboard()} style={{ margin: '0 auto' }}>
             Coba Muat Ulang
           </button>
         </div>
@@ -181,19 +203,54 @@ const AdminDashboard = () => {
     );
   }
 
-  const { guest_stats, security_stats, recent_guests, recent_security_logs } = data || {};
-  const { key_floors, floor_monitoring, key_divisions, division_monitoring } = guest_stats || {};
+  const { guest_stats, security_stats, recent_guests } = data || {};
+  const { division_monitoring } = guest_stats || {};
+  const waitingCount = Number(guest_stats?.by_status?.['Menunggu Verifikasi'] || 0);
 
-  // Other floors calculation (floors other than 11, 15, 16)
-  const otherFloorsList = (floor_monitoring || []).filter(f => {
-    const fl = (f.floor || '').toLowerCase();
-    return !fl.includes('11') && !fl.includes('15') && !fl.includes('16');
-  });
-  const otherFloorsTotal = otherFloorsList.reduce((acc, curr) => acc + (curr.total || 0), 0);
-  const otherFloorsActive = otherFloorsList.reduce((acc, curr) => acc + (curr.currently_in || 0), 0);
+  // 1. Donut Chart data (Distribusi Tamu)
+  const catDataMap = guest_stats?.by_category_periods?.[distPeriod] || guest_stats?.by_category || {};
+  const catTamu = Number(catDataMap.tamu || 0);
+  const catMagang = Number(catDataMap.magang || 0);
+  const catVendor = Number(catDataMap.vendor || 0);
+  const catTotal = catTamu + catMagang + catVendor;
 
-  // Filtered 19 Official Divisions
-  const filteredDivisions = (division_monitoring || []).filter(div => {
+  const pieSlices = [
+    { name: 'Tamu Umum', value: catTamu, color: '#047857' },
+    { name: 'Tamu Magang', value: catMagang, color: '#6ee7b7' },
+    { name: 'Tamu Vendor', value: catVendor, color: '#a7f3d0' },
+  ];
+  const hasPieData = catTotal > 0;
+  const chartPieData = hasPieData
+    ? pieSlices.filter((s) => s.value > 0)
+    : [{ name: 'Kosong', value: 1, color: '#e2e8f0' }];
+
+  // 2. Top 5 Divisions horizontal progress data
+  const topDivisions = (guest_stats?.by_division || []).slice(0, 5).map((d) => ({
+    name: d.division || 'Lainnya',
+    count: Number(d.count || 0),
+  }));
+  const maxDivisionCount = Math.max(1, ...topDivisions.map((d) => d.count));
+
+  // 3. Floor Bar Chart data
+  const floorBars = (guest_stats?.by_floor || [])
+    .filter((f) => f.floor && f.floor !== '-')
+    .slice(0, 4)
+    .map((f) => ({
+      rawFloor: f.floor,
+      name: f.floor.replace('Lantai Penempatan', 'Penempatan'),
+      count: Number(f.count || 0),
+    }));
+
+  // 4. Trend AreaChart data
+  const trendSeries =
+    trendMode === 'weekly'
+      ? (guest_stats?.weekly_trend || [])
+      : trendMode === 'monthly'
+      ? (guest_stats?.monthly_trend || [])
+      : (guest_stats?.trend || []);
+
+  // 5. Filtered 19 Official Divisions for Detail Modal
+  const filteredDivisions = (division_monitoring || []).filter((div) => {
     const isDireksi = Boolean(div.is_direksi || div.division?.startsWith('Direktur'));
     if (divisionFilter === 'direksi' && !isDireksi) return false;
     if (divisionFilter === 'divisi' && isDireksi) return false;
@@ -203,15 +260,8 @@ const AdminDashboard = () => {
     return true;
   });
 
-  const SECURITY_PIE_COLORS = ['#059669', '#d97706', '#dc2626'];
-  const securityPieData = [
-    { name: 'Aman', value: security_stats?.total_aman || 0 },
-    { name: 'Perlu Perhatian', value: security_stats?.total_perlu_perhatian || 0 },
-    { name: 'Insiden', value: security_stats?.total_insiden || 0 },
-  ];
-
-  // Filtering for Drilldown Modal
-  const filteredDrilldownItems = (drilldownModal.items || []).filter(item => {
+  // 6. Drilldown filter
+  const filteredDrilldownItems = (drilldownModal.items || []).filter((item) => {
     const query = drilldownModal.searchQuery.toLowerCase().trim();
     if (!query) return true;
 
@@ -227,10 +277,6 @@ const AdminDashboard = () => {
         (item.work_order_number && item.work_order_number.toLowerCase().includes(query)) ||
         (item.status && item.status.toLowerCase().includes(query))
       );
-    }
-
-    if (drilldownModal.category === 'institution') {
-      return item.institution && item.institution.toLowerCase().includes(query);
     }
 
     if (drilldownModal.category === 'security') {
@@ -257,6 +303,37 @@ const AdminDashboard = () => {
     return true;
   });
 
+  const kpiCards = [
+    {
+      title: 'Total Pengunjung Hari Ini',
+      value: guest_stats?.today || 0,
+      sub: `${waitingCount} menunggu • ${guest_stats?.vendor_today || 0} vendor`,
+      icon: Users,
+      onClick: () => handleCardClick('today_guests'),
+    },
+    {
+      title: 'Total Pemeriksaan Security',
+      value: security_stats?.checks_today || 0,
+      sub: `${security_stats?.checked_areas_count || 0} dari ${security_stats?.total_areas || 0} area hari ini`,
+      icon: ShieldCheck,
+      onClick: () => handleCardClick('checks_today'),
+    },
+    {
+      title: 'Total Kunjungan Bulan Ini',
+      value: (guest_stats?.this_month || 0).toLocaleString('id-ID'),
+      sub: `${guest_stats?.this_week || 0} kunjungan minggu ini`,
+      icon: Calendar,
+      onClick: () => handleCardClick('month_guests'),
+    },
+    {
+      title: 'Sedang di Gedung',
+      value: guest_stats?.currently_in || 0,
+      sub: 'Pengunjung aktif di area',
+      icon: Building2,
+      onClick: () => handleCardClick('currently_in'),
+    },
+  ];
+
   return (
     <div>
       {/* Top Header */}
@@ -266,641 +343,716 @@ const AdminDashboard = () => {
         justifyContent: 'space-between',
         flexWrap: 'wrap',
         gap: 16,
-        marginBottom: 28
+        marginBottom: 22
       }}>
         <div>
           <h1 style={{ fontFamily: 'var(--font-heading)', fontSize: '1.5rem', fontWeight: 700, color: '#0f172a' }}>
-            Dashboard Admin
+            Dashboard Buku Tamu
           </h1>
           <p style={{ fontSize: '0.875rem', color: '#64748b' }}>
-            Pemantauan Kunjungan Tamu & Keamanan Gedung Holding
+            Pantau kunjungan tamu di lingkungan PTPN secara real-time.
           </p>
         </div>
 
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-          <Link to="/ai-analysis" className="btn btn-secondary">
-            <TrendingUp size={16} />
-            <span>Analisis Kunjungan</span>
-          </Link>
-          <Link to="/reports" className="btn btn-primary">
-            <BarChart2 size={16} />
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+          <div style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 8,
+            background: '#ffffff',
+            border: '1px solid #cbd5e1',
+            borderRadius: 8,
+            padding: '4px 10px',
+            boxShadow: 'var(--shadow-sm)',
+          }}>
+            <Calendar size={15} style={{ color: '#047857', flexShrink: 0 }} />
+            <select
+              value={distPeriod}
+              onChange={(e) => setDistPeriod(e.target.value)}
+              aria-label="Pilih Periode Distribusi"
+              style={{
+                border: 'none',
+                outline: 'none',
+                background: 'transparent',
+                fontSize: '0.8125rem',
+                fontWeight: 600,
+                color: '#0f172a',
+                cursor: 'pointer',
+              }}
+            >
+              {Object.entries(PERIOD_LABELS).map(([key, label]) => (
+                <option key={key} value={key}>{label}</option>
+              ))}
+            </select>
+          </div>
+
+          <Link to="/reports" className="btn btn-primary btn-sm" style={{ padding: '9px 14px' }}>
+            <BarChart2 size={15} />
             <span>Laporan Lengkap</span>
           </Link>
         </div>
       </div>
 
-      {/* SECTION 1: STATISTIK TAMU */}
-      <div style={{ marginBottom: 12, display: 'flex', alignItems: 'center', gap: 8 }}>
-        <Users size={18} style={{ color: '#059669' }} />
-        <span style={{ fontSize: '0.875rem', fontWeight: 700, textTransform: 'uppercase', color: '#475569', letterSpacing: '0.04em' }}>
-          Statistik Buku Tamu
-        </span>
-      </div>
-
+      {/* ROW 1: 4 KPI Stat Cards (Clickable for Drilldown) */}
       <div style={{
         display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))',
+        gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))',
         gap: 16,
-        marginBottom: 28
+        marginBottom: 20
       }}>
-        <StatCard
-          title="Tamu Hari Ini"
-          value={guest_stats?.today || 0}
-          icon={Users}
-          color="blue"
-          subtext="Registrasi kunjungan hari ini"
-          onClick={() => handleCardClick('today_guests')}
-        />
-        <StatCard
-          title="Anak Magang / PKL"
-          value={guest_stats?.total_magang_month || 0}
-          icon={GraduationCap}
-          color="purple"
-          subtext={`${guest_stats?.magang_currently_in || 0} magang aktif saat ini`}
-          onClick={() => handleCardClick('magang')}
-        />
-        <StatCard
-          title="Tamu Bulan Ini"
-          value={guest_stats?.this_month || 0}
-          icon={Calendar}
-          color="blue"
-          subtext="Akumulasi bulan berjalan"
-          onClick={() => handleCardClick('month_guests')}
-        />
-        <StatCard
-          title="Sedang di Gedung"
-          value={guest_stats?.currently_in || 0}
-          icon={ShieldCheck}
-          color="green"
-          subtext="Pengunjung aktif di area"
-          onClick={() => handleCardClick('currently_in')}
-        />
+        {kpiCards.map((card) => {
+          const IconComp = card.icon;
+          return (
+            <button
+              key={card.title}
+              type="button"
+              onClick={card.onClick}
+              className="glass-card"
+              style={{
+                padding: '18px 20px',
+                position: 'relative',
+                overflow: 'hidden',
+                display: 'flex',
+                alignItems: 'flex-start',
+                gap: 14,
+                textAlign: 'left',
+                cursor: 'pointer',
+                width: '100%',
+              }}
+            >
+              <div style={{
+                width: 44,
+                height: 44,
+                borderRadius: 12,
+                background: '#ecfdf5',
+                color: '#047857',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0,
+              }}>
+                <IconComp size={22} />
+              </div>
+
+              <div style={{ minWidth: 0, flex: 1, position: 'relative', zIndex: 1 }}>
+                <div style={{ fontSize: '0.8125rem', fontWeight: 600, color: '#334155', lineHeight: 1.3 }}>
+                  {card.title}
+                </div>
+                <div style={{ fontSize: '1.75rem', fontWeight: 700, color: '#0f172a', lineHeight: 1.2, marginTop: 4 }}>
+                  {card.value}
+                </div>
+                <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#047857', marginTop: 4 }}>
+                  {card.sub}
+                </div>
+              </div>
+
+              <svg
+                viewBox="0 0 180 48"
+                preserveAspectRatio="none"
+                aria-hidden="true"
+                style={{
+                  position: 'absolute',
+                  right: 0,
+                  bottom: 0,
+                  width: '70%',
+                  height: 36,
+                  opacity: 0.45,
+                  pointerEvents: 'none',
+                }}
+              >
+                <path
+                  d="M0,40 C35,34 60,18 95,24 C130,30 155,8 180,14 L180,48 L0,48 Z"
+                  fill="#d1fae5"
+                />
+              </svg>
+            </button>
+          );
+        })}
       </div>
 
-      {/* SECTION: MONITORING TAMU VENDOR & KONTRAKTOR */}
-      <div style={{ marginBottom: 12, display: 'flex', alignItems: 'center', gap: 8 }}>
-        <Wrench size={18} style={{ color: '#b45309' }} />
-        <span style={{ fontSize: '0.875rem', fontWeight: 700, textTransform: 'uppercase', color: '#475569', letterSpacing: '0.04em' }}>
-          Tamu Vendor & Kontraktor
-        </span>
-      </div>
-
+      {/* ROW 2: Distribusi Tamu | Tamu per Divisi | Tamu per Lantai */}
       <div style={{
         display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
-        gap: 16,
-        marginBottom: 28
+        gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))',
+        gap: 18,
+        marginBottom: 20
       }}>
-        <StatCard
-          title="Vendor Sedang Masuk"
-          value={guest_stats?.vendor_currently_in || 0}
-          icon={Wrench}
-          color="amber"
-          subtext={`${guest_stats?.vendor_today || 0} masuk hari ini`}
-          onClick={() => handleCardClick('vendor_active')}
-        />
-        <StatCard
-          title="Vendor Minggu Ini"
-          value={guest_stats?.vendor_this_week || 0}
-          icon={TrendingUp}
-          color="blue"
-          subtext="Kunjungan vendor minggu berjalan"
-          onClick={() => handleCardClick('vendor_week')}
-        />
-        <StatCard
-          title="Vendor Bulan Ini"
-          value={guest_stats?.vendor_this_month || 0}
-          icon={Calendar}
-          color="indigo"
-          subtext="Akumulasi vendor bulan berjalan"
-          onClick={() => handleCardClick('vendor_month')}
-        />
-        <StatCard
-          title="Total Semua Vendor"
-          value={guest_stats?.vendor_total || 0}
-          icon={Briefcase}
-          color="teal"
-          subtext="Seluruh riwayat kunjungan vendor"
-          onClick={() => handleCardClick('vendor_all')}
-        />
-      </div>
-
-      {/* SECTION: MONITORING KUNJUNGAN PER LANTAI */}
-      <div style={{ marginBottom: 12, display: 'flex', alignItems: 'center', gap: 8 }}>
-        <Building2 size={18} style={{ color: '#0369a1' }} />
-        <span style={{ fontSize: '0.875rem', fontWeight: 700, textTransform: 'uppercase', color: '#475569', letterSpacing: '0.04em' }}>
-          Kunjungan Per Lantai
-        </span>
-      </div>
-
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
-        gap: 16,
-        marginBottom: 28
-      }}>
-        <StatCard
-          title="Lantai 11"
-          value={key_floors?.floor_11?.total || 0}
-          icon={Building2}
-          color="sky"
-          subtext={`${key_floors?.floor_11?.currently_in || 0} aktif saat ini • ${key_floors?.floor_11?.today || 0} hari ini`}
-          onClick={() => handleCardClick('floor_11')}
-        />
-        <StatCard
-          title="Lantai 15 (Direksi)"
-          value={key_floors?.floor_15?.total || 0}
-          icon={Briefcase}
-          color="indigo"
-          subtext={`${key_floors?.floor_15?.currently_in || 0} aktif saat ini • ${key_floors?.floor_15?.today || 0} hari ini`}
-          onClick={() => handleCardClick('floor_15')}
-        />
-        <StatCard
-          title="Lantai 16 (Rooftop)"
-          value={key_floors?.floor_16?.total || 0}
-          icon={Building}
-          color="amber"
-          subtext={`${key_floors?.floor_16?.currently_in || 0} aktif saat ini • ${key_floors?.floor_16?.today || 0} hari ini`}
-          onClick={() => handleCardClick('floor_16')}
-        />
-        <StatCard
-          title="Lantai Lainnya"
-          value={otherFloorsTotal}
-          icon={MapPin}
-          color="teal"
-          subtext={`${otherFloorsActive} aktif di lantai lainnya`}
-          onClick={() => {
-            if (otherFloorsList.length > 0) {
-              handleCardClick('floor', { floor: otherFloorsList[0].floor });
-            } else {
-              handleCardClick('currently_in');
-            }
-          }}
-        />
-      </div>
-
-      {/* SECTION: MONITORING KUNJUNGAN PER DIVISI & DIREKSI */}
-      <div style={{ marginBottom: 12, display: 'flex', alignItems: 'center', gap: 8 }}>
-        <Briefcase size={18} style={{ color: '#475569' }} />
-        <span style={{ fontSize: '0.875rem', fontWeight: 700, textTransform: 'uppercase', color: '#475569', letterSpacing: '0.04em' }}>
-          Kunjungan Per Divisi & Direksi
-        </span>
-      </div>
-
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
-        gap: 16,
-        marginBottom: 28
-      }}>
-        <StatCard
-          title="Jajaran Direksi (5 Direktur)"
-          value={key_divisions?.direksi?.total || 0}
-          icon={Briefcase}
-          color="purple"
-          subtext={`${key_divisions?.direksi?.currently_in || 0} aktif • ${key_divisions?.direksi?.today || 0} hari ini`}
-          onClick={() => handleCardClick('direksi')}
-        />
-        <StatCard
-          title="Divisi Transformasi Digital"
-          value={key_divisions?.ti?.total || 0}
-          icon={Layers}
-          color="blue"
-          subtext={`${key_divisions?.ti?.currently_in || 0} aktif • ${key_divisions?.ti?.today || 0} hari ini`}
-          onClick={() => handleCardClick('division', { division: 'Divisi Transformasi Digital' })}
-        />
-        <StatCard
-          title="Divisi Keuangan Strategis"
-          value={key_divisions?.keuangan?.total || 0}
-          icon={TrendingUp}
-          color="green"
-          subtext={`${key_divisions?.keuangan?.currently_in || 0} aktif • ${key_divisions?.keuangan?.today || 0} hari ini`}
-          onClick={() => handleCardClick('division', { division: 'Divisi Keuangan Strategis dan Anggaran' })}
-        />
-        <StatCard
-          title="Divisi Pengadaan dan Umum"
-          value={key_divisions?.pengadaan?.total || 0}
-          icon={Users}
-          color="amber"
-          subtext={`${key_divisions?.pengadaan?.currently_in || 0} aktif • ${key_divisions?.pengadaan?.today || 0} hari ini`}
-          onClick={() => handleCardClick('division', { division: 'Divisi Pengadaan dan Umum' })}
-        />
-      </div>
-
-      {/* SECTION: REKAPAN KORELASI LANTAI 11, 15, 16 & DIVISI TUJUAN */}
-      <div style={{ marginBottom: 32 }}>
-        <div style={{ marginBottom: 12, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <Layers size={18} style={{ color: '#059669' }} />
-            <span style={{ fontSize: '0.875rem', fontWeight: 700, textTransform: 'uppercase', color: '#047857', letterSpacing: '0.04em' }}>
-              Rekapan Kunjungan Lantai 11, 15, 16 & Divisi Tujuan
+        {/* Card 1: Distribusi Tamu Donut Chart */}
+        <div className="glass-card" style={{ padding: '18px 20px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 14 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <PieChartIcon size={18} style={{ color: '#047857' }} />
+              <h2 style={{ fontSize: '0.9375rem', fontWeight: 700, color: '#0f172a' }}>
+                Distribusi Tamu
+              </h2>
+            </div>
+            <span style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 500 }}>
+              {PERIOD_LABELS[distPeriod]}
             </span>
           </div>
-          <span style={{ fontSize: '0.75rem', color: '#64748b' }}>
-            Rincian jumlah orang per lantai beserta alokasi divisi yang dikunjungi
-          </span>
-        </div>
 
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))',
-          gap: 16
-        }}>
-          {/* Card Rekapan Lantai 11 */}
-          <div className="glass-card" style={{ padding: 18, borderTop: '4px solid #0284c7' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
-              <div>
-                <span style={{
-                  fontSize: '0.75rem',
-                  fontWeight: 700,
-                  background: '#e0f2fe',
-                  color: '#0369a1',
-                  padding: '2px 8px',
-                  borderRadius: 4
-                }}>
-                  Lantai 11
+          <div className="responsive-pie-wrap" style={{ minHeight: 200 }}>
+            <div className="responsive-pie-chart" style={{ height: 190, position: 'relative' }}>
+              <ResponsiveContainer>
+                <PieChart>
+                  <Pie
+                    data={chartPieData}
+                    cx="50%"
+                    cy="50%"
+                    innerRadius={48}
+                    outerRadius={76}
+                    paddingAngle={hasPieData ? 3 : 0}
+                    dataKey="value"
+                    stroke="none"
+                  >
+                    {chartPieData.map((entry, idx) => (
+                      <Cell key={`slice-${idx}`} fill={entry.color} />
+                    ))}
+                  </Pie>
+                  {hasPieData && <Tooltip formatter={(val, name) => [`${val} tamu`, name]} />}
+                </PieChart>
+              </ResponsiveContainer>
+              <div style={{
+                position: 'absolute',
+                inset: 0,
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+                pointerEvents: 'none',
+              }}>
+                <span style={{ fontSize: '1.375rem', fontWeight: 700, color: '#0f172a', lineHeight: 1.1 }}>
+                  {catTotal}
                 </span>
-                <h4 style={{ fontSize: '1rem', fontWeight: 700, color: '#0f172a', marginTop: 4 }}>
-                  Area Kantor
-                </h4>
-              </div>
-              <div style={{ textAlign: 'right' }}>
-                <div style={{ fontSize: '1.25rem', fontWeight: 700, color: '#0284c7' }}>
-                  {key_floors?.floor_11?.total || 0} <span style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 500 }}>Orang</span>
-                </div>
-                <div style={{ fontSize: '0.6875rem', color: '#059669', fontWeight: 600 }}>
-                  {key_floors?.floor_11?.currently_in || 0} Sedang di Lantai
-                </div>
+                <span style={{ fontSize: '0.75rem', color: '#64748b' }}>Total</span>
               </div>
             </div>
 
-            <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#475569', marginBottom: 6 }}>
-              Divisi yang Dikunjungi di Lantai 11:
-            </div>
-            {key_floors?.floor_11?.divisions && key_floors?.floor_11?.divisions.length > 0 ? (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 14 }}>
-                {key_floors.floor_11.divisions.map((d, idx) => (
-                  <div key={idx} style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    background: '#f8fafc',
-                    padding: '6px 10px',
-                    borderRadius: 6,
-                    border: '1px solid #e2e8f0',
-                    fontSize: '0.8125rem'
-                  }}>
-                    <span style={{ fontWeight: 500, color: '#334155' }}>{d.division}</span>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                      {d.currently_in > 0 && (
-                        <span style={{ fontSize: '0.6875rem', color: '#059669', fontWeight: 600, background: '#dcfce7', padding: '1px 6px', borderRadius: 4 }}>
-                          {d.currently_in} aktif
-                        </span>
-                      )}
-                      <span style={{ fontWeight: 700, color: '#0f172a' }}>{d.total} Tamu</span>
+            <div className="responsive-pie-legend" style={{ gap: 10 }}>
+              {pieSlices.map((slice) => {
+                const pct = catTotal > 0 ? ((slice.value / catTotal) * 100).toFixed(1).replace('.', ',') : '0,0';
+                return (
+                  <div key={slice.name} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, fontSize: '0.8125rem' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
+                      <span style={{ width: 9, height: 9, borderRadius: '50%', background: slice.color, flexShrink: 0 }} />
+                      <span style={{ color: '#334155', fontWeight: 500 }}>{slice.name}</span>
                     </div>
+                    <span style={{ fontWeight: 700, color: '#0f172a', whiteSpace: 'nowrap' }}>
+                      {pct}%
+                    </span>
                   </div>
-                ))}
-              </div>
-            ) : (
-              <div style={{ fontSize: '0.75rem', color: '#94a3b8', fontStyle: 'italic', marginBottom: 14 }}>
-                Belum ada pembagian divisi spesifik untuk lantai ini.
-              </div>
-            )}
-
-            <button
-              onClick={() => handleCardClick('floor_11')}
-              className="btn btn-secondary btn-sm"
-              style={{ width: '100%', justifyContent: 'center', fontSize: '0.75rem', padding: '6px 12px' }}
-            >
-              <span>Lihat Rincian Tamu Lantai 11</span>
-              <ChevronRight size={14} />
-            </button>
-          </div>
-
-          {/* Card Rekapan Lantai 15 */}
-          <div className="glass-card" style={{ padding: 18, borderTop: '4px solid #6366f1' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
-              <div>
-                <span style={{
-                  fontSize: '0.75rem',
-                  fontWeight: 700,
-                  background: '#e0e7ff',
-                  color: '#4338ca',
-                  padding: '2px 8px',
-                  borderRadius: 4
-                }}>
-                  Lantai 15
-                </span>
-                <h4 style={{ fontSize: '1rem', fontWeight: 700, color: '#0f172a', marginTop: 4 }}>
-                  Area Kantor dan Area Direksi
-                </h4>
-              </div>
-              <div style={{ textAlign: 'right' }}>
-                <div style={{ fontSize: '1.25rem', fontWeight: 700, color: '#4f46e5' }}>
-                  {key_floors?.floor_15?.total || 0} <span style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 500 }}>Orang</span>
-                </div>
-                <div style={{ fontSize: '0.6875rem', color: '#059669', fontWeight: 600 }}>
-                  {key_floors?.floor_15?.currently_in || 0} Sedang di Lantai
-                </div>
-              </div>
+                );
+              })}
             </div>
-
-            <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#475569', marginBottom: 6 }}>
-              Divisi yang Dikunjungi di Lantai 15:
-            </div>
-            {key_floors?.floor_15?.divisions && key_floors?.floor_15?.divisions.length > 0 ? (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 14 }}>
-                {key_floors.floor_15.divisions.map((d, idx) => (
-                  <div key={idx} style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    background: '#f8fafc',
-                    padding: '6px 10px',
-                    borderRadius: 6,
-                    border: '1px solid #e2e8f0',
-                    fontSize: '0.8125rem'
-                  }}>
-                    <span style={{ fontWeight: 500, color: '#334155' }}>{d.division}</span>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                      {d.currently_in > 0 && (
-                        <span style={{ fontSize: '0.6875rem', color: '#059669', fontWeight: 600, background: '#dcfce7', padding: '1px 6px', borderRadius: 4 }}>
-                          {d.currently_in} aktif
-                        </span>
-                      )}
-                      <span style={{ fontWeight: 700, color: '#0f172a' }}>{d.total} Tamu</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div style={{ fontSize: '0.75rem', color: '#94a3b8', fontStyle: 'italic', marginBottom: 14 }}>
-                Belum ada pembagian divisi spesifik untuk lantai ini.
-              </div>
-            )}
-
-            <button
-              onClick={() => handleCardClick('floor_15')}
-              className="btn btn-secondary btn-sm"
-              style={{ width: '100%', justifyContent: 'center', fontSize: '0.75rem', padding: '6px 12px' }}
-            >
-              <span>Lihat Rincian Tamu Lantai 15</span>
-              <ChevronRight size={14} />
-            </button>
-          </div>
-
-          {/* Card Rekapan Lantai 16 */}
-          <div className="glass-card" style={{ padding: 18, borderTop: '4px solid #f59e0b' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
-              <div>
-                <span style={{
-                  fontSize: '0.75rem',
-                  fontWeight: 700,
-                  background: '#fef3c7',
-                  color: '#b45309',
-                  padding: '2px 8px',
-                  borderRadius: 4
-                }}>
-                  Lantai 16
-                </span>
-                <h4 style={{ fontSize: '1rem', fontWeight: 700, color: '#0f172a', marginTop: 4 }}>
-                  Area Kantor
-                </h4>
-              </div>
-              <div style={{ textAlign: 'right' }}>
-                <div style={{ fontSize: '1.25rem', fontWeight: 700, color: '#d97706' }}>
-                  {key_floors?.floor_16?.total || 0} <span style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 500 }}>Orang</span>
-                </div>
-                <div style={{ fontSize: '0.6875rem', color: '#059669', fontWeight: 600 }}>
-                  {key_floors?.floor_16?.currently_in || 0} Sedang di Lantai
-                </div>
-              </div>
-            </div>
-
-            <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#475569', marginBottom: 6 }}>
-              Divisi yang Dikunjungi di Lantai 16:
-            </div>
-            {key_floors?.floor_16?.divisions && key_floors?.floor_16?.divisions.length > 0 ? (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 14 }}>
-                {key_floors.floor_16.divisions.map((d, idx) => (
-                  <div key={idx} style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    background: '#f8fafc',
-                    padding: '6px 10px',
-                    borderRadius: 6,
-                    border: '1px solid #e2e8f0',
-                    fontSize: '0.8125rem'
-                  }}>
-                    <span style={{ fontWeight: 500, color: '#334155' }}>{d.division}</span>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                      {d.currently_in > 0 && (
-                        <span style={{ fontSize: '0.6875rem', color: '#059669', fontWeight: 600, background: '#dcfce7', padding: '1px 6px', borderRadius: 4 }}>
-                          {d.currently_in} aktif
-                        </span>
-                      )}
-                      <span style={{ fontWeight: 700, color: '#0f172a' }}>{d.total} Tamu</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div style={{ fontSize: '0.75rem', color: '#94a3b8', fontStyle: 'italic', marginBottom: 14 }}>
-                Belum ada pembagian divisi spesifik untuk lantai ini.
-              </div>
-            )}
-
-            <button
-              onClick={() => handleCardClick('floor_16')}
-              className="btn btn-secondary btn-sm"
-              style={{ width: '100%', justifyContent: 'center', fontSize: '0.75rem', padding: '6px 12px' }}
-            >
-              <span>Lihat Rincian Tamu Lantai 16</span>
-              <ChevronRight size={14} />
-            </button>
           </div>
         </div>
 
-        {/* Tabel Rekapan Seluruh 19 Divisi Resmi & Jajaran Direksi */}
-        {division_monitoring && division_monitoring.length > 0 && (
-          <div className="glass-card" style={{ marginTop: 16, padding: 18 }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12, marginBottom: 14 }}>
+        {/* Card 2: Tamu per Divisi (Top 5 Horizontal Bars) */}
+        <div className="glass-card" style={{ padding: '18px 20px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 16 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <Users size={18} style={{ color: '#047857' }} />
+              <h2 style={{ fontSize: '0.9375rem', fontWeight: 700, color: '#0f172a' }}>
+                Tamu per Divisi
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={() => setDivisionModalOpen(true)}
+              style={{
+                border: 'none',
+                background: 'transparent',
+                padding: 0,
+                cursor: 'pointer',
+                fontSize: '0.75rem',
+                fontWeight: 600,
+                color: '#047857',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 4,
+              }}
+            >
+              <span>Lihat Detail</span>
+              <ArrowRight size={13} />
+            </button>
+          </div>
+
+          {topDivisions.length === 0 ? (
+            <div style={{ padding: '48px 16px', textAlign: 'center', color: '#94a3b8', fontSize: '0.8125rem' }}>
+              Belum ada data kunjungan per divisi.
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              {topDivisions.map((div, idx) => {
+                const widthPct = Math.max(8, Math.round((div.count / maxDivisionCount) * 100));
+                return (
+                  <button
+                    key={div.name}
+                    type="button"
+                    onClick={() => handleCardClick('division', { division: div.name })}
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: 'minmax(0, 128px) 1fr auto',
+                      alignItems: 'center',
+                      gap: 10,
+                      border: 'none',
+                      background: 'transparent',
+                      padding: 0,
+                      cursor: 'pointer',
+                      textAlign: 'left',
+                      width: '100%',
+                    }}
+                    title={`Klik untuk rincian tamu ${div.name}`}
+                  >
+                    <div
+                      style={{
+                        fontSize: '0.8125rem',
+                        color: '#334155',
+                        fontWeight: 500,
+                        whiteSpace: 'nowrap',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                      }}
+                    >
+                      {div.name}
+                    </div>
+                    <div style={{ height: 14, background: '#f1f5f9', borderRadius: 999, overflow: 'hidden' }}>
+                      <div style={{
+                        width: `${widthPct}%`,
+                        height: '100%',
+                        background: idx === 0 ? '#047857' : (idx === 1 ? '#6ee7b7' : '#a7f3d0'),
+                        borderRadius: 999,
+                      }} />
+                    </div>
+                    <div style={{ fontSize: '0.8125rem', fontWeight: 700, color: '#0f172a', minWidth: 24, textAlign: 'right' }}>
+                      {div.count}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Card 3: Tamu per Lantai (Vertical Bar Chart with value labels) */}
+        <div className="glass-card" style={{ padding: '18px 20px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 14 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <Building2 size={18} style={{ color: '#047857' }} />
+              <h2 style={{ fontSize: '0.9375rem', fontWeight: 700, color: '#0f172a' }}>
+                Tamu per Lantai
+              </h2>
+            </div>
+            <span style={{ fontSize: '0.75rem', color: '#64748b' }}>Total kunjungan</span>
+          </div>
+
+          {floorBars.length === 0 ? (
+            <div style={{ padding: '48px 16px', textAlign: 'center', color: '#94a3b8', fontSize: '0.8125rem' }}>
+              Belum ada data kunjungan per lantai.
+            </div>
+          ) : (
+            <div style={{ width: '100%', height: 195 }}>
+              <ResponsiveContainer>
+                <BarChart data={floorBars} margin={{ top: 20, right: 8, left: 8, bottom: 4 }}>
+                  <XAxis dataKey="name" stroke="#64748b" fontSize={11} axisLine={false} tickLine={false} />
+                  <YAxis hide allowDecimals={false} />
+                  <Tooltip formatter={(val) => [`${val} tamu`, 'Jumlah']} />
+                  <Bar
+                    dataKey="count"
+                    radius={[6, 6, 0, 0]}
+                    maxBarSize={52}
+                    style={{ cursor: 'pointer' }}
+                    onClick={(entry) => {
+                      if (entry?.rawFloor) {
+                        handleCardClick('floor', { floor: entry.rawFloor });
+                      }
+                    }}
+                  >
+                    {floorBars.map((entry, idx) => (
+                      <Cell key={`bar-${entry.name}`} fill={idx === 0 ? '#047857' : (idx === 1 ? '#6ee7b7' : '#a7f3d0')} />
+                    ))}
+                    <LabelList dataKey="count" position="top" style={{ fill: '#0f172a', fontSize: 12, fontWeight: 700 }} />
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* ROW 3: Buku Security | Tren Kunjungan | Aktivitas Terbaru */}
+      <div style={{
+        display: 'grid',
+        gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))',
+        gap: 18
+      }}>
+        {/* Card 1: Buku Security (3 status tiles, clickable for drilldown) */}
+        <div className="glass-card" style={{ padding: '18px 20px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 14 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <ShieldCheck size={18} style={{ color: '#047857' }} />
+              <h2 style={{ fontSize: '0.9375rem', fontWeight: 700, color: '#0f172a' }}>
+                Buku Security
+              </h2>
+            </div>
+            <Link to="/security-book" style={{ fontSize: '0.75rem', fontWeight: 600, color: '#047857', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+              <span>Lihat Detail</span>
+              <ArrowRight size={13} />
+            </Link>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 10 }}>
+            <button
+              type="button"
+              onClick={() => handleCardClick('checked_areas')}
+              style={{
+                background: '#ecfdf5',
+                border: '1px solid #bbf7d0',
+                borderRadius: 10,
+                padding: '14px 8px',
+                textAlign: 'center',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: 6,
+                cursor: 'pointer',
+              }}
+            >
+              <div style={{ width: 28, height: 28, borderRadius: '50%', background: '#047857', color: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <CheckCircle2 size={16} />
+              </div>
+              <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#065f46', lineHeight: 1.2 }}>
+                Sudah Diperiksa
+              </div>
+              <div style={{ fontSize: '1.375rem', fontWeight: 700, color: '#0f172a', lineHeight: 1.1 }}>
+                {security_stats?.checked_areas_count || 0}
+              </div>
+              <div style={{ fontSize: '0.6875rem', color: '#047857', fontWeight: 600 }}>
+                Area hari ini
+              </div>
+            </button>
+
+            <Link
+              to="/guests?status=Menunggu+Verifikasi"
+              style={{
+                background: '#fffbeb',
+                border: '1px solid #fde68a',
+                borderRadius: 10,
+                padding: '14px 8px',
+                textAlign: 'center',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: 6,
+              }}
+            >
+              <div style={{ width: 28, height: 28, borderRadius: '50%', background: '#e2e8f0', color: '#475569', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <Clock size={16} />
+              </div>
+              <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#92400e', lineHeight: 1.2 }}>
+                Menunggu Verifikasi
+              </div>
+              <div style={{ fontSize: '1.375rem', fontWeight: 700, color: '#0f172a', lineHeight: 1.1 }}>
+                {waitingCount}
+              </div>
+              <div style={{ fontSize: '0.6875rem', color: '#b45309', fontWeight: 600 }}>
+                Antrean tamu
+              </div>
+            </Link>
+
+            <button
+              type="button"
+              onClick={() => handleCardClick('unchecked_areas')}
+              style={{
+                background: '#f8fafc',
+                border: '1px solid #e2e8f0',
+                borderRadius: 10,
+                padding: '14px 8px',
+                textAlign: 'center',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: 6,
+                cursor: 'pointer',
+              }}
+            >
+              <div style={{ width: 28, height: 28, borderRadius: '50%', background: '#e2e8f0', color: '#334155', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <X size={16} />
+              </div>
+              <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#475569', lineHeight: 1.2 }}>
+                Belum Diperiksa
+              </div>
+              <div style={{ fontSize: '1.375rem', fontWeight: 700, color: '#0f172a', lineHeight: 1.1 }}>
+                {security_stats?.unchecked_areas_count || 0}
+              </div>
+              <div style={{ fontSize: '0.6875rem', color: '#64748b', fontWeight: 600 }}>
+                Sisa area
+              </div>
+            </button>
+          </div>
+        </div>
+
+        {/* Card 2: Tren Kunjungan (AreaChart with Harian/Mingguan/Bulanan pills) */}
+        <div className="glass-card" style={{ padding: '18px 20px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, marginBottom: 14 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <TrendingUp size={18} style={{ color: '#047857' }} />
+              <h2 style={{ fontSize: '0.9375rem', fontWeight: 700, color: '#0f172a' }}>
+                Tren Kunjungan
+              </h2>
+            </div>
+
+            <div style={{ display: 'inline-flex', background: '#f1f5f9', padding: 3, borderRadius: 8 }}>
+              {TREND_TABS.map((tab) => (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => setTrendMode(tab.key)}
+                  style={{
+                    border: 'none',
+                    borderRadius: 6,
+                    padding: '4px 10px',
+                    fontSize: '0.75rem',
+                    fontWeight: trendMode === tab.key ? 700 : 500,
+                    cursor: 'pointer',
+                    background: trendMode === tab.key ? '#047857' : 'transparent',
+                    color: trendMode === tab.key ? '#ffffff' : '#64748b',
+                  }}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div style={{ width: '100%', height: 185 }}>
+            <ResponsiveContainer>
+              <AreaChart data={trendSeries} margin={{ top: 8, right: 10, left: -16, bottom: 0 }}>
+                <defs>
+                  <linearGradient id="adminTrendGradient" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#10b981" stopOpacity={0.28} />
+                    <stop offset="95%" stopColor="#10b981" stopOpacity={0.02} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
+                <XAxis dataKey="label" stroke="#94a3b8" fontSize={11} axisLine={false} tickLine={false} />
+                <YAxis stroke="#94a3b8" fontSize={11} allowDecimals={false} axisLine={false} tickLine={false} />
+                <Tooltip formatter={(val) => [`${val} kunjungan`, 'Total']} />
+                <Area
+                  type="monotone"
+                  dataKey="count"
+                  stroke="#047857"
+                  strokeWidth={2.5}
+                  fill="url(#adminTrendGradient)"
+                  dot={{ r: 3.5, fill: '#047857', strokeWidth: 2, stroke: '#ffffff' }}
+                  activeDot={{ r: 5 }}
+                />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+
+        {/* Card 3: Aktivitas Terbaru */}
+        <div className="glass-card" style={{ padding: '18px 20px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 14 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <Clock size={18} style={{ color: '#047857' }} />
+              <h2 style={{ fontSize: '0.9375rem', fontWeight: 700, color: '#0f172a' }}>
+                Aktivitas Terbaru
+              </h2>
+            </div>
+            <Link to="/guests" style={{ fontSize: '0.75rem', fontWeight: 600, color: '#047857', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+              <span>Lihat Semua</span>
+              <ArrowRight size={13} />
+            </Link>
+          </div>
+
+          {!recent_guests || recent_guests.length === 0 ? (
+            <div style={{ padding: '44px 16px', textAlign: 'center', color: '#94a3b8', fontSize: '0.8125rem' }}>
+              Belum ada aktivitas kunjungan terbaru.
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {recent_guests.slice(0, 4).map((g) => {
+                const isMagang = g.category === 'magang';
+                const isVendor = g.category === 'vendor';
+                const iconBg = isMagang ? '#eff6ff' : (isVendor ? '#fff7ed' : '#fef2f2');
+                const iconColor = isMagang ? '#2563eb' : (isVendor ? '#ea580c' : '#dc2626');
+                const catLabel = isMagang ? 'Tamu Magang' : (isVendor ? 'Tamu Vendor' : 'Tamu Umum');
+                const timeRef = g.check_in_at || g.submitted_at;
+                const formattedClock = timeRef
+                  ? new Date(timeRef).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
+                  : '-';
+
+                return (
+                  <div
+                    key={g.id}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 10,
+                      padding: '8px 10px',
+                      borderRadius: 10,
+                      border: '1px solid #f1f5f9',
+                      background: '#ffffff',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: 1 }}>
+                      <div style={{
+                        width: 34,
+                        height: 34,
+                        borderRadius: '50%',
+                        background: iconBg,
+                        color: iconColor,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        flexShrink: 0,
+                      }}>
+                        {isMagang ? <GraduationCap size={16} /> : (isVendor ? <Wrench size={16} /> : <Users size={16} />)}
+                      </div>
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontSize: '0.8125rem', fontWeight: 600, color: '#0f172a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                          {g.name} • {isVendor ? (g.institution || catLabel) : (g.destination_division || catLabel)}
+                        </div>
+                        <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
+                          {g.check_in_at ? 'Masuk' : 'Daftar'} pukul {formattedClock} WIB
+                        </div>
+                      </div>
+                    </div>
+
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+                      {(g.guest_photo_url || g.identity_photo_url) && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedPhoto(g.guest_photo_url || g.identity_photo_url);
+                            setPhotoTitle(`Foto Tamu: ${g.name} (${g.institution})`);
+                          }}
+                          className="btn btn-secondary btn-sm"
+                          style={{ padding: '4px 6px' }}
+                          title="Lihat foto tamu"
+                        >
+                          <Eye size={13} />
+                        </button>
+                      )}
+                      <StatusBadge status={g.status} />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* MODAL MATRIKS 19 DIVISI RESMI & JAJARAN DIREKSI (via "Lihat Detail" di Tamu per Divisi) */}
+      {divisionModalOpen && (
+        <div className="modal-overlay" onClick={() => setDivisionModalOpen(false)}>
+          <div
+            className="modal-box"
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              maxWidth: 1020,
+              width: '95%',
+              maxHeight: '90vh',
+              display: 'flex',
+              flexDirection: 'column',
+              borderRadius: 16,
+              overflow: 'hidden',
+            }}
+          >
+            <div className="modal-header" style={{ background: '#f8fafc', padding: '16px 22px', borderBottom: '1px solid #e2e8f0' }}>
               <div>
-                <h4 style={{ fontSize: '1rem', fontWeight: 700, color: '#0f172a', display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <span>Matriks Rekapan 19 Divisi Resmi & Jajaran Direksi</span>
-                  <span style={{ fontSize: '0.6875rem', fontWeight: 700, background: '#f1f5f9', color: '#475569', padding: '2px 8px', borderRadius: 12 }}>
-                    {filteredDivisions.length} Unit Kerja
-                  </span>
-                </h4>
-                <p style={{ fontSize: '0.75rem', color: '#64748b' }}>
-                  Monitoring seluruh 19 divisi & dewan direktur: sebaran lantai, status aktif saat ini, dan akumulasi kunjungan
+                <h2 style={{ fontSize: '1.125rem', fontWeight: 700, color: '#0f172a', margin: 0 }}>
+                  Matriks Rekapan 19 Divisi Resmi & Jajaran Direksi
+                </h2>
+                <p style={{ fontSize: '0.8125rem', color: '#64748b', margin: '3px 0 0 0' }}>
+                  Sebaran lantai, status pengunjung aktif, dan akumulasi kunjungan per unit kerja
                 </p>
               </div>
+              <button type="button" onClick={() => setDivisionModalOpen(false)} className="btn btn-secondary btn-sm">
+                <X size={16} />
+              </button>
+            </div>
 
-              {/* Filter Tabs & Search */}
-              <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+            <div className="modal-body" style={{ padding: '16px 22px', overflowY: 'auto', flex: 1 }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, marginBottom: 14 }}>
                 <div style={{ display: 'inline-flex', flexWrap: 'wrap', background: '#f1f5f9', padding: 3, borderRadius: 8 }}>
-                  <button
-                    onClick={() => setDivisionFilter('all')}
-                    style={{
-                      border: 'none',
-                      background: divisionFilter === 'all' ? '#ffffff' : 'transparent',
-                      color: divisionFilter === 'all' ? '#0f172a' : '#64748b',
-                      fontWeight: divisionFilter === 'all' ? 700 : 500,
-                      padding: '4px 10px',
-                      borderRadius: 6,
-                      fontSize: '0.75rem',
-                      cursor: 'pointer',
-                      boxShadow: divisionFilter === 'all' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
-                      transition: 'all 0.15s ease'
-                    }}
-                  >
-                    Semua (19)
-                  </button>
-                  <button
-                    onClick={() => setDivisionFilter('direksi')}
-                    style={{
-                      border: 'none',
-                      background: divisionFilter === 'direksi' ? '#ffffff' : 'transparent',
-                      color: divisionFilter === 'direksi' ? '#7c3aed' : '#64748b',
-                      fontWeight: divisionFilter === 'direksi' ? 700 : 500,
-                      padding: '4px 10px',
-                      borderRadius: 6,
-                      fontSize: '0.75rem',
-                      cursor: 'pointer',
-                      boxShadow: divisionFilter === 'direksi' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
-                      transition: 'all 0.15s ease'
-                    }}
-                  >
-                    👑 Jajaran Direktur (5)
-                  </button>
-                  <button
-                    onClick={() => setDivisionFilter('divisi')}
-                    style={{
-                      border: 'none',
-                      background: divisionFilter === 'divisi' ? '#ffffff' : 'transparent',
-                      color: divisionFilter === 'divisi' ? '#0284c7' : '#64748b',
-                      fontWeight: divisionFilter === 'divisi' ? 700 : 500,
-                      padding: '4px 10px',
-                      borderRadius: 6,
-                      fontSize: '0.75rem',
-                      cursor: 'pointer',
-                      boxShadow: divisionFilter === 'divisi' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
-                      transition: 'all 0.15s ease'
-                    }}
-                  >
-                    🏢 Divisi & PMO (14)
-                  </button>
+                  {DIVISION_TABS.map((tab) => (
+                    <button
+                      key={tab.key}
+                      type="button"
+                      onClick={() => setDivisionFilter(tab.key)}
+                      style={{
+                        border: 'none',
+                        background: divisionFilter === tab.key ? '#047857' : 'transparent',
+                        color: divisionFilter === tab.key ? '#ffffff' : '#64748b',
+                        fontWeight: divisionFilter === tab.key ? 700 : 500,
+                        padding: '5px 11px',
+                        borderRadius: 6,
+                        fontSize: '0.75rem',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
                 </div>
 
                 <div style={{ position: 'relative' }}>
-                  <Search size={14} style={{ position: 'absolute', left: 8, top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
+                  <Search size={14} style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
                   <input
                     type="text"
                     placeholder="Cari nama divisi..."
                     value={divisionSearch}
                     onChange={(e) => setDivisionSearch(e.target.value)}
                     style={{
-                      padding: '4px 8px 4px 28px',
-                      fontSize: '0.75rem',
+                      padding: '6px 10px 6px 30px',
+                      fontSize: '0.8125rem',
                       border: '1px solid #cbd5e1',
-                      borderRadius: 6,
+                      borderRadius: 8,
                       outline: 'none',
-                      width: 160
+                      width: 210,
                     }}
                   />
-                  {divisionSearch && (
-                    <button
-                      onClick={() => setDivisionSearch('')}
-                      style={{ position: 'absolute', right: 6, top: '50%', transform: 'translateY(-50%)', border: 'none', background: 'transparent', cursor: 'pointer', color: '#94a3b8' }}
-                    >
-                      <X size={12} />
-                    </button>
-                  )}
                 </div>
               </div>
-            </div>
 
-            <div className="table-container" style={{ maxHeight: 380, overflowY: 'auto' }}>
-              <table className="custom-table">
-                <thead>
-                  <tr>
-                    <th style={{ width: 40, textAlign: 'center' }}>#</th>
-                    <th>Divisi / Jajaran Direksi</th>
-                    <th>Kategori</th>
-                    <th>Sebaran Lantai</th>
-                    <th>Sedang Aktif</th>
-                    <th>Hari Ini</th>
-                    <th>Total Tamu</th>
-                    <th style={{ textAlign: 'right' }}>Aksi</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredDivisions.length > 0 ? (
-                    filteredDivisions.map((div, idx) => {
-                      const isDirektur = Boolean(div.is_direksi || div.division?.startsWith('Direktur'));
-                      const isPmo = Boolean(div.division?.startsWith('PMO'));
-                      return (
-                        <tr key={idx}>
+              <div className="table-container" style={{ maxHeight: '55vh', overflowY: 'auto', border: '1px solid #e2e8f0', borderRadius: 10 }}>
+                <table className="custom-table">
+                  <thead>
+                    <tr>
+                      <th style={{ width: 42, textAlign: 'center' }}>#</th>
+                      <th>Divisi / Jajaran Direksi</th>
+                      <th>Sebaran Lantai</th>
+                      <th>Sedang Aktif</th>
+                      <th>Hari Ini</th>
+                      <th>Total Tamu</th>
+                      <th style={{ textAlign: 'right' }}>Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredDivisions.length > 0 ? (
+                      filteredDivisions.map((div, idx) => (
+                        <tr key={div.division}>
                           <td style={{ textAlign: 'center', color: '#94a3b8', fontSize: '0.75rem', fontWeight: 600 }}>
                             {idx + 1}
                           </td>
-                          <td>
-                            <div style={{ fontWeight: 600, color: '#0f172a' }}>{div.division}</div>
-                          </td>
-                          <td>
-                            {isDirektur ? (
-                              <span style={{
-                                fontSize: '0.6875rem',
-                                fontWeight: 700,
-                                background: '#faf5ff',
-                                color: '#7c3aed',
-                                border: '1px solid #ddd6fe',
-                                padding: '1px 6px',
-                                borderRadius: 4
-                              }}>
-                                👑 Direksi
-                              </span>
-                            ) : isPmo ? (
-                              <span style={{
-                                fontSize: '0.6875rem',
-                                fontWeight: 700,
-                                background: '#fffbeb',
-                                color: '#b45309',
-                                border: '1px solid #fde68a',
-                                padding: '1px 6px',
-                                borderRadius: 4
-                              }}>
-                                💼 PMO
-                              </span>
-                            ) : (
-                              <span style={{
-                                fontSize: '0.6875rem',
-                                fontWeight: 600,
-                                background: '#f0f9ff',
-                                color: '#0369a1',
-                                border: '1px solid #bae6fd',
-                                padding: '1px 6px',
-                                borderRadius: 4
-                              }}>
-                                🏢 Divisi
-                              </span>
-                            )}
-                          </td>
+                          <td style={{ fontWeight: 600, color: '#0f172a' }}>{div.division}</td>
                           <td>
                             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
                               {div.floors && div.floors.length > 0 ? (
-                                div.floors.map((fl, fIdx) => (
-                                  <span key={fIdx} style={{
+                                div.floors.map((fl) => (
+                                  <span key={fl.floor} style={{
                                     fontSize: '0.6875rem',
                                     fontWeight: 600,
                                     background: '#f1f5f9',
                                     color: '#475569',
                                     padding: '1px 6px',
                                     borderRadius: 4,
-                                    border: '1px solid #cbd5e1'
+                                    border: '1px solid #cbd5e1',
                                   }}>
                                     {fl.floor} ({fl.total})
                                   </span>
@@ -915,10 +1067,10 @@ const AdminDashboard = () => {
                               <span style={{
                                 fontSize: '0.75rem',
                                 fontWeight: 700,
-                                color: '#059669',
-                                background: '#dcfce7',
+                                color: '#047857',
+                                background: '#ecfdf5',
                                 padding: '2px 8px',
-                                borderRadius: 6
+                                borderRadius: 6,
                               }}>
                                 {div.currently_in} Aktif
                               </span>
@@ -926,418 +1078,46 @@ const AdminDashboard = () => {
                               <span style={{ fontSize: '0.75rem', color: '#94a3b8' }}>0</span>
                             )}
                           </td>
-                          <td>
-                            <span style={{ fontSize: '0.8125rem', color: '#475569', fontWeight: div.today > 0 ? 700 : 400 }}>
-                              {div.today || 0}
-                            </span>
+                          <td style={{ fontSize: '0.8125rem', color: '#475569', fontWeight: div.today > 0 ? 700 : 400 }}>
+                            {div.today || 0}
                           </td>
-                          <td>
-                            <span style={{ fontWeight: 700, color: '#0f172a', fontSize: '0.875rem' }}>
-                              {div.total}
-                            </span>
+                          <td style={{ fontWeight: 700, color: '#0f172a', fontSize: '0.875rem' }}>
+                            {div.total}
                           </td>
                           <td style={{ textAlign: 'right' }}>
                             <button
-                              onClick={() => handleCardClick('division', { division: div.division })}
+                              type="button"
+                              onClick={() => {
+                                setDivisionModalOpen(false);
+                                handleCardClick('division', { division: div.division });
+                              }}
                               className="btn btn-secondary btn-sm"
                               style={{ padding: '4px 8px', fontSize: '0.75rem' }}
-                              title={`Lihat rincian tamu ${div.division}`}
                             >
                               <Eye size={13} />
                               <span style={{ marginLeft: 4 }}>Lihat</span>
                             </button>
                           </td>
                         </tr>
-                      );
-                    })
-                  ) : (
-                    <tr>
-                      <td colSpan={8} style={{ textAlign: 'center', padding: '24px', color: '#94a3b8', fontSize: '0.8125rem' }}>
-                        Tidak ditemukan divisi dengan kata kunci "{divisionSearch}"
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* SECTION 2: STATISTIK SECURITY */}
-      <div style={{ marginBottom: 12, display: 'flex', alignItems: 'center', gap: 8 }}>
-        <ShieldCheck size={18} style={{ color: '#059669' }} />
-        <span style={{ fontSize: '0.875rem', fontWeight: 700, textTransform: 'uppercase', color: '#475569', letterSpacing: '0.04em' }}>
-          Monitoring Keamanan (Security Book)
-        </span>
-      </div>
-
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
-        gap: 16,
-        marginBottom: 32
-      }}>
-        <StatCard
-          title="Pengecekan Hari Ini"
-          value={security_stats?.checks_today || 0}
-          icon={ShieldCheck}
-          color="blue"
-          subtext="Total patroli tercatat"
-          onClick={() => handleCardClick('checks_today')}
-        />
-        <StatCard
-          title="Area Sudah Diperiksa"
-          value={security_stats?.checked_areas_count || 0}
-          icon={Building}
-          color="green"
-          subtext={`Dari ${security_stats?.total_areas || 0} area terdaftar`}
-          onClick={() => handleCardClick('checked_areas')}
-        />
-        <StatCard
-          title="Area Belum Diperiksa"
-          value={security_stats?.unchecked_areas_count || 0}
-          icon={AlertTriangle}
-          color="amber"
-          subtext="Perlu pengecekan shift ini"
-          onClick={() => handleCardClick('unchecked_areas')}
-        />
-        <StatCard
-          title="Status Aman (All-time)"
-          value={security_stats?.total_aman || 0}
-          icon={ShieldCheck}
-          color="green"
-          subtext="Inspeksi tanpa temuan masalah"
-          onClick={() => handleCardClick('all_aman')}
-        />
-        <StatCard
-          title="Perlu Perhatian"
-          value={security_stats?.total_perlu_perhatian || 0}
-          icon={AlertTriangle}
-          color="amber"
-          subtext="Temuan non-kritis"
-          onClick={() => handleCardClick('perlu_perhatian')}
-        />
-        <StatCard
-          title="Insiden Keamanan"
-          value={security_stats?.total_insiden || 0}
-          icon={AlertCircle}
-          color="red"
-          subtext="Insiden membutuhkan tindak lanjut"
-          onClick={() => handleCardClick('insiden')}
-        />
-      </div>
-
-      {/* CHARTS GRID */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 360px), 1fr))', gap: 20, marginBottom: 28 }}>
-        {/* Trend 7 Hari (Line Chart) */}
-        <div className="glass-card">
-          <div style={{ marginBottom: 16 }}>
-            <h3 style={{ fontSize: '1rem', fontWeight: 600, color: '#0f172a' }}>
-              Tren Kunjungan Tamu (7 Hari Terakhir)
-            </h3>
-            <p style={{ fontSize: '0.75rem', color: '#64748b' }}>
-              Fluktuasi kedatangan tamu harian ke gedung holding
-            </p>
-          </div>
-          <div style={{ width: '100%', height: 260 }}>
-            <ResponsiveContainer>
-              <LineChart data={guest_stats?.trend || []}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
-                <XAxis dataKey="label" stroke="#94a3b8" fontSize={12} />
-                <YAxis stroke="#94a3b8" fontSize={12} allowDecimals={false} />
-                <Tooltip
-                  contentStyle={{
-                    background: '#ffffff',
-                    border: '1px solid #e2e8f0',
-                    borderRadius: 8,
-                    fontSize: 12,
-                    boxShadow: '0 4px 12px rgba(0,0,0,0.05)'
-                  }}
-                />
-                <Line
-                  type="monotone"
-                  dataKey="count"
-                  name="Jumlah Pengunjung"
-                  stroke="#059669"
-                  strokeWidth={3}
-                  dot={{ r: 4, fill: '#059669', strokeWidth: 2, stroke: '#fff' }}
-                  activeDot={{ r: 6 }}
-                />
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-
-        {/* Security Distribution (Pie Chart) */}
-        <div className="glass-card">
-          <div style={{ marginBottom: 16 }}>
-            <h3 style={{ fontSize: '1rem', fontWeight: 600, color: '#0f172a' }}>
-              Status Keamanan Patroli (All-Time)
-            </h3>
-            <p style={{ fontSize: '0.75rem', color: '#64748b' }}>
-              Komposisi hasil inspeksi area oleh tim security
-            </p>
-          </div>
-          <div className="responsive-pie-wrap">
-            <div className="responsive-pie-chart">
-              <ResponsiveContainer>
-                <PieChart>
-                  <Pie
-                    data={securityPieData}
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={60}
-                    outerRadius={90}
-                    paddingAngle={5}
-                    dataKey="value"
-                  >
-                    {securityPieData.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={SECURITY_PIE_COLORS[index % SECURITY_PIE_COLORS.length]} />
-                    ))}
-                  </Pie>
-                  <Tooltip />
-                </PieChart>
-              </ResponsiveContainer>
-            </div>
-            <div className="responsive-pie-legend">
-              {securityPieData.map((item, idx) => (
-                <div key={item.name} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <div style={{ width: 12, height: 12, borderRadius: 3, background: SECURITY_PIE_COLORS[idx], flexShrink: 0 }} />
-                  <div style={{ fontSize: '0.8125rem' }}>
-                    <div style={{ color: '#64748b' }}>{item.name}</div>
-                    <div style={{ fontWeight: 700, color: '#0f172a' }}>{item.value} Inspeksi</div>
-                  </div>
-                </div>
-              ))}
+                      ))
+                    ) : (
+                      <tr>
+                        <td colSpan={7} style={{ textAlign: 'center', padding: 24, color: '#94a3b8', fontSize: '0.8125rem' }}>
+                          Tidak ditemukan divisi dengan kata kunci "{divisionSearch}"
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
             </div>
           </div>
         </div>
-      </div>
+      )}
 
-      {/* SECONDARY GRIDS (Floor & Division Distribution) */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 360px), 1fr))', gap: 20, marginBottom: 28 }}>
-        {/* Lantai Tujuan (Bar Chart) */}
-        <div className="glass-card">
-          <div style={{ marginBottom: 16 }}>
-            <h3 style={{ fontSize: '1rem', fontWeight: 600, color: '#0f172a' }}>
-              Distribusi Kunjungan Berdasarkan Lantai
-            </h3>
-            <p style={{ fontSize: '0.75rem', color: '#64748b' }}>
-              Konsentrasi area tujuan tamu di gedung holding
-            </p>
-          </div>
-          <div style={{ width: '100%', height: 240 }}>
-            <ResponsiveContainer>
-              <BarChart data={guest_stats?.by_floor || []}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
-                <XAxis dataKey="floor" stroke="#94a3b8" fontSize={12} />
-                <YAxis stroke="#94a3b8" fontSize={12} allowDecimals={false} />
-                <Tooltip />
-                <Bar dataKey="count" name="Jumlah Tamu" fill="#10b981" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-
-        {/* Divisi Tujuan (Bar Chart) */}
-        <div className="glass-card">
-          <div style={{ marginBottom: 16 }}>
-            <h3 style={{ fontSize: '1rem', fontWeight: 600, color: '#0f172a' }}>
-              Divisi Paling Sering Dikunjungi
-            </h3>
-            <p style={{ fontSize: '0.75rem', color: '#64748b' }}>
-              Unit kerja penerima kunjungan terbanyak
-            </p>
-          </div>
-          <div style={{ width: '100%', height: 240 }}>
-            <ResponsiveContainer>
-              <BarChart data={(guest_stats?.by_division || []).slice(0, 5)} layout="vertical">
-                <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
-                <XAxis type="number" stroke="#94a3b8" fontSize={12} allowDecimals={false} />
-                <YAxis
-                  dataKey="division"
-                  type="category"
-                  stroke="#94a3b8"
-                  fontSize={11}
-                  width={150}
-                  tickFormatter={(val) => val.length > 20 ? `${val.substring(0, 18)}...` : val}
-                />
-                <Tooltip />
-                <Bar dataKey="count" name="Jumlah Tamu" fill="#047857" radius={[0, 4, 4, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-      </div>
-
-      {/* RECENT ACTIVITIES (Split Table View) */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 360px), 1fr))', gap: 20 }}>
-        {/* Recent Guests */}
-        <div className="glass-card">
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, marginBottom: 16 }}>
-            <div>
-              <h3 style={{ fontSize: '1rem', fontWeight: 600, color: '#0f172a' }}>
-                Registrasi Tamu Terkini
-              </h3>
-              <p style={{ fontSize: '0.75rem', color: '#64748b' }}>
-                5 data kedatangan tamu & magang terbaru
-              </p>
-            </div>
-            <Link to="/guests" className="btn btn-secondary btn-sm">
-              Semua Tamu
-            </Link>
-          </div>
-          <div className="table-container">
-            <table className="custom-table">
-              <thead>
-                <tr>
-                  <th>Tamu / Kategori</th>
-                  <th>Instansi & Tujuan</th>
-                  <th>No. Kartu</th>
-                  <th>Status</th>
-                  <th>Foto</th>
-                </tr>
-              </thead>
-              <tbody>
-                {recent_guests?.map((g) => (
-                  <tr key={g.id}>
-                    <td>
-                      <div style={{ fontWeight: 600, color: '#0f172a' }}>{g.name}</div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginTop: 2 }}>
-                        <span style={{
-                          fontSize: '0.6875rem',
-                          fontWeight: 600,
-                          padding: '1px 6px',
-                          borderRadius: 4,
-                          background: g.category === 'magang' ? '#f8fafc' : (g.category === 'vendor' ? '#fefce8' : '#f0fdf4'),
-                          color: g.category === 'magang' ? '#475569' : (g.category === 'vendor' ? '#92400e' : '#047857'),
-                          border: `1px solid ${g.category === 'magang' ? '#cbd5e1' : (g.category === 'vendor' ? '#fde68a' : '#bbf7d0')}`
-                        }}>
-                          {g.category === 'magang' ? 'Magang' : (g.category === 'vendor' ? 'Vendor' : 'Tamu')}
-                        </span>
-                      </div>
-                    </td>
-                    <td>
-                      <div style={{ fontSize: '0.8125rem', fontWeight: 500 }}>{g.institution}</div>
-                      <div style={{ fontSize: '0.75rem', color: '#64748b' }}>{g.destination_division}</div>
-                    </td>
-                    <td>
-                      {g.card_number ? (
-                        <span style={{
-                          fontFamily: 'monospace',
-                          fontSize: '0.75rem',
-                          fontWeight: 700,
-                          color: g.category === 'magang' ? '#7e22ce' : '#1d4ed8',
-                          background: g.category === 'magang' ? '#faf5ff' : '#eff6ff',
-                          padding: '2px 6px',
-                          borderRadius: 4,
-                          border: g.category === 'magang' ? '1px solid #d8b4fe' : '1px solid #bfdbfe',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: 3
-                        }}>
-                          {g.category === 'magang' ? <GraduationCap size={11} /> : <CreditCard size={11} />}
-                          <span>{g.category === 'magang' ? `Magang ${g.card_number}` : `Tamu ${g.card_number}`}</span>
-                        </span>
-                      ) : (
-                        <span style={{ color: '#94a3b8', fontSize: '0.75rem' }}>-</span>
-                      )}
-                    </td>
-                    <td>
-                      <StatusBadge status={g.status} />
-                      {g.status === 'Sudah Keluar' && (g.check_out_at || g.updated_at) && (
-                        <div style={{ fontSize: '0.6875rem', color: '#64748b', marginTop: 3, fontWeight: 600 }}>
-                          Keluar: {new Date(g.check_out_at || g.updated_at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })} WIB
-                        </div>
-                      )}
-                      {g.status === 'Sedang Berkunjung' && g.check_in_at && (
-                        <div style={{ fontSize: '0.6875rem', color: '#0284c7', marginTop: 3, fontWeight: 500 }}>
-                          Masuk: {new Date(g.check_in_at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })} WIB
-                        </div>
-                      )}
-                    </td>
-                    <td>
-                      {g.guest_photo_url || g.identity_photo_url ? (
-                        <button
-                          onClick={() => {
-                            setSelectedPhoto(g.guest_photo_url || g.identity_photo_url);
-                            setPhotoTitle(`Foto Tamu: ${g.name} (${g.institution})`);
-                          }}
-                          className="btn btn-secondary btn-sm"
-                          style={{ padding: '3px 8px', fontSize: '0.75rem' }}
-                        >
-                          <Eye size={12} />
-                        </button>
-                      ) : '-'}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        {/* Recent Security Logs */}
-        <div className="glass-card">
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
-            <div>
-              <h3 style={{ fontSize: '1rem', fontWeight: 600, color: '#0f172a' }}>
-                Log Patroli Keamanan Terkini
-              </h3>
-              <p style={{ fontSize: '0.75rem', color: '#64748b' }}>
-                5 riwayat inspeksi ruangan & lantai terbaru
-              </p>
-            </div>
-            <Link to="/security-book" className="btn btn-secondary btn-sm">
-              Security Book
-            </Link>
-          </div>
-          <div className="table-container">
-            <table className="custom-table">
-              <thead>
-                <tr>
-                  <th>Waktu</th>
-                  <th>Area</th>
-                  <th>Status</th>
-                  <th>Foto</th>
-                </tr>
-              </thead>
-              <tbody>
-                {recent_security_logs?.map((l) => (
-                  <tr key={l.id}>
-                    <td style={{ fontSize: '0.8125rem' }}>
-                      {new Date(l.checked_at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}
-                    </td>
-                    <td>{l.area?.name}</td>
-                    <td><StatusBadge status={l.status} /></td>
-                    <td>
-                      {l.photo_url ? (
-                        <button
-                          onClick={() => {
-                            setSelectedPhoto(l.photo_url);
-                            setPhotoTitle(`Inspeksi Area: ${l.area?.name} (${l.status})`);
-                          }}
-                          className="btn btn-secondary btn-sm"
-                          style={{ padding: '3px 8px', fontSize: '0.75rem' }}
-                        >
-                          <Eye size={12} />
-                        </button>
-                      ) : '-'}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-
-      {/* ============================================================== */}
-      {/* INTERACTIVE DRILLDOWN MODAL (KETIKA KOTAK STATISTIK DI-KLIK) */}
-      {/* ============================================================== */}
+      {/* INTERACTIVE DRILLDOWN MODAL */}
       {drilldownModal.isOpen && (
-        <div className="modal-overlay" onClick={() => setDrilldownModal(p => ({ ...p, isOpen: false }))}>
+        <div className="modal-overlay" onClick={() => setDrilldownModal((p) => ({ ...p, isOpen: false }))}>
           <div
             className="modal-box"
             onClick={(e) => e.stopPropagation()}
@@ -1350,10 +1130,9 @@ const AdminDashboard = () => {
               boxShadow: '0 25px 50px -12px rgba(15, 23, 42, 0.25)',
               border: '1px solid #e2e8f0',
               borderRadius: 16,
-              overflow: 'hidden'
+              overflow: 'hidden',
             }}
           >
-            {/* Modal Header */}
             <div className="modal-header" style={{ background: '#f8fafc', padding: '18px 24px', borderBottom: '1px solid #e2e8f0' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                 <div style={{
@@ -1365,7 +1144,7 @@ const AdminDashboard = () => {
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  flexShrink: 0
+                  flexShrink: 0,
                 }}>
                   <BarChart2 size={20} />
                 </div>
@@ -1381,7 +1160,7 @@ const AdminDashboard = () => {
                         fontSize: '0.75rem',
                         fontWeight: 700,
                         padding: '2px 9px',
-                        borderRadius: 12
+                        borderRadius: 12,
                       }}>
                         {drilldownModal.items.length} Data
                       </span>
@@ -1397,7 +1176,7 @@ const AdminDashboard = () => {
                 {drilldownModal.linkTo && (
                   <Link
                     to={drilldownModal.linkTo}
-                    onClick={() => setDrilldownModal(p => ({ ...p, isOpen: false }))}
+                    onClick={() => setDrilldownModal((p) => ({ ...p, isOpen: false }))}
                     className="btn btn-secondary btn-sm"
                     style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.8125rem' }}
                   >
@@ -1407,7 +1186,7 @@ const AdminDashboard = () => {
                 )}
                 <button
                   type="button"
-                  onClick={() => setDrilldownModal(p => ({ ...p, isOpen: false }))}
+                  onClick={() => setDrilldownModal((p) => ({ ...p, isOpen: false }))}
                   className="btn btn-secondary btn-sm"
                   style={{ padding: '6px 10px', borderRadius: 8 }}
                 >
@@ -1416,7 +1195,6 @@ const AdminDashboard = () => {
               </div>
             </div>
 
-            {/* Modal Body */}
             <div className="modal-body" style={{ padding: '20px 24px', overflowY: 'auto', flex: 1 }}>
               {drilldownModal.loading ? (
                 <div style={{ padding: '60px 20px', textAlign: 'center', color: '#64748b' }}>
@@ -1427,7 +1205,6 @@ const AdminDashboard = () => {
                 </div>
               ) : (
                 <>
-                  {/* Search Bar */}
                   <div style={{
                     display: 'flex',
                     alignItems: 'center',
@@ -1438,7 +1215,7 @@ const AdminDashboard = () => {
                     background: '#f8fafc',
                     padding: '12px 16px',
                     borderRadius: 10,
-                    border: '1px solid #e2e8f0'
+                    border: '1px solid #e2e8f0',
                   }}>
                     <div style={{ position: 'relative', flex: '1 1 200px', minWidth: 0 }}>
                       <Search size={16} style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
@@ -1447,7 +1224,7 @@ const AdminDashboard = () => {
                         className="form-input"
                         placeholder="Ketik kata kunci untuk mencari dalam tabel ini..."
                         value={drilldownModal.searchQuery}
-                        onChange={(e) => setDrilldownModal(p => ({ ...p, searchQuery: e.target.value }))}
+                        onChange={(e) => setDrilldownModal((p) => ({ ...p, searchQuery: e.target.value }))}
                         style={{ paddingLeft: 38, background: '#ffffff', fontSize: '0.875rem' }}
                       />
                     </div>
@@ -1463,7 +1240,7 @@ const AdminDashboard = () => {
                       background: '#f8fafc',
                       borderRadius: 12,
                       border: '1px dashed #cbd5e1',
-                      color: '#64748b'
+                      color: '#64748b',
                     }}>
                       <Info size={32} style={{ color: '#94a3b8', margin: '0 auto 10px' }} />
                       <div style={{ fontSize: '1rem', fontWeight: 600, color: '#0f172a', marginBottom: 4 }}>
@@ -1478,7 +1255,6 @@ const AdminDashboard = () => {
                   ) : (
                     <div className="table-container" style={{ maxHeight: '52vh', overflowY: 'auto', border: '1px solid #e2e8f0', borderRadius: 10 }}>
                       <table className="custom-table" style={{ width: '100%', borderCollapse: 'collapse' }}>
-                        {/* 1. GUEST DRILLDOWN TABLE */}
                         {drilldownModal.category === 'guest' && (
                           <>
                             <thead>
@@ -1493,7 +1269,7 @@ const AdminDashboard = () => {
                               </tr>
                             </thead>
                             <tbody>
-                              {filteredDrilldownItems.map(g => (
+                              {filteredDrilldownItems.map((g) => (
                                 <tr key={g.id}>
                                   <td>
                                     {g.guest_photo_url || g.identity_photo_url ? (
@@ -1511,7 +1287,7 @@ const AdminDashboard = () => {
                                           border: '1px solid #e2e8f0',
                                           padding: 0,
                                           cursor: 'pointer',
-                                          display: 'block'
+                                          display: 'block',
                                         }}
                                         title="Klik untuk memperbesar foto tamu"
                                       >
@@ -1533,7 +1309,7 @@ const AdminDashboard = () => {
                                         borderRadius: 4,
                                         background: g.category === 'magang' ? '#f8fafc' : (g.category === 'vendor' ? '#fefce8' : '#f0fdf4'),
                                         color: g.category === 'magang' ? '#475569' : (g.category === 'vendor' ? '#92400e' : '#047857'),
-                                        border: `1px solid ${g.category === 'magang' ? '#cbd5e1' : (g.category === 'vendor' ? '#fde68a' : '#bbf7d0')}`
+                                        border: `1px solid ${g.category === 'magang' ? '#cbd5e1' : (g.category === 'vendor' ? '#fde68a' : '#bbf7d0')}`,
                                       }}>
                                         {g.category === 'magang' ? 'Magang / PKL' : (g.category === 'vendor' ? 'Vendor' : 'Tamu Umum')}
                                       </span>
@@ -1566,7 +1342,7 @@ const AdminDashboard = () => {
                                         border: '1px solid #bfdbfe',
                                         display: 'inline-flex',
                                         alignItems: 'center',
-                                        gap: 4
+                                        gap: 4,
                                       }}>
                                         <CreditCard size={12} />
                                         <span>{g.card_number}</span>
@@ -1581,16 +1357,6 @@ const AdminDashboard = () => {
                                   </td>
                                   <td>
                                     <StatusBadge status={g.status} />
-                                    {g.status === 'Sudah Keluar' && (g.check_out_at || g.updated_at) && (
-                                      <div style={{ fontSize: '0.6875rem', color: '#64748b', marginTop: 3, fontWeight: 600 }}>
-                                        Keluar: {new Date(g.check_out_at || g.updated_at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })} WIB
-                                      </div>
-                                    )}
-                                    {g.status === 'Sedang Berkunjung' && g.check_in_at && (
-                                      <div style={{ fontSize: '0.6875rem', color: '#0284c7', marginTop: 3, fontWeight: 500 }}>
-                                        Masuk: {new Date(g.check_in_at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })} WIB
-                                      </div>
-                                    )}
                                   </td>
                                 </tr>
                               ))}
@@ -1598,73 +1364,6 @@ const AdminDashboard = () => {
                           </>
                         )}
 
-                        {/* 2. INSTITUTION DRILLDOWN TABLE */}
-                        {drilldownModal.category === 'institution' && (
-                          <>
-                            <thead>
-                              <tr>
-                                <th style={{ width: 50 }}>No</th>
-                                <th>Nama Instansi / Universitas / Perusahaan</th>
-                                <th>Total Kunjungan</th>
-                                <th>Kunjungan Magang</th>
-                                <th>Sedang di Gedung</th>
-                                <th>Kunjungan Terakhir</th>
-                              </tr>
-                            </thead>
-                            <tbody>
-                              {filteredDrilldownItems.map((inst, idx) => (
-                                <tr key={inst.institution}>
-                                  <td style={{ fontWeight: 700, color: '#94a3b8' }}>{idx + 1}</td>
-                                  <td>
-                                    <div style={{ fontWeight: 700, color: '#0f172a', fontSize: '0.9375rem' }}>{inst.institution}</div>
-                                  </td>
-                                  <td>
-                                    <span style={{
-                                      background: '#f0fdf4',
-                                      color: '#166534',
-                                      border: '1px solid #bbf7d0',
-                                      fontWeight: 700,
-                                      padding: '3px 10px',
-                                      borderRadius: 8,
-                                      fontSize: '0.8125rem'
-                                    }}>
-                                      {inst.total_visits} Kunjungan
-                                    </span>
-                                  </td>
-                                  <td>
-                                    <span style={{
-                                      background: inst.magang_visits > 0 ? '#faf5ff' : '#f8fafc',
-                                      color: inst.magang_visits > 0 ? '#7c3aed' : '#94a3b8',
-                                      fontWeight: 600,
-                                      padding: '2px 8px',
-                                      borderRadius: 6,
-                                      fontSize: '0.8125rem'
-                                    }}>
-                                      {inst.magang_visits || 0} Magang
-                                    </span>
-                                  </td>
-                                  <td>
-                                    <span style={{
-                                      background: inst.currently_in > 0 ? '#ecfdf5' : '#f8fafc',
-                                      color: inst.currently_in > 0 ? '#059669' : '#94a3b8',
-                                      fontWeight: 700,
-                                      padding: '2px 8px',
-                                      borderRadius: 6,
-                                      fontSize: '0.8125rem'
-                                    }}>
-                                      {inst.currently_in || 0} Sedang Aktif
-                                    </span>
-                                  </td>
-                                  <td style={{ fontSize: '0.8125rem', color: '#64748b' }}>
-                                    {inst.last_visit ? new Date(inst.last_visit).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : '-'}
-                                  </td>
-                                </tr>
-                              ))}
-                            </tbody>
-                          </>
-                        )}
-
-                        {/* 3. SECURITY PATROL LOGS DRILLDOWN TABLE */}
                         {drilldownModal.category === 'security' && (
                           <>
                             <thead>
@@ -1674,11 +1373,11 @@ const AdminDashboard = () => {
                                 <th>Petugas Security</th>
                                 <th>Waktu Patroli</th>
                                 <th>Status Kondisi</th>
-                                <th>Deskripsi / Temuan Masalah</th>
+                                <th>Deskripsi / Temuan</th>
                               </tr>
                             </thead>
                             <tbody>
-                              {filteredDrilldownItems.map(l => (
+                              {filteredDrilldownItems.map((l) => (
                                 <tr key={l.id}>
                                   <td>
                                     {l.photo_url ? (
@@ -1688,17 +1387,7 @@ const AdminDashboard = () => {
                                           setSelectedPhoto(l.photo_url);
                                           setPhotoTitle(`Inspeksi Area: ${l.area?.name} (${l.status})`);
                                         }}
-                                        style={{
-                                          width: 38,
-                                          height: 38,
-                                          borderRadius: 8,
-                                          overflow: 'hidden',
-                                          border: '1px solid #e2e8f0',
-                                          padding: 0,
-                                          cursor: 'pointer',
-                                          display: 'block'
-                                        }}
-                                        title="Klik untuk memperbesar foto inspeksi"
+                                        style={{ width: 38, height: 38, borderRadius: 8, overflow: 'hidden', border: '1px solid #e2e8f0', padding: 0, cursor: 'pointer', display: 'block' }}
                                       >
                                         <img src={l.photo_url} alt={l.area?.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                                       </button>
@@ -1712,28 +1401,19 @@ const AdminDashboard = () => {
                                     <div style={{ fontWeight: 700, color: '#0f172a' }}>{l.area?.name}</div>
                                     <div style={{ fontSize: '0.75rem', color: '#059669', fontWeight: 600 }}>{l.area?.floor}</div>
                                   </td>
-                                  <td>
-                                    <div style={{ fontWeight: 600, color: '#1e293b' }}>{l.security?.name || '-'}</div>
-                                    <div style={{ fontSize: '0.75rem', color: '#64748b' }}>Petugas Patroli</div>
-                                  </td>
+                                  <td style={{ fontWeight: 600, color: '#1e293b' }}>{l.security?.name || '-'}</td>
                                   <td style={{ fontSize: '0.8125rem', color: '#64748b', whiteSpace: 'nowrap' }}>
                                     <div>{new Date(l.checked_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}</div>
                                     <div style={{ fontWeight: 600, color: '#0f172a' }}>{new Date(l.checked_at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })} WIB</div>
                                   </td>
-                                  <td>
-                                    <StatusBadge status={l.status} />
-                                  </td>
-                                  <td>
-                                    <div style={{ fontSize: '0.8125rem', color: '#1e293b' }}>{l.description}</div>
-                                    {l.notes && <div style={{ fontSize: '0.75rem', color: '#64748b', fontStyle: 'italic', marginTop: 2 }}>Catatan: {l.notes}</div>}
-                                  </td>
+                                  <td><StatusBadge status={l.status} /></td>
+                                  <td style={{ fontSize: '0.8125rem', color: '#1e293b' }}>{l.description}</td>
                                 </tr>
                               ))}
                             </tbody>
                           </>
                         )}
 
-                        {/* 4. AREA SUDAH DIPERIKSA HARI INI */}
                         {drilldownModal.category === 'area_checked' && (
                           <>
                             <thead>
@@ -1747,7 +1427,7 @@ const AdminDashboard = () => {
                               </tr>
                             </thead>
                             <tbody>
-                              {filteredDrilldownItems.map(a => (
+                              {filteredDrilldownItems.map((a) => (
                                 <tr key={a.id}>
                                   <td>
                                     {a.photo_url ? (
@@ -1757,17 +1437,7 @@ const AdminDashboard = () => {
                                           setSelectedPhoto(a.photo_url);
                                           setPhotoTitle(`Inspeksi Area: ${a.name} (${a.latest_status})`);
                                         }}
-                                        style={{
-                                          width: 38,
-                                          height: 38,
-                                          borderRadius: 8,
-                                          overflow: 'hidden',
-                                          border: '1px solid #e2e8f0',
-                                          padding: 0,
-                                          cursor: 'pointer',
-                                          display: 'block'
-                                        }}
-                                        title="Klik untuk memperbesar foto inspeksi"
+                                        style={{ width: 38, height: 38, borderRadius: 8, overflow: 'hidden', border: '1px solid #e2e8f0', padding: 0, cursor: 'pointer', display: 'block' }}
                                       >
                                         <img src={a.photo_url} alt={a.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                                       </button>
@@ -1781,17 +1451,11 @@ const AdminDashboard = () => {
                                     <div style={{ fontWeight: 700, color: '#0f172a' }}>{a.name}</div>
                                     <div style={{ fontSize: '0.75rem', color: '#64748b' }}>{a.description}</div>
                                   </td>
-                                  <td>
-                                    <span style={{ fontWeight: 600, color: '#059669', fontSize: '0.8125rem' }}>{a.floor}</span>
-                                  </td>
-                                  <td>
-                                    <StatusBadge status={a.latest_status} />
-                                  </td>
-                                  <td style={{ fontWeight: 600, color: '#1e293b' }}>
-                                    {a.security_name}
-                                  </td>
+                                  <td style={{ fontWeight: 600, color: '#059669', fontSize: '0.8125rem' }}>{a.floor}</td>
+                                  <td><StatusBadge status={a.latest_status} /></td>
+                                  <td style={{ fontWeight: 600, color: '#1e293b' }}>{a.security_name}</td>
                                   <td style={{ fontSize: '0.8125rem', color: '#64748b' }}>
-                                    {a.checked_at ? new Date(a.checked_at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + ' WIB' : '-'}
+                                    {a.checked_at ? `${new Date(a.checked_at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })} WIB` : '-'}
                                   </td>
                                 </tr>
                               ))}
@@ -1799,7 +1463,6 @@ const AdminDashboard = () => {
                           </>
                         )}
 
-                        {/* 5. AREA BELUM DIPERIKSA HARI INI */}
                         {drilldownModal.category === 'area_unchecked' && (
                           <>
                             <thead>
@@ -1816,15 +1479,9 @@ const AdminDashboard = () => {
                               {filteredDrilldownItems.map((a, idx) => (
                                 <tr key={a.id}>
                                   <td style={{ fontWeight: 700, color: '#94a3b8' }}>{idx + 1}</td>
-                                  <td>
-                                    <div style={{ fontWeight: 700, color: '#0f172a' }}>{a.name}</div>
-                                  </td>
-                                  <td>
-                                    <span style={{ fontWeight: 600, color: '#059669', fontSize: '0.8125rem' }}>{a.floor}</span>
-                                  </td>
-                                  <td style={{ fontSize: '0.8125rem', color: '#64748b' }}>
-                                    {a.description || '-'}
-                                  </td>
+                                  <td style={{ fontWeight: 700, color: '#0f172a' }}>{a.name}</td>
+                                  <td style={{ fontWeight: 600, color: '#059669', fontSize: '0.8125rem' }}>{a.floor}</td>
+                                  <td style={{ fontSize: '0.8125rem', color: '#64748b' }}>{a.description || '-'}</td>
                                   <td>
                                     <span style={{
                                       background: '#fffbeb',
@@ -1834,11 +1491,8 @@ const AdminDashboard = () => {
                                       fontSize: '0.75rem',
                                       padding: '3px 8px',
                                       borderRadius: 6,
-                                      display: 'inline-flex',
-                                      alignItems: 'center',
-                                      gap: 4
                                     }}>
-                                      ⚠️ Belum Diperiksa
+                                      Belum Diperiksa
                                     </span>
                                   </td>
                                   <td>
@@ -1863,25 +1517,14 @@ const AdminDashboard = () => {
               )}
             </div>
 
-            {/* Modal Footer */}
             <div className="modal-footer" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 24px', background: '#f8fafc', borderTop: '1px solid #e2e8f0' }}>
               <span style={{ fontSize: '0.8125rem', color: '#64748b' }}>
-                💡 Klik foto untuk melihat dokumen identitas atau foto patroli dalam ukuran besar.
+                Klik foto untuk melihat dokumentasi dalam ukuran besar.
               </span>
               <div style={{ display: 'flex', gap: 10 }}>
-                {drilldownModal.title === 'Gagal Memuat Data' && (
-                  <button
-                    type="button"
-                    onClick={() => handleCardClick(drilldownModal.type)}
-                    className="btn btn-secondary"
-                    style={{ borderColor: '#fca5a5', color: '#dc2626' }}
-                  >
-                    Coba Lagi
-                  </button>
-                )}
                 <button
                   type="button"
-                  onClick={() => setDrilldownModal(p => ({ ...p, isOpen: false }))}
+                  onClick={() => setDrilldownModal((p) => ({ ...p, isOpen: false }))}
                   className="btn btn-secondary"
                 >
                   Tutup
@@ -1889,7 +1532,7 @@ const AdminDashboard = () => {
                 {drilldownModal.linkTo && (
                   <Link
                     to={drilldownModal.linkTo}
-                    onClick={() => setDrilldownModal(p => ({ ...p, isOpen: false }))}
+                    onClick={() => setDrilldownModal((p) => ({ ...p, isOpen: false }))}
                     className="btn btn-primary"
                     style={{ display: 'flex', alignItems: 'center', gap: 6 }}
                   >
