@@ -1014,17 +1014,6 @@ const GuestList = () => {
                           <span>Check-Out</span>
                         </button>
                       )}
-
-                      {isAdmin && (
-                        <button
-                          onClick={() => handleOpenAction('delete', g)}
-                          className="btn btn-secondary btn-sm"
-                          style={{ padding: '5px 8px', color: '#dc2626' }}
-                          title="Hapus Data Tamu"
-                        >
-                          <Trash2 size={13} />
-                        </button>
-                      )}
                     </div>
                   </td>
                 </tr>
