@@ -38,7 +38,7 @@ const GuestList = () => {
   const [guests, setGuests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState('');
-  const [pagination, setPagination] = useState({ current_page: 1, last_page: 1, total: 0 });
+  const [pagination, setPagination] = useState({ current_page: 1, last_page: 1, total: 0, from: 0, to: 0 });
 
   // Filters initialized from URL query params (if any)
   const [search, setSearch] = useState(() => searchParams.get('search') || '');
@@ -165,6 +165,7 @@ const GuestList = () => {
       }
       const params = {
         page,
+        per_page: 10,
         search: search || undefined,
         status: status !== 'all' ? status : undefined,
         category: category !== 'all' ? category : undefined,
@@ -174,11 +175,14 @@ const GuestList = () => {
         ...(silent ? { _ts: Date.now() } : {}),
       };
       const res = await api.get('/guests', { params });
-      setGuests(res.data.data || []);
+      const rows = res.data.data || [];
+      setGuests(rows);
       setPagination({
         current_page: res.data.current_page || 1,
         last_page: res.data.last_page || 1,
-        total: res.data.total || 0,
+        total: res.data.total ?? rows.length,
+        from: res.data.from ?? (rows.length > 0 ? 1 : 0),
+        to: res.data.to ?? rows.length,
       });
     } catch (err) {
       console.error("Gagal memuat daftar tamu:", err);
@@ -363,7 +367,11 @@ const GuestList = () => {
       if (selectedGuest && selectedGuest.id === guest.id) {
         handleViewDetail(guest.id);
       }
-      fetchGuests(pagination.current_page);
+      const nextPage =
+        type === 'delete' && guests.length <= 1 && pagination.current_page > 1
+          ? pagination.current_page - 1
+          : pagination.current_page;
+      fetchGuests(nextPage);
       fetchActiveCards();
       notifyLiveDataChange('guests');
     } catch (err) {
@@ -830,6 +838,103 @@ const GuestList = () => {
           </tbody>
         </table>
       </div>
+
+      {/* Pagination Bar (10 data per halaman) */}
+      {!errorMessage && pagination.total > 0 && (
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: 12,
+            marginTop: 16,
+            padding: '12px 16px',
+            background: '#ffffff',
+            border: '1px solid #e2e8f0',
+            borderRadius: 10,
+            fontSize: '0.8125rem',
+            color: '#64748b',
+          }}
+        >
+          <div>
+            Menampilkan <strong>{pagination.from}</strong>–<strong>{pagination.to}</strong> dari{' '}
+            <strong>{pagination.total}</strong> data (Halaman{' '}
+            <strong>{pagination.current_page}</strong> dari <strong>{pagination.last_page}</strong>)
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              onClick={() => fetchGuests(Math.max(1, pagination.current_page - 1))}
+              disabled={pagination.current_page <= 1 || loading}
+              className="btn btn-secondary btn-sm"
+              style={{
+                opacity: pagination.current_page <= 1 || loading ? 0.5 : 1,
+                cursor: pagination.current_page <= 1 || loading ? 'not-allowed' : 'pointer',
+              }}
+            >
+              Sebelumnya
+            </button>
+
+            {(() => {
+              const totalPages = Math.max(1, pagination.last_page || 1);
+              const current = pagination.current_page || 1;
+              const pageNumbers = [];
+
+              for (let p = 1; p <= totalPages; p += 1) {
+                if (
+                  p === 1 ||
+                  p === totalPages ||
+                  (p >= current - 1 && p <= current + 1)
+                ) {
+                  pageNumbers.push(p);
+                } else if (
+                  pageNumbers[pageNumbers.length - 1] !== '...'
+                ) {
+                  pageNumbers.push('...');
+                }
+              }
+
+              return pageNumbers.map((item, idx) =>
+                item === '...' ? (
+                  <span key={`ellipsis-${idx}`} style={{ padding: '0 4px', color: '#94a3b8' }}>
+                    ...
+                  </span>
+                ) : (
+                  <button
+                    key={item}
+                    type="button"
+                    onClick={() => item !== current && fetchGuests(item)}
+                    disabled={loading}
+                    className={`btn btn-sm ${item === current ? 'btn-primary' : 'btn-secondary'}`}
+                    style={{
+                      minWidth: 34,
+                      justifyContent: 'center',
+                      fontWeight: item === current ? 700 : 500,
+                    }}
+                  >
+                    {item}
+                  </button>
+                )
+              );
+            })()}
+
+            <button
+              type="button"
+              onClick={() => fetchGuests(Math.min(pagination.last_page, pagination.current_page + 1))}
+              disabled={pagination.current_page >= pagination.last_page || loading}
+              className="btn btn-secondary btn-sm"
+              style={{
+                opacity: pagination.current_page >= pagination.last_page || loading ? 0.5 : 1,
+                cursor: pagination.current_page >= pagination.last_page || loading ? 'not-allowed' : 'pointer',
+              }}
+            >
+              Next
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* GUEST DETAIL MODAL */}
       {selectedGuest && (
