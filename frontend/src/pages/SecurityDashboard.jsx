@@ -801,9 +801,9 @@ const SecurityDashboard = () => {
                     <stop offset="95%" stopColor="#10b981" stopOpacity={0.02} />
                   </linearGradient>
                 </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
-                <XAxis dataKey="label" stroke="#94a3b8" fontSize={11} axisLine={false} tickLine={false} />
-                <YAxis stroke="#94a3b8" fontSize={11} allowDecimals={false} axisLine={false} tickLine={false} />
+                <CartesianGrid stroke="#e2e8f0" strokeOpacity={0.9} />
+                <XAxis dataKey="label" stroke="#64748b" fontSize={11} axisLine={{ stroke: '#e2e8f0' }} tickLine={{ stroke: '#cbd5e1' }} />
+                <YAxis stroke="#64748b" fontSize={11} allowDecimals={false} axisLine={{ stroke: '#e2e8f0' }} tickLine={false} />
                 <Tooltip
                   formatter={(val) => [`${val} kunjungan`, 'Total']}
                   contentStyle={{
