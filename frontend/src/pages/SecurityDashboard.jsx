@@ -6,6 +6,7 @@ import StatusBadge from '../components/StatusBadge';
 import ImageModal from '../components/ImageModal';
 import VendorItemsSelect from '../components/VendorItemsSelect';
 import DashboardPeriodFilter, { parseDashboardFilter } from '../components/DashboardPeriodFilter';
+import DashboardDrilldownModal from '../components/DashboardDrilldownModal';
 import { loadGuestDocumentForPreview } from '../utils/documentHelper';
 import {
   ResponsiveContainer,
@@ -100,30 +101,33 @@ const SecurityDashboard = () => {
 
   // Visual filter states matching Security Dashboard layout
   const [periodFilter, setPeriodFilter] = useState('month'); // 'today' | 'week' | 'month' | 'all' | 'custom:YYYY-MM'
-  const [periodLoading, setPeriodLoading] = useState(false);
   const [trendMode, setTrendMode] = useState('daily'); // 'daily' | 'weekly' | 'monthly'
+
+  // Interactive Drilldown Modal state (so every card, bar, slice, and tile shows exact matching records)
+  const [drilldownModal, setDrilldownModal] = useState({
+    isOpen: false,
+    loading: false,
+    type: '',
+    title: '',
+    subtitle: '',
+    category: '',
+    linkTo: '',
+    items: [],
+    searchQuery: '',
+  });
 
   // Quick checkout modal state
   const [checkingOutGuest, setCheckingOutGuest] = useState(null);
   const [checkoutItemsBroughtOut, setCheckoutItemsBroughtOut] = useState('');
 
-  const fetchDashboard = async ({ silent = false, targetFilter = periodFilter } = {}) => {
+  const fetchDashboard = async ({ silent = false } = {}) => {
     try {
       if (!silent) {
-        if (!data) {
-          setLoading(true);
-        } else {
-          setPeriodLoading(true);
-        }
+        setLoading(true);
         setErrorMessage('');
       }
-      const { period, month } = parseDashboardFilter(targetFilter);
       const res = await api.get('/dashboard', {
-        params: {
-          period,
-          month,
-          ...(silent ? { _ts: Date.now() } : {}),
-        },
+        params: silent ? { _ts: Date.now() } : undefined,
         timeout: 30000,
       });
       setData(res.data);
@@ -139,22 +143,60 @@ const SecurityDashboard = () => {
     } finally {
       if (!silent) {
         setLoading(false);
-        setPeriodLoading(false);
       }
     }
   };
 
   useEffect(() => {
-    fetchDashboard({ targetFilter: periodFilter });
-  }, [periodFilter]);
+    fetchDashboard();
+  }, []);
 
   useAutoRefresh(
-    () => fetchDashboard({ silent: true, targetFilter: periodFilter }),
+    () => fetchDashboard({ silent: true }),
     {
       intervalMs: 3000,
-      enabled: !verifyingGuest && !checkingOutGuest && !selectedPhoto,
+      enabled: !verifyingGuest && !checkingOutGuest && !selectedPhoto && !drilldownModal.isOpen,
     }
   );
+
+  const handleOpenDrilldown = async (type, extraParams = {}) => {
+    setDrilldownModal({
+      isOpen: true,
+      loading: true,
+      type,
+      title: 'Memuat Rincian Data...',
+      subtitle: 'Mengambil data terbaru dari server...',
+      category: '',
+      linkTo: '',
+      items: [],
+      searchQuery: '',
+    });
+
+    try {
+      const res = await api.get('/dashboard/drilldown', {
+        params: { type, ...extraParams },
+        timeout: 30000,
+      });
+      setDrilldownModal({
+        isOpen: true,
+        loading: false,
+        type: res.data.type,
+        title: res.data.title,
+        subtitle: res.data.subtitle,
+        category: res.data.category,
+        linkTo: res.data.link_to || res.data.linkTo || '',
+        items: res.data.items || [],
+        searchQuery: '',
+      });
+    } catch (err) {
+      setDrilldownModal((prev) => ({
+        ...prev,
+        loading: false,
+        title: 'Gagal Memuat Data',
+        subtitle: err.response?.data?.message || 'Terjadi kendala saat mengambil rincian data.',
+      }));
+    }
+  };
 
   const handleOpenVerifyModal = (guest) => {
     setVerifyingGuest(guest);
@@ -262,7 +304,7 @@ const SecurityDashboard = () => {
   const statusMap = guest_stats?.by_status || {};
   const waitingCount = Number(statusMap['Menunggu Verifikasi'] || 0);
   const availableMonths = guest_stats?.available_months || [];
-  const periodSummary = guest_stats?.period_summary;
+  const periodSummary = guest_stats?.period_summaries?.[periodFilter] || guest_stats?.period_summary;
   const periodStatusMap = periodSummary?.by_status || statusMap;
   const visitingCount = Number(periodStatusMap['Sedang Berkunjung'] || 0);
   const periodWaitingCount = Number(periodStatusMap['Menunggu Verifikasi'] || 0);
@@ -280,37 +322,58 @@ const SecurityDashboard = () => {
       ? (availableMonths.find((m) => `custom:${m.value}` === periodFilter)?.label || periodFilter.slice(7))
       : periodLabels[periodFilter] || 'Bulan Ini');
 
-  // 1. Donut Chart data (Distribusi Tamu)
+  // 1. Donut Chart data (Distribusi Tamu - instant lookup from periodSummary)
   const catTamu = Number(periodSummary?.tamu ?? guest_stats?.by_category?.tamu ?? 0);
   const catMagang = Number(periodSummary?.magang ?? guest_stats?.by_category?.magang ?? 0);
   const catVendor = Number(periodSummary?.vendor ?? guest_stats?.by_category?.vendor ?? 0);
   const catTotal = catTamu + catMagang + catVendor;
 
   const pieSlices = [
-    { name: 'Tamu Umum', value: catTamu, color: '#047857' },
-    { name: 'Tamu Magang', value: catMagang, color: '#6ee7b7' },
-    { name: 'Tamu Vendor', value: catVendor, color: '#a7f3d0' },
+    { key: 'tamu', name: 'Tamu Umum', value: catTamu, color: '#047857' },
+    { key: 'magang', name: 'Tamu Magang', value: catMagang, color: '#6ee7b7' },
+    { key: 'vendor', name: 'Tamu Vendor', value: catVendor, color: '#a7f3d0' },
   ];
   const hasPieData = catTotal > 0;
-  const chartPieData = hasPieData ? pieSlices.filter((s) => s.value > 0) : [{ name: 'Kosong', value: 1, color: '#e2e8f0' }];
+  const chartPieData = hasPieData ? pieSlices.filter((s) => s.value > 0) : [{ key: 'empty', name: 'Kosong', value: 1, color: '#e2e8f0' }];
 
-  // 2. Operational Status Horizontal Bars (reflects selected month / all time + live active counts)
+  // 2. Operational Status Horizontal Bars (all counts strictly match the active period!)
+  const activePeriodQuery = parseDashboardFilter(periodFilter);
   const securityStatusBars = [
-    { name: 'Sedang Berkunjung', count: visitingCount, to: '/guests?status=Sedang+Berkunjung' },
-    { name: 'Menunggu Verifikasi', count: periodWaitingCount, to: '/guests?status=Menunggu+Verifikasi' },
-    { name: 'Sudah Keluar', count: checkedOutCount, to: '/guests?status=Sudah+Keluar' },
-    { name: 'Tamu Vendor Aktif', count: Number(guest_stats?.vendor_currently_in || 0), to: '/guests?category=vendor&status=Sedang+Berkunjung' },
-    { name: 'Anak Magang Aktif', count: Number(guest_stats?.magang_currently_in || 0), to: '/guests?category=magang&status=Sedang+Berkunjung' },
+    {
+      name: 'Sedang Berkunjung',
+      count: visitingCount,
+      onClick: () => handleOpenDrilldown('guest_filter', { ...activePeriodQuery, status: 'Sedang Berkunjung' }),
+    },
+    {
+      name: 'Menunggu Verifikasi',
+      count: periodWaitingCount,
+      onClick: () => handleOpenDrilldown('guest_filter', { ...activePeriodQuery, status: 'Menunggu Verifikasi' }),
+    },
+    {
+      name: 'Sudah Keluar',
+      count: checkedOutCount,
+      onClick: () => handleOpenDrilldown('guest_filter', { ...activePeriodQuery, status: 'Sudah Keluar' }),
+    },
+    {
+      name: 'Tamu Vendor Aktif',
+      count: Number(periodSummary?.vendor_active ?? guest_stats?.vendor_currently_in ?? 0),
+      onClick: () => handleOpenDrilldown('guest_filter', { ...activePeriodQuery, category: 'vendor', status: 'Sedang Berkunjung' }),
+    },
+    {
+      name: 'Anak Magang Aktif',
+      count: Number(periodSummary?.magang_active ?? guest_stats?.magang_currently_in ?? 0),
+      onClick: () => handleOpenDrilldown('guest_filter', { ...activePeriodQuery, category: 'magang', status: 'Sedang Berkunjung' }),
+    },
   ];
   const maxStatusBarCount = Math.max(1, ...securityStatusBars.map((s) => s.count));
 
-  // 3. Floor Bar Chart data (reflects selected month / all time)
+  // 3. Floor Bar Chart data (reflects selected month / all time including Belum Ditentukan)
   const floorBars = (periodSummary?.by_floor || guest_stats?.by_floor || [])
     .filter((f) => f.floor && f.floor !== '-')
     .slice(0, 4)
     .map((f) => ({
       rawFloor: f.floor,
-      name: f.floor.replace('Lantai Penempatan', 'Penempatan'),
+      name: f.floor === 'Belum Ditentukan' ? 'Menunggu Lt.' : f.floor.replace('Lantai Penempatan', 'Penempatan'),
       count: Number(f.count || 0),
     }));
 
@@ -338,25 +401,25 @@ const SecurityDashboard = () => {
       icon: Users,
       accent: '#047857',
       bg: '#ecfdf5',
-      to: '/guests',
+      onClick: () => handleOpenDrilldown('period_guests', activePeriodQuery),
     },
     {
-      title: 'Menunggu Verifikasi',
+      title: 'Antrean Verifikasi',
       value: waitingCount,
-      sub: 'Perlu verifikasi Pos Lt. 11',
+      sub: `Bulan ini: ${guest_stats?.period_summaries?.month?.by_status?.['Menunggu Verifikasi'] || 0} • Semua antrean: ${waitingCount}`,
       icon: Clock,
       accent: '#059669',
       bg: '#ecfdf5',
-      to: '/guests?status=Menunggu+Verifikasi',
+      onClick: () => handleOpenDrilldown('waiting_guests'),
     },
     {
       title: 'Sedang di Gedung',
       value: guest_stats?.currently_in || 0,
-      sub: `${guest_stats?.vendor_currently_in || 0} vendor aktif di area`,
+      sub: `${guest_stats?.vendor_currently_in || 0} vendor • ${guest_stats?.magang_currently_in || 0} magang aktif`,
       icon: Building2,
       accent: '#047857',
       bg: '#ecfdf5',
-      to: '/guests?status=Sedang+Berkunjung',
+      onClick: () => handleOpenDrilldown('currently_in'),
     },
     {
       title: 'Patroli Area Hari Ini',
@@ -365,7 +428,7 @@ const SecurityDashboard = () => {
       icon: ShieldCheck,
       accent: '#059669',
       bg: '#ecfdf5',
-      to: '/security-book',
+      onClick: () => handleOpenDrilldown('checks_today'),
     },
   ];
 
@@ -396,7 +459,6 @@ const SecurityDashboard = () => {
             thisMonthCount={guest_stats?.this_month || 0}
             allTimeCount={guest_stats?.total_all || 0}
             availableMonths={availableMonths}
-            isFetching={periodLoading}
           />
 
           <Link to="/security-book" className="btn btn-primary btn-sm" style={{ padding: '9px 14px' }}>
@@ -419,7 +481,7 @@ const SecurityDashboard = () => {
             <button
               key={card.title}
               type="button"
-              onClick={() => navigate(card.to)}
+              onClick={card.onClick}
               className="glass-card"
               style={{
                 padding: '18px 20px',
@@ -518,6 +580,15 @@ const SecurityDashboard = () => {
                     paddingAngle={hasPieData ? 3 : 0}
                     dataKey="value"
                     stroke="none"
+                    style={{ cursor: hasPieData ? 'pointer' : 'default' }}
+                    onClick={(entry) => {
+                      if (hasPieData && entry?.key && entry.key !== 'empty') {
+                        handleOpenDrilldown('guest_filter', {
+                          ...activePeriodQuery,
+                          category: entry.key,
+                        });
+                      }
+                    }}
                   >
                     {chartPieData.map((entry, idx) => (
                       <Cell key={`slice-${idx}`} fill={entry.color} />
@@ -546,7 +617,29 @@ const SecurityDashboard = () => {
               {pieSlices.map((slice) => {
                 const pct = catTotal > 0 ? ((slice.value / catTotal) * 100).toFixed(1).replace('.', ',') : '0,0';
                 return (
-                  <div key={slice.name} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, fontSize: '0.8125rem' }}>
+                  <button
+                    key={slice.name}
+                    type="button"
+                    onClick={() =>
+                      handleOpenDrilldown('guest_filter', {
+                        ...activePeriodQuery,
+                        category: slice.key,
+                      })
+                    }
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 8,
+                      fontSize: '0.8125rem',
+                      border: 'none',
+                      background: 'transparent',
+                      padding: '2px 0',
+                      cursor: 'pointer',
+                      width: '100%',
+                    }}
+                    title={`Lihat daftar ${slice.name}`}
+                  >
                     <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
                       <span style={{ width: 9, height: 9, borderRadius: '50%', background: slice.color, flexShrink: 0 }} />
                       <span style={{ color: '#334155', fontWeight: 500 }}>{slice.name}</span>
@@ -554,7 +647,7 @@ const SecurityDashboard = () => {
                     <span style={{ fontWeight: 700, color: '#0f172a', whiteSpace: 'nowrap' }}>
                       {pct}%
                     </span>
-                  </div>
+                  </button>
                 );
               })}
             </div>
@@ -570,10 +663,9 @@ const SecurityDashboard = () => {
                 Status Kunjungan
               </h2>
             </div>
-            <Link to="/guests" style={{ fontSize: '0.75rem', fontWeight: 600, color: '#047857', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-              <span>Lihat Detail</span>
-              <ArrowRight size={13} />
-            </Link>
+            <span style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 500 }}>
+              {activePeriodLabel}
+            </span>
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
@@ -584,7 +676,7 @@ const SecurityDashboard = () => {
                 <button
                   key={item.name}
                   type="button"
-                  onClick={() => navigate(item.to)}
+                  onClick={item.onClick}
                   style={{
                     display: 'flex',
                     flexDirection: 'column',
@@ -662,7 +754,7 @@ const SecurityDashboard = () => {
                     style={{ cursor: 'pointer' }}
                     onClick={(entry) => {
                       if (entry?.rawFloor) {
-                        navigate(`/guests?floor=${encodeURIComponent(entry.rawFloor)}`);
+                        handleOpenDrilldown('floor', { floor: entry.rawFloor, ...activePeriodQuery });
                       }
                     }}
                   >
@@ -701,18 +793,23 @@ const SecurityDashboard = () => {
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 10, flex: 1, alignItems: 'stretch' }}>
-            <div style={{
-              background: '#ecfdf5',
-              border: '1px solid #bbf7d0',
-              borderRadius: 10,
-              padding: '14px 8px',
-              textAlign: 'center',
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 6,
-            }}>
+            <button
+              type="button"
+              onClick={() => handleOpenDrilldown('checked_areas')}
+              style={{
+                background: '#ecfdf5',
+                border: '1px solid #bbf7d0',
+                borderRadius: 10,
+                padding: '14px 8px',
+                textAlign: 'center',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 6,
+                cursor: 'pointer',
+              }}
+            >
               <div style={{ width: 28, height: 28, borderRadius: '50%', background: '#047857', color: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 <CheckCircle2 size={16} />
               </div>
@@ -725,10 +822,11 @@ const SecurityDashboard = () => {
               <div style={{ fontSize: '0.6875rem', color: '#047857', fontWeight: 600 }}>
                 Area hari ini
               </div>
-            </div>
+            </button>
 
-            <Link
-              to="/security-book"
+            <button
+              type="button"
+              onClick={() => handleOpenDrilldown('active_sessions')}
               style={{
                 background: '#fffbeb',
                 border: '1px solid #fde68a',
@@ -740,6 +838,7 @@ const SecurityDashboard = () => {
                 alignItems: 'center',
                 justifyContent: 'center',
                 gap: 6,
+                cursor: 'pointer',
               }}
             >
               <div style={{ width: 28, height: 28, borderRadius: '50%', background: '#fef3c7', color: '#b45309', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -754,20 +853,25 @@ const SecurityDashboard = () => {
               <div style={{ fontSize: '0.6875rem', color: '#b45309', fontWeight: 600 }}>
                 Sesi patroli aktif
               </div>
-            </Link>
+            </button>
 
-            <div style={{
-              background: '#f8fafc',
-              border: '1px solid #e2e8f0',
-              borderRadius: 10,
-              padding: '14px 8px',
-              textAlign: 'center',
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 6,
-            }}>
+            <button
+              type="button"
+              onClick={() => handleOpenDrilldown('unchecked_areas')}
+              style={{
+                background: '#f8fafc',
+                border: '1px solid #e2e8f0',
+                borderRadius: 10,
+                padding: '14px 8px',
+                textAlign: 'center',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 6,
+                cursor: 'pointer',
+              }}
+            >
               <div style={{ width: 28, height: 28, borderRadius: '50%', background: '#e2e8f0', color: '#334155', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 <X size={16} />
               </div>
@@ -780,7 +884,7 @@ const SecurityDashboard = () => {
               <div style={{ fontSize: '0.6875rem', color: '#64748b', fontWeight: 600 }}>
                 Sisa area
               </div>
-            </div>
+            </button>
           </div>
 
           <div style={{ paddingTop: 2 }}>
@@ -908,10 +1012,25 @@ const SecurityDashboard = () => {
                   ? new Date(timeRef).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
                   : '-';
                 const subLocation = isVendor ? (g.institution || catLabel) : (g.destination_division || catLabel);
+                const photoSrc = g.guest_photo_url || g.identity_photo_url;
 
                 return (
                   <div
                     key={g.id}
+                    onClick={() => {
+                      if (g.status === 'Menunggu Verifikasi') {
+                        handleOpenVerifyModal(g);
+                      } else if (g.status === 'Sedang Berkunjung') {
+                        handleOpenCheckoutModal(g);
+                      } else if (photoSrc) {
+                        setDocModalMeta({ isPdf: false, externalUrl: '', downloadName: '', revokeOnClose: false });
+                        setPhotoTitle(`Foto Tamu: ${g.name} (${g.institution})`);
+                        setSelectedPhoto(photoSrc);
+                      } else {
+                        handleOpenDrilldown('guest_filter', { ...activePeriodQuery, status: g.status });
+                      }
+                    }}
+                    title={`Klik untuk melihat / memproses data ${g.name}`}
                     style={{
                       display: 'flex',
                       alignItems: 'center',
@@ -921,6 +1040,7 @@ const SecurityDashboard = () => {
                       borderRadius: 10,
                       border: '1px solid #f1f5f9',
                       background: '#f8fafc',
+                      cursor: 'pointer',
                     }}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: 1 }}>
@@ -947,7 +1067,7 @@ const SecurityDashboard = () => {
                       </div>
                     </div>
 
-                    <div style={{ flexShrink: 0 }}>
+                    <div style={{ flexShrink: 0 }} onClick={(e) => e.stopPropagation()}>
                       {g.status === 'Menunggu Verifikasi' ? (
                         <button
                           type="button"
@@ -1361,6 +1481,21 @@ const SecurityDashboard = () => {
           </div>
         </div>
       )}
+
+      {/* Interactive Drilldown Modal */}
+      <DashboardDrilldownModal
+        modal={drilldownModal}
+        onClose={() => setDrilldownModal((p) => ({ ...p, isOpen: false }))}
+        onSearchChange={(q) => setDrilldownModal((p) => ({ ...p, searchQuery: q }))}
+        onOpenPhoto={(src, title) => {
+          setDocModalMeta({ isPdf: false, externalUrl: '', downloadName: '', revokeOnClose: false });
+          setPhotoTitle(title);
+          setSelectedPhoto(src);
+        }}
+        onVerifyGuest={handleOpenVerifyModal}
+        onCheckoutGuest={handleOpenCheckoutModal}
+        actionLoading={actionLoading}
+      />
 
       {/* Image & Document Modal */}
       <ImageModal

@@ -334,12 +334,55 @@ class DashboardController extends Controller
         };
 
         $floorCountsByDiv = [];
-        $monthBucketsCounts = [Carbon::now()->format('Y-m') => 0];
-        $periodTotal = 0;
-        $periodCategories = ['tamu' => 0, 'magang' => 0, 'vendor' => 0];
-        $periodStatusCounts = [];
-        $periodFloorCounts = [];
-        $periodDivCounts = [];
+        $currentYm = Carbon::now()->format('Y-m');
+        $todayCarbon = Carbon::today();
+        $weekStartCarbon = Carbon::now()->startOfWeek();
+        $weekEndCarbon = Carbon::now()->endOfWeek();
+
+        $initBucket = function (string $key, ?string $monthVal, string $label, string $shortLabel): array {
+            return [
+                'key' => $key,
+                'month' => $monthVal,
+                'label' => $label,
+                'short_label' => $shortLabel,
+                'total' => 0,
+                'tamu' => 0,
+                'magang' => 0,
+                'vendor' => 0,
+                'tamu_active' => 0,
+                'magang_active' => 0,
+                'vendor_active' => 0,
+                'by_status' => [],
+                'floors' => [],
+                'divisions' => [],
+            ];
+        };
+
+        $summaryBuckets = [
+            'all' => $initBucket('all', null, 'Semua Waktu', 'Semua'),
+            'today' => $initBucket('today', null, 'Hari Ini', 'Hari Ini'),
+            'week' => $initBucket('week', null, 'Minggu Ini', 'Minggu Ini'),
+            'month' => $initBucket('month', $currentYm, 'Bulan Ini (' . $formatIndMonth($currentYm) . ')', $formatIndMonth($currentYm, true)),
+            "custom:{$currentYm}" => $initBucket("custom:{$currentYm}", $currentYm, $formatIndMonth($currentYm), $formatIndMonth($currentYm, true)),
+        ];
+        $monthBucketsCounts = [$currentYm => 0];
+
+        $addToBucket = function (array &$bucket, object $row, string $mappedDiv): void {
+            $bucket['total']++;
+            $catKey = ($row->category === 'magang' || $row->category === 'vendor') ? $row->category : 'tamu';
+            $bucket[$catKey]++;
+            if ($row->status === 'Sedang Berkunjung') {
+                $bucket["{$catKey}_active"]++;
+            }
+            $st = $row->status ?: 'Menunggu Verifikasi';
+            $bucket['by_status'][$st] = ($bucket['by_status'][$st] ?? 0) + 1;
+
+            $fl = (!empty($row->destination_floor) && $row->destination_floor !== '-')
+                ? $row->destination_floor
+                : 'Belum Ditentukan';
+            $bucket['floors'][$fl] = ($bucket['floors'][$fl] ?? 0) + 1;
+            $bucket['divisions'][$mappedDiv] = ($bucket['divisions'][$mappedDiv] ?? 0) + 1;
+        };
 
         foreach ($allGuestDivRows as $row) {
             $mapped = $mapToOfficialDivision($row->destination_division, $row->meeting_with);
@@ -359,32 +402,31 @@ class DashboardController extends Controller
             if ($row->status === 'Sedang Berkunjung') {
                 $divisionStats[$mapped]['currently_in']++;
             }
+
+            $addToBucket($summaryBuckets['all'], $row, $mapped);
+
             $submittedDt = $row->submitted_at ? Carbon::parse($row->submitted_at) : null;
             if ($submittedDt) {
                 $ym = $submittedDt->format('Y-m');
                 $monthBucketsCounts[$ym] = ($monthBucketsCounts[$ym] ?? 0) + 1;
-                if ($submittedDt->isToday()) {
-                    $divisionStats[$mapped]['today']++;
-                }
-                if ($submittedDt->gte(Carbon::now()->startOfMonth())) {
-                    $divisionStats[$mapped]['this_month']++;
-                }
-            }
 
-            $inSelectedPeriod = true;
-            if ($periodStart !== null && $periodEnd !== null) {
-                $inSelectedPeriod = $submittedDt !== null && $submittedDt->betweenIncluded($periodStart, $periodEnd);
-            }
-            if ($inSelectedPeriod) {
-                $periodTotal++;
-                $catKey = ($row->category === 'magang' || $row->category === 'vendor') ? $row->category : 'tamu';
-                $periodCategories[$catKey]++;
-                $st = $row->status ?: 'Menunggu Verifikasi';
-                $periodStatusCounts[$st] = ($periodStatusCounts[$st] ?? 0) + 1;
-                if (!empty($row->destination_floor) && $row->destination_floor !== '-') {
-                    $periodFloorCounts[$row->destination_floor] = ($periodFloorCounts[$row->destination_floor] ?? 0) + 1;
+                $customKey = "custom:{$ym}";
+                if (!isset($summaryBuckets[$customKey])) {
+                    $summaryBuckets[$customKey] = $initBucket($customKey, $ym, $formatIndMonth($ym), $formatIndMonth($ym, true));
                 }
-                $periodDivCounts[$mapped] = ($periodDivCounts[$mapped] ?? 0) + 1;
+                $addToBucket($summaryBuckets[$customKey], $row, $mapped);
+
+                if ($submittedDt->isSameDay($todayCarbon)) {
+                    $divisionStats[$mapped]['today']++;
+                    $addToBucket($summaryBuckets['today'], $row, $mapped);
+                }
+                if ($submittedDt->betweenIncluded($weekStartCarbon, $weekEndCarbon)) {
+                    $addToBucket($summaryBuckets['week'], $row, $mapped);
+                }
+                if ($ym === $currentYm) {
+                    $divisionStats[$mapped]['this_month']++;
+                    $addToBucket($summaryBuckets['month'], $row, $mapped);
+                }
             }
 
             if (!empty($row->destination_floor) && $row->destination_floor !== '-') {
@@ -407,17 +449,44 @@ class DashboardController extends Controller
             ];
         }
 
-        arsort($periodFloorCounts);
-        $periodByFloor = [];
-        foreach ($periodFloorCounts as $fl => $cnt) {
-            $periodByFloor[] = ['floor' => $fl, 'count' => (int) $cnt];
+        $periodSummaries = [];
+        foreach ($summaryBuckets as $bKey => $b) {
+            $floorsAssoc = $b['floors'];
+            arsort($floorsAssoc);
+            $byFloorList = [];
+            foreach ($floorsAssoc as $fl => $cnt) {
+                $byFloorList[] = ['floor' => $fl, 'count' => (int) $cnt];
+            }
+
+            $divsAssoc = $b['divisions'];
+            arsort($divsAssoc);
+            $byDivList = [];
+            foreach ($divsAssoc as $dv => $cnt) {
+                $byDivList[] = ['division' => $dv, 'count' => (int) $cnt];
+            }
+
+            $periodSummaries[$bKey] = [
+                'key' => $b['key'],
+                'month' => $b['month'],
+                'label' => $b['label'],
+                'short_label' => $b['short_label'],
+                'total' => $b['total'],
+                'tamu' => $b['tamu'],
+                'magang' => $b['magang'],
+                'vendor' => $b['vendor'],
+                'tamu_active' => $b['tamu_active'],
+                'magang_active' => $b['magang_active'],
+                'vendor_active' => $b['vendor_active'],
+                'by_status' => $b['by_status'],
+                'by_floor' => $byFloorList,
+                'by_division' => $byDivList,
+            ];
         }
 
-        arsort($periodDivCounts);
-        $periodByDivision = [];
-        foreach ($periodDivCounts as $dv => $cnt) {
-            $periodByDivision[] = ['division' => $dv, 'count' => (int) $cnt];
-        }
+        $selectedSummaryKey = ($activePeriodKey === 'custom_month' && $activeMonthValue)
+            ? "custom:{$activeMonthValue}"
+            : $activePeriodKey;
+        $activeSummary = $periodSummaries[$selectedSummaryKey] ?? $periodSummaries['all'];
 
         // Attach floor breakdown
         foreach ($divisionStats as $divName => &$stat) {
@@ -733,18 +802,8 @@ class DashboardController extends Controller
                 'weekly_trend' => $weeklyTrend,
                 'monthly_trend' => $monthlyTrend,
                 'available_months' => $availableMonths,
-                'period_summary' => [
-                    'key' => $activePeriodKey,
-                    'month' => $activeMonthValue,
-                    'label' => $periodLabel,
-                    'total' => $periodTotal,
-                    'tamu' => $periodCategories['tamu'],
-                    'magang' => $periodCategories['magang'],
-                    'vendor' => $periodCategories['vendor'],
-                    'by_status' => $periodStatusCounts,
-                    'by_floor' => $periodByFloor,
-                    'by_division' => $periodByDivision,
-                ],
+                'period_summary' => $activeSummary,
+                'period_summaries' => $periodSummaries,
             ],
             'security_stats' => [
                 'checks_today' => (int) ($secSummary->checks_today ?? 0) + (int) $checklistChecksToday,
@@ -789,6 +848,29 @@ class DashboardController extends Controller
             DB::raw("CASE WHEN photo IS NOT NULL AND photo != '' THEN 1 ELSE 0 END as has_photo"),
         ];
 
+        $applyGuestPeriod = function ($q, string $col = 'submitted_at') use ($request, $today, $startOfWeek, $startOfMonth): string {
+            $dMonth = trim((string) $request->input('month', ''));
+            $dPeriod = trim((string) $request->input('period', 'all'));
+            if (preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $dMonth)) {
+                $pm = Carbon::createFromFormat('Y-m', $dMonth);
+                $q->whereBetween($col, [(clone $pm)->startOfMonth(), (clone $pm)->endOfMonth()]);
+                return 'Bulan ' . $pm->translatedFormat('F Y');
+            }
+            if ($dPeriod === 'today') {
+                $q->whereDate($col, $today);
+                return 'Hari Ini';
+            }
+            if ($dPeriod === 'week') {
+                $q->where($col, '>=', $startOfWeek);
+                return 'Minggu Ini';
+            }
+            if ($dPeriod === 'month') {
+                $q->where($col, '>=', $startOfMonth);
+                return 'Bulan Ini (' . Carbon::now()->translatedFormat('F Y') . ')';
+            }
+            return 'Semua Waktu';
+        };
+
         switch ($type) {
             case 'today_guests':
                 $items = Guest::select($guestColumns)
@@ -825,37 +907,42 @@ class DashboardController extends Controller
                 break;
 
             case 'period_guests':
-                $dMonth = trim((string) $request->input('month', ''));
-                $dPeriod = trim((string) $request->input('period', 'all'));
+            case 'guest_filter':
                 $q = Guest::select($guestColumns);
-                if (preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $dMonth)) {
-                    $pm = Carbon::createFromFormat('Y-m', $dMonth);
-                    $q->whereBetween('submitted_at', [(clone $pm)->startOfMonth(), (clone $pm)->endOfMonth()]);
-                    $title = 'Kunjungan Bulan ' . $pm->translatedFormat('F Y');
-                    $subtitle = 'Daftar seluruh pengunjung terdaftar pada bulan ' . $pm->translatedFormat('F Y');
-                    $linkTo = '/guests';
-                } elseif ($dPeriod === 'today') {
-                    $q->whereDate('submitted_at', $today);
-                    $title = 'Tamu Hari Ini';
-                    $subtitle = 'Registrasi kunjungan hari ini (' . $today->translatedFormat('d F Y') . ')';
-                    $linkTo = '/guests?date=' . $today->format('Y-m-d');
-                } elseif ($dPeriod === 'week') {
-                    $q->where('submitted_at', '>=', $startOfWeek);
-                    $title = 'Tamu Minggu Ini';
-                    $subtitle = 'Akumulasi pengunjung terdaftar pada minggu berjalan';
-                    $linkTo = '/guests?period=this_week';
-                } elseif ($dPeriod === 'month') {
-                    $q->where('submitted_at', '>=', $startOfMonth);
-                    $title = 'Tamu Bulan Ini';
-                    $subtitle = 'Akumulasi seluruh pengunjung terdaftar pada bulan ' . Carbon::now()->translatedFormat('F Y');
-                    $linkTo = '/guests?period=this_month';
-                } else {
-                    $title = 'Semua Kunjungan Tamu';
-                    $subtitle = 'Seluruh riwayat kunjungan tamu yang tercatat di sistem';
-                    $linkTo = '/guests';
+                $pLabel = $applyGuestPeriod($q);
+                $filterStatus = trim((string) $request->input('status', ''));
+                $filterCategory = trim((string) $request->input('category', ''));
+                if ($filterStatus !== '') {
+                    $q->where('status', $filterStatus);
+                }
+                if ($filterCategory === 'tamu') {
+                    $q->where(function ($sub) {
+                        $sub->where('category', 'tamu')->orWhereNull('category');
+                    });
+                } elseif ($filterCategory === 'magang' || $filterCategory === 'vendor') {
+                    $q->where('category', $filterCategory);
                 }
                 $items = $q->latest('submitted_at')->get();
+                $catNames = ['tamu' => 'Tamu Umum', 'magang' => 'Tamu Magang / PKL', 'vendor' => 'Tamu Vendor'];
+                $titleParts = array_filter([
+                    $catNames[$filterCategory] ?? null,
+                    $filterStatus !== '' ? "Status {$filterStatus}" : null,
+                ]);
+                $title = !empty($titleParts) ? implode(' • ', $titleParts) : "Data Kunjungan ({$pLabel})";
+                $subtitle = "Periode: {$pLabel} — total " . count($items) . " data pengunjung.";
                 $category = 'guest';
+                $linkTo = '/guests';
+                break;
+
+            case 'waiting_guests':
+                $items = Guest::select($guestColumns)
+                    ->where('status', 'Menunggu Verifikasi')
+                    ->latest('submitted_at')
+                    ->get();
+                $title = 'Antrean Tamu Menunggu Verifikasi';
+                $subtitle = 'Seluruh tamu yang menunggu verifikasi identitas & pengambilan kartu oleh Security Lt. 11';
+                $category = 'guest';
+                $linkTo = '/guests?status=' . urlencode('Menunggu Verifikasi');
                 break;
 
             case 'currently_in':
@@ -946,29 +1033,77 @@ class DashboardController extends Controller
                 break;
 
             case 'checks_today':
-                $items = SecurityLog::with(['security:id,name', 'area:id,name,floor,building_id', 'area.building:id,name'])
+                $legacyItems = SecurityLog::with(['security:id,name', 'area:id,name,floor,building_id', 'area.building:id,name'])
                     ->select($securityColumns)
                     ->whereDate('checked_at', $today)
                     ->latest('checked_at')
                     ->get();
+
+                $checklistItems = collect();
+                if (\Illuminate\Support\Facades\Schema::hasTable('security_check_items')) {
+                    $rows = DB::table('security_check_items as ci')
+                        ->join('security_check_sessions as cs', 'cs.id', '=', 'ci.session_id')
+                        ->where('ci.is_checked', 1)
+                        ->whereDate('ci.checked_at', $today)
+                        ->select([
+                            'ci.id',
+                            'ci.location_name',
+                            'ci.description',
+                            'ci.checked_at',
+                            'cs.floor',
+                            'cs.officer_name',
+                        ])
+                        ->orderByDesc('ci.checked_at')
+                        ->get();
+
+                    $checklistItems = $rows->map(function ($r) {
+                        return [
+                            'id' => 'chk-' . $r->id,
+                            'area' => ['name' => $r->location_name, 'floor' => $r->floor],
+                            'security' => ['name' => $r->officer_name ?: 'Security Officer'],
+                            'status' => 'Sudah Diperiksa',
+                            'description' => $r->description ?: 'Pemeriksaan harian Security Book selesai.',
+                            'notes' => null,
+                            'checked_at' => $r->checked_at,
+                            'has_photo' => 0,
+                            'photo_url' => null,
+                        ];
+                    });
+                }
+
+                $legacyFormatted = $legacyItems->map(function ($l) use ($baseUrl) {
+                    $l->photo_url = $l->has_photo ? "$baseUrl/security-logs/{$l->id}/photo" : null;
+                    return $l;
+                });
+
+                $items = $checklistItems->concat($legacyFormatted)->values();
                 $title = 'Pengecekan Patroli Hari Ini';
-                $subtitle = 'Seluruh aktivitas patroli inspeksi area oleh security pada hari ini (' . $today->translatedFormat('d F Y') . ')';
+                $subtitle = 'Seluruh titik pemeriksaan patroli security pada hari ini (' . $today->translatedFormat('d F Y') . ')';
                 $category = 'security';
-                $linkTo = '/security-book?date=' . $today->format('Y-m-d');
+                $linkTo = '/security-book';
                 break;
 
             case 'checked_areas':
-                $checkedAreaIds = SecurityLog::whereDate('checked_at', $today)
-                    ->pluck('area_id')
-                    ->unique()
-                    ->toArray();
+                $legacyCheckedIds = SecurityLog::whereDate('checked_at', $today)->pluck('area_id')->toArray();
+                $checklistCheckedRows = \Illuminate\Support\Facades\Schema::hasTable('security_check_items')
+                    ? DB::table('security_check_items as ci')
+                        ->join('security_check_sessions as cs', 'cs.id', '=', 'ci.session_id')
+                        ->where('ci.is_checked', 1)
+                        ->whereDate('ci.checked_at', $today)
+                        ->whereNotNull('ci.area_id')
+                        ->select(['ci.area_id', 'ci.description', 'ci.checked_at', 'cs.officer_name'])
+                        ->orderByDesc('ci.checked_at')
+                        ->get()
+                    : collect();
+                $checklistAreaMap = $checklistCheckedRows->keyBy('area_id');
+                $checkedAreaIds = array_values(array_unique(array_merge($legacyCheckedIds, $checklistCheckedRows->pluck('area_id')->toArray())));
 
                 $items = Area::where('active', true)
                     ->whereIn('id', $checkedAreaIds)
                     ->orderBy('floor')
                     ->orderBy('name')
                     ->get()
-                    ->map(function ($area) use ($today, $baseUrl) {
+                    ->map(function ($area) use ($today, $baseUrl, $checklistAreaMap) {
                         $latestLog = SecurityLog::with('security:id,name')
                             ->select([
                                 'id', 'security_id', 'area_id', 'status', 'description', 'notes', 'checked_at',
@@ -978,30 +1113,37 @@ class DashboardController extends Controller
                             ->whereDate('checked_at', $today)
                             ->latest('checked_at')
                             ->first();
+                        $chk = $checklistAreaMap->get($area->id);
 
                         return [
                             'id' => $area->id,
                             'name' => $area->name,
                             'floor' => $area->floor,
-                            'description' => $area->description,
-                            'latest_status' => $latestLog?->status ?? 'Aman',
-                            'checked_at' => $latestLog?->checked_at,
-                            'security_name' => $latestLog?->security?->name ?? '-',
-                            'notes' => $latestLog?->notes ?? $latestLog?->description,
+                            'description' => $chk?->description ?? $area->description,
+                            'latest_status' => $latestLog?->status ?? 'Sudah Diperiksa',
+                            'checked_at' => $chk?->checked_at ?? $latestLog?->checked_at,
+                            'security_name' => $chk?->officer_name ?? $latestLog?->security?->name ?? '-',
+                            'notes' => $chk?->description ?? $latestLog?->notes ?? $latestLog?->description,
                             'photo_url' => $latestLog?->has_photo ? "$baseUrl/security-logs/{$latestLog->id}/photo" : null,
                         ];
                     });
                 $title = 'Area Sudah Diperiksa Hari Ini';
-                $subtitle = 'Daftar titik lokasi yang telah dikunjungi dan diinspeksi oleh petugas security hari ini';
+                $subtitle = 'Daftar titik lokasi yang telah diinspeksi oleh petugas security hari ini';
                 $category = 'area_checked';
-                $linkTo = '/areas';
+                $linkTo = '/security-book';
                 break;
 
             case 'unchecked_areas':
-                $checkedAreaIds = SecurityLog::whereDate('checked_at', $today)
-                    ->pluck('area_id')
-                    ->unique()
-                    ->toArray();
+                $legacyCheckedIds = SecurityLog::whereDate('checked_at', $today)->pluck('area_id')->toArray();
+                $checklistCheckedIds = \Illuminate\Support\Facades\Schema::hasTable('security_check_items')
+                    ? DB::table('security_check_items')
+                        ->where('is_checked', 1)
+                        ->whereDate('checked_at', $today)
+                        ->whereNotNull('area_id')
+                        ->pluck('area_id')
+                        ->toArray()
+                    : [];
+                $checkedAreaIds = array_values(array_unique(array_merge($legacyCheckedIds, $checklistCheckedIds)));
 
                 $items = Area::where('active', true)
                     ->whereNotIn('id', $checkedAreaIds)
@@ -1018,8 +1160,21 @@ class DashboardController extends Controller
                         ];
                     });
                 $title = 'Area Belum Diperiksa Hari Ini';
-                $subtitle = 'Daftar lokasi gedung yang belum mendapatkan jadwal patroli pada shift hari ini';
+                $subtitle = 'Daftar lokasi gedung yang belum mendapatkan patroli pada hari ini';
                 $category = 'area_unchecked';
+                $linkTo = '/security-book';
+                break;
+
+            case 'active_sessions':
+                $items = \Illuminate\Support\Facades\Schema::hasTable('security_check_sessions')
+                    ? DB::table('security_check_sessions')
+                        ->where('status', 'Sedang Berjalan')
+                        ->orderByDesc('started_at')
+                        ->get()
+                    : collect();
+                $title = 'Sesi Patroli Sedang Berjalan';
+                $subtitle = 'Daftar sesi pemeriksaan Security Book yang masih aktif dan belum diselesaikan';
+                $category = 'sessions';
                 $linkTo = '/security-book';
                 break;
 
@@ -1095,17 +1250,27 @@ class DashboardController extends Controller
 
             case 'floor':
                 $targetFloor = $request->input('floor', 'Lantai 11');
-                $items = Guest::select($guestColumns)
-                    ->where(function ($q) use ($targetFloor) {
-                        $q->where('destination_floor', $targetFloor)
-                          ->orWhere('destination_floor', 'LIKE', "%{$targetFloor}%");
-                    })
-                    ->latest('submitted_at')
-                    ->get();
+                $q = Guest::select($guestColumns);
+                $pLabel = $applyGuestPeriod($q);
+                if ($targetFloor === 'Belum Ditentukan' || $targetFloor === 'Menunggu Lt.') {
+                    $q->where(function ($sub) {
+                        $sub->whereNull('destination_floor')
+                            ->orWhere('destination_floor', '')
+                            ->orWhere('destination_floor', '-');
+                    });
+                } else {
+                    $q->where(function ($sub) use ($targetFloor) {
+                        $sub->where('destination_floor', $targetFloor)
+                            ->orWhere('destination_floor', 'LIKE', "%{$targetFloor}%");
+                    });
+                }
+                $items = $q->latest('submitted_at')->get();
                 $title = "Monitoring Tamu: {$targetFloor}";
-                $subtitle = "Rincian seluruh pengunjung dan tamu yang tercatat berkunjung ke {$targetFloor}";
+                $subtitle = "Rincian pengunjung ke {$targetFloor} ({$pLabel}) — total " . count($items) . " data.";
                 $category = 'guest';
-                $linkTo = '/guests?floor=' . urlencode($targetFloor);
+                $linkTo = ($targetFloor === 'Belum Ditentukan' || $targetFloor === 'Menunggu Lt.')
+                    ? '/guests?status=' . urlencode('Menunggu Verifikasi')
+                    : '/guests?floor=' . urlencode($targetFloor);
                 break;
 
             case 'direksi':
@@ -1125,31 +1290,31 @@ class DashboardController extends Controller
 
             case 'division':
                 $targetDiv = $request->input('division', 'Divisi Pengadaan dan Umum');
-                $items = Guest::select($guestColumns)
-                    ->where(function ($q) use ($targetDiv) {
-                        $q->where('destination_division', $targetDiv)
-                          ->orWhere('destination_division', 'LIKE', "%{$targetDiv}%");
+                $q = Guest::select($guestColumns);
+                $pLabel = $applyGuestPeriod($q);
+                $q->where(function ($sub) use ($targetDiv) {
+                    $sub->where('destination_division', $targetDiv)
+                        ->orWhere('destination_division', 'LIKE', "%{$targetDiv}%");
 
-                        // Keyword match for legacy data
-                        if (str_contains($targetDiv, 'Transformasi Digital')) {
-                            $q->orWhere('destination_division', 'LIKE', '%IT%');
-                        } elseif (str_contains($targetDiv, 'Keuangan')) {
-                            $q->orWhere('destination_division', 'LIKE', '%Keuangan%');
-                        } elseif (str_contains($targetDiv, 'Hukum')) {
-                            $q->orWhere('destination_division', 'LIKE', '%Legal%');
-                        } elseif (str_contains($targetDiv, 'Operasional SDM')) {
-                            $q->orWhere('destination_division', 'Operasional')
-                              ->orWhere('destination_division', 'LIKE', '%Human Capital%');
-                        } elseif (str_contains($targetDiv, 'Direktur')) {
-                            $short = str_replace('Direktur ', '', $targetDiv);
-                            $q->orWhere('meeting_with', 'LIKE', "%{$short}%")
-                              ->orWhere('destination_division', 'LIKE', "%{$short}%");
-                        }
-                    })
-                    ->latest('submitted_at')
-                    ->get();
+                    // Keyword match for legacy data
+                    if (str_contains($targetDiv, 'Transformasi Digital')) {
+                        $sub->orWhere('destination_division', 'LIKE', '%IT%');
+                    } elseif (str_contains($targetDiv, 'Keuangan')) {
+                        $sub->orWhere('destination_division', 'LIKE', '%Keuangan%');
+                    } elseif (str_contains($targetDiv, 'Hukum')) {
+                        $sub->orWhere('destination_division', 'LIKE', '%Legal%');
+                    } elseif (str_contains($targetDiv, 'Operasional SDM')) {
+                        $sub->orWhere('destination_division', 'Operasional')
+                            ->orWhere('destination_division', 'LIKE', '%Human Capital%');
+                    } elseif (str_contains($targetDiv, 'Direktur')) {
+                        $short = str_replace('Direktur ', '', $targetDiv);
+                        $sub->orWhere('meeting_with', 'LIKE', "%{$short}%")
+                            ->orWhere('destination_division', 'LIKE', "%{$short}%");
+                    }
+                });
+                $items = $q->latest('submitted_at')->get();
                 $title = "Monitoring Tamu: {$targetDiv}";
-                $subtitle = "Rincian seluruh tamu yang memiliki agenda kunjungan ke {$targetDiv}";
+                $subtitle = "Rincian tamu ke {$targetDiv} ({$pLabel}) — total " . count($items) . " data.";
                 $category = 'guest';
                 $linkTo = '/guests?search=' . urlencode($targetDiv);
                 break;
@@ -1164,7 +1329,7 @@ class DashboardController extends Controller
                 $g->identity_photo_url = $g->has_identity_photo ? "$baseUrl/guests/{$g->id}/identity-photo" : null;
                 return $g;
             });
-        } elseif ($category === 'security') {
+        } elseif ($category === 'security' && $type !== 'checks_today') {
             $items->transform(function ($l) use ($baseUrl) {
                 $l->photo_url = $l->has_photo ? "$baseUrl/security-logs/{$l->id}/photo" : null;
                 return $l;

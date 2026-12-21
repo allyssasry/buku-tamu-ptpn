@@ -5,23 +5,20 @@ import { useAutoRefresh } from '../hooks/useAutoRefresh';
 import StatusBadge from '../components/StatusBadge';
 import ImageModal from '../components/ImageModal';
 import DashboardPeriodFilter, { parseDashboardFilter } from '../components/DashboardPeriodFilter';
+import DashboardDrilldownModal from '../components/DashboardDrilldownModal';
 import {
   Users,
-  Building,
   ShieldCheck,
   TrendingUp,
   BarChart2,
   Eye,
   Calendar,
   GraduationCap,
-  CreditCard,
   Search,
   X,
-  ExternalLink,
   ArrowRight,
   Clock,
   CheckCircle2,
-  Info,
   Building2,
   Wrench,
   PieChart as PieChartIcon
@@ -70,7 +67,6 @@ const AdminDashboard = () => {
 
   // Visual filter states matching reference dashboard
   const [periodFilter, setPeriodFilter] = useState('month'); // 'today' | 'week' | 'month' | 'all' | 'custom:YYYY-MM'
-  const [periodLoading, setPeriodLoading] = useState(false);
   const [trendMode, setTrendMode] = useState('daily'); // 'daily' | 'weekly' | 'monthly'
 
   // Modal for full 19 Official Divisions matrix
@@ -91,23 +87,14 @@ const AdminDashboard = () => {
     searchQuery: '',
   });
 
-  const fetchDashboard = async ({ silent = false, targetFilter = periodFilter } = {}) => {
+  const fetchDashboard = async ({ silent = false } = {}) => {
     try {
       if (!silent) {
-        if (!data) {
-          setLoading(true);
-        } else {
-          setPeriodLoading(true);
-        }
+        setLoading(true);
         setErrorMessage('');
       }
-      const { period, month } = parseDashboardFilter(targetFilter);
       const res = await api.get('/dashboard', {
-        params: {
-          period,
-          month,
-          ...(silent ? { _ts: Date.now() } : {}),
-        },
+        params: silent ? { _ts: Date.now() } : undefined,
         timeout: 30000,
       });
       setData(res.data);
@@ -123,19 +110,18 @@ const AdminDashboard = () => {
     } finally {
       if (!silent) {
         setLoading(false);
-        setPeriodLoading(false);
       }
     }
   };
 
   useEffect(() => {
-    fetchDashboard({ targetFilter: periodFilter });
-  }, [periodFilter]);
+    fetchDashboard();
+  }, []);
 
   useAutoRefresh(
-    () => fetchDashboard({ silent: true, targetFilter: periodFilter }),
+    () => fetchDashboard({ silent: true }),
     {
-      intervalMs: 12000,
+      intervalMs: 3000,
       enabled: !drilldownModal.isOpen && !divisionModalOpen && !selectedPhoto,
     }
   );
@@ -219,28 +205,28 @@ const AdminDashboard = () => {
   const { division_monitoring } = guest_stats || {};
   const waitingCount = Number(guest_stats?.by_status?.['Menunggu Verifikasi'] || 0);
   const availableMonths = guest_stats?.available_months || [];
-  const periodSummary = guest_stats?.period_summary;
+  const periodSummary = guest_stats?.period_summaries?.[periodFilter] || guest_stats?.period_summary;
   const activePeriodLabel =
     periodSummary?.label ||
     (periodFilter.startsWith('custom:')
       ? (availableMonths.find((m) => `custom:${m.value}` === periodFilter)?.label || periodFilter.slice(7))
       : PERIOD_LABELS[periodFilter] || 'Bulan Ini');
 
-  // 1. Donut Chart data (Distribusi Tamu)
+  // 1. Donut Chart data (Distribusi Tamu - instant lookup from periodSummary)
   const catTamu = Number(periodSummary?.tamu ?? guest_stats?.by_category?.tamu ?? 0);
   const catMagang = Number(periodSummary?.magang ?? guest_stats?.by_category?.magang ?? 0);
   const catVendor = Number(periodSummary?.vendor ?? guest_stats?.by_category?.vendor ?? 0);
   const catTotal = catTamu + catMagang + catVendor;
 
   const pieSlices = [
-    { name: 'Tamu Umum', value: catTamu, color: '#047857' },
-    { name: 'Tamu Magang', value: catMagang, color: '#6ee7b7' },
-    { name: 'Tamu Vendor', value: catVendor, color: '#a7f3d0' },
+    { key: 'tamu', name: 'Tamu Umum', value: catTamu, color: '#047857' },
+    { key: 'magang', name: 'Tamu Magang', value: catMagang, color: '#6ee7b7' },
+    { key: 'vendor', name: 'Tamu Vendor', value: catVendor, color: '#a7f3d0' },
   ];
   const hasPieData = catTotal > 0;
   const chartPieData = hasPieData
     ? pieSlices.filter((s) => s.value > 0)
-    : [{ name: 'Kosong', value: 1, color: '#e2e8f0' }];
+    : [{ key: 'empty', name: 'Kosong', value: 1, color: '#e2e8f0' }];
 
   // 2. Top 5 Divisions horizontal progress data (filtered by selected month / period)
   const topDivisions = (periodSummary?.by_division || guest_stats?.by_division || []).slice(0, 5).map((d) => ({
@@ -255,7 +241,7 @@ const AdminDashboard = () => {
     .slice(0, 4)
     .map((f) => ({
       rawFloor: f.floor,
-      name: f.floor.replace('Lantai Penempatan', 'Penempatan'),
+      name: f.floor === 'Belum Ditentukan' ? 'Menunggu Lt.' : f.floor.replace('Lantai Penempatan', 'Penempatan'),
       count: Number(f.count || 0),
     }));
 
@@ -275,49 +261,6 @@ const AdminDashboard = () => {
     if (divisionSearch) {
       return (div.division || '').toLowerCase().includes(divisionSearch.toLowerCase().trim());
     }
-    return true;
-  });
-
-  // 6. Drilldown filter
-  const filteredDrilldownItems = (drilldownModal.items || []).filter((item) => {
-    const query = drilldownModal.searchQuery.toLowerCase().trim();
-    if (!query) return true;
-
-    if (drilldownModal.category === 'guest') {
-      return (
-        (item.name && item.name.toLowerCase().includes(query)) ||
-        (item.institution && item.institution.toLowerCase().includes(query)) ||
-        (item.purpose && item.purpose.toLowerCase().includes(query)) ||
-        (item.meeting_with && item.meeting_with.toLowerCase().includes(query)) ||
-        (item.destination_division && item.destination_division.toLowerCase().includes(query)) ||
-        (item.destination_floor && item.destination_floor.toLowerCase().includes(query)) ||
-        (item.card_number && item.card_number.toLowerCase().includes(query)) ||
-        (item.work_order_number && item.work_order_number.toLowerCase().includes(query)) ||
-        (item.status && item.status.toLowerCase().includes(query))
-      );
-    }
-
-    if (drilldownModal.category === 'security') {
-      return (
-        (item.area?.name && item.area.name.toLowerCase().includes(query)) ||
-        (item.area?.floor && item.area.floor.toLowerCase().includes(query)) ||
-        (item.security?.name && item.security.name.toLowerCase().includes(query)) ||
-        (item.description && item.description.toLowerCase().includes(query)) ||
-        (item.notes && item.notes.toLowerCase().includes(query)) ||
-        (item.status && item.status.toLowerCase().includes(query))
-      );
-    }
-
-    if (drilldownModal.category === 'area_checked' || drilldownModal.category === 'area_unchecked') {
-      return (
-        (item.name && item.name.toLowerCase().includes(query)) ||
-        (item.floor && item.floor.toLowerCase().includes(query)) ||
-        (item.description && item.description.toLowerCase().includes(query)) ||
-        (item.security_name && item.security_name.toLowerCase().includes(query)) ||
-        (item.latest_status && item.latest_status.toLowerCase().includes(query))
-      );
-    }
-
     return true;
   });
 
@@ -387,7 +330,6 @@ const AdminDashboard = () => {
             thisMonthCount={guest_stats?.this_month || 0}
             allTimeCount={guest_stats?.total_all || 0}
             availableMonths={availableMonths}
-            isFetching={periodLoading}
           />
 
           <Link to="/reports" className="btn btn-primary btn-sm" style={{ padding: '9px 14px' }}>
@@ -508,6 +450,15 @@ const AdminDashboard = () => {
                     paddingAngle={hasPieData ? 3 : 0}
                     dataKey="value"
                     stroke="none"
+                    style={{ cursor: hasPieData ? 'pointer' : 'default' }}
+                    onClick={(entry) => {
+                      if (hasPieData && entry?.key && entry.key !== 'empty') {
+                        handleCardClick('guest_filter', {
+                          ...parseDashboardFilter(periodFilter),
+                          category: entry.key,
+                        });
+                      }
+                    }}
                   >
                     {chartPieData.map((entry, idx) => (
                       <Cell key={`slice-${idx}`} fill={entry.color} />
@@ -536,7 +487,29 @@ const AdminDashboard = () => {
               {pieSlices.map((slice) => {
                 const pct = catTotal > 0 ? ((slice.value / catTotal) * 100).toFixed(1).replace('.', ',') : '0,0';
                 return (
-                  <div key={slice.name} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, fontSize: '0.8125rem' }}>
+                  <button
+                    key={slice.name}
+                    type="button"
+                    onClick={() =>
+                      handleCardClick('guest_filter', {
+                        ...parseDashboardFilter(periodFilter),
+                        category: slice.key,
+                      })
+                    }
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 8,
+                      fontSize: '0.8125rem',
+                      border: 'none',
+                      background: 'transparent',
+                      padding: '2px 0',
+                      cursor: 'pointer',
+                      width: '100%',
+                    }}
+                    title={`Lihat daftar ${slice.name}`}
+                  >
                     <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
                       <span style={{ width: 9, height: 9, borderRadius: '50%', background: slice.color, flexShrink: 0 }} />
                       <span style={{ color: '#334155', fontWeight: 500 }}>{slice.name}</span>
@@ -544,7 +517,7 @@ const AdminDashboard = () => {
                     <span style={{ fontWeight: 700, color: '#0f172a', whiteSpace: 'nowrap' }}>
                       {pct}%
                     </span>
-                  </div>
+                  </button>
                 );
               })}
             </div>
@@ -593,7 +566,7 @@ const AdminDashboard = () => {
                   <button
                     key={div.name}
                     type="button"
-                    onClick={() => handleCardClick('division', { division: div.name })}
+                    onClick={() => handleCardClick('division', { division: div.name, ...parseDashboardFilter(periodFilter) })}
                     style={{
                       display: 'flex',
                       flexDirection: 'column',
@@ -678,7 +651,7 @@ const AdminDashboard = () => {
                     style={{ cursor: 'pointer' }}
                     onClick={(entry) => {
                       if (entry?.rawFloor) {
-                        handleCardClick('floor', { floor: entry.rawFloor });
+                        handleCardClick('floor', { floor: entry.rawFloor, ...parseDashboardFilter(periodFilter) });
                       }
                     }}
                   >
@@ -748,8 +721,9 @@ const AdminDashboard = () => {
               </div>
             </button>
 
-            <Link
-              to="/security-book"
+            <button
+              type="button"
+              onClick={() => handleCardClick('active_sessions')}
               style={{
                 background: '#fffbeb',
                 border: '1px solid #fde68a',
@@ -761,6 +735,7 @@ const AdminDashboard = () => {
                 alignItems: 'center',
                 justifyContent: 'center',
                 gap: 6,
+                cursor: 'pointer',
               }}
             >
               <div style={{ width: 28, height: 28, borderRadius: '50%', background: '#fef3c7', color: '#b45309', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -775,7 +750,7 @@ const AdminDashboard = () => {
               <div style={{ fontSize: '0.6875rem', color: '#b45309', fontWeight: 600 }}>
                 Sesi patroli aktif
               </div>
-            </Link>
+            </button>
 
             <button
               type="button"
@@ -946,9 +921,11 @@ const AdminDashboard = () => {
                       if (photoSrc) {
                         setSelectedPhoto(photoSrc);
                         setPhotoTitle(`Foto Tamu: ${g.name} (${g.institution})`);
+                      } else {
+                        handleCardClick('guest_filter', { status: g.status });
                       }
                     }}
-                    title={photoSrc ? `Klik untuk melihat foto ${g.name}` : g.status}
+                    title={photoSrc ? `Klik untuk melihat foto ${g.name}` : `Lihat daftar tamu (${g.status})`}
                     style={{
                       display: 'flex',
                       alignItems: 'center',
@@ -958,7 +935,7 @@ const AdminDashboard = () => {
                       borderRadius: 10,
                       border: '1px solid #f1f5f9',
                       background: '#f8fafc',
-                      cursor: photoSrc ? 'pointer' : 'default',
+                      cursor: 'pointer',
                     }}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: 1 }}>
@@ -1175,435 +1152,15 @@ const AdminDashboard = () => {
       )}
 
       {/* INTERACTIVE DRILLDOWN MODAL */}
-      {drilldownModal.isOpen && (
-        <div className="modal-overlay" onClick={() => setDrilldownModal((p) => ({ ...p, isOpen: false }))}>
-          <div
-            className="modal-box"
-            onClick={(e) => e.stopPropagation()}
-            style={{
-              maxWidth: 1040,
-              width: '95%',
-              maxHeight: '90vh',
-              display: 'flex',
-              flexDirection: 'column',
-              boxShadow: '0 25px 50px -12px rgba(15, 23, 42, 0.25)',
-              border: '1px solid #e2e8f0',
-              borderRadius: 16,
-              overflow: 'hidden',
-            }}
-          >
-            <div className="modal-header" style={{ background: '#f8fafc', padding: '18px 24px', borderBottom: '1px solid #e2e8f0' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                <div style={{
-                  width: 40,
-                  height: 40,
-                  borderRadius: 10,
-                  background: '#047857',
-                  color: '#ffffff',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  flexShrink: 0,
-                }}>
-                  <BarChart2 size={20} />
-                </div>
-                <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                    <h2 style={{ fontSize: '1.25rem', fontWeight: 700, color: '#0f172a', margin: 0 }}>
-                      {drilldownModal.title}
-                    </h2>
-                    {!drilldownModal.loading && (
-                      <span style={{
-                        background: '#059669',
-                        color: '#ffffff',
-                        fontSize: '0.75rem',
-                        fontWeight: 700,
-                        padding: '2px 9px',
-                        borderRadius: 12,
-                      }}>
-                        {drilldownModal.items.length} Data
-                      </span>
-                    )}
-                  </div>
-                  <p style={{ fontSize: '0.8125rem', color: '#64748b', margin: '4px 0 0 0' }}>
-                    {drilldownModal.subtitle}
-                  </p>
-                </div>
-              </div>
-
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                {drilldownModal.linkTo && (
-                  <Link
-                    to={drilldownModal.linkTo}
-                    onClick={() => setDrilldownModal((p) => ({ ...p, isOpen: false }))}
-                    className="btn btn-secondary btn-sm"
-                    style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.8125rem' }}
-                  >
-                    <span>Buka Halaman Lengkap</span>
-                    <ExternalLink size={14} />
-                  </Link>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setDrilldownModal((p) => ({ ...p, isOpen: false }))}
-                  className="btn btn-secondary btn-sm"
-                  style={{ padding: '6px 10px', borderRadius: 8 }}
-                >
-                  <X size={18} />
-                </button>
-              </div>
-            </div>
-
-            <div className="modal-body" style={{ padding: '20px 24px', overflowY: 'auto', flex: 1 }}>
-              {drilldownModal.loading ? (
-                <div style={{ padding: '60px 20px', textAlign: 'center', color: '#64748b' }}>
-                  <div style={{ fontSize: '1.125rem', fontWeight: 600, marginBottom: 8, color: '#0f172a' }}>
-                    Memuat Rincian Data...
-                  </div>
-                  <p style={{ fontSize: '0.875rem' }}>Sedang mengambil data dari server.</p>
-                </div>
-              ) : (
-                <>
-                  <div style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    flexWrap: 'wrap',
-                    gap: 12,
-                    marginBottom: 18,
-                    background: '#f8fafc',
-                    padding: '12px 16px',
-                    borderRadius: 10,
-                    border: '1px solid #e2e8f0',
-                  }}>
-                    <div style={{ position: 'relative', flex: '1 1 200px', minWidth: 0 }}>
-                      <Search size={16} style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
-                      <input
-                        type="text"
-                        className="form-input"
-                        placeholder="Ketik kata kunci untuk mencari dalam tabel ini..."
-                        value={drilldownModal.searchQuery}
-                        onChange={(e) => setDrilldownModal((p) => ({ ...p, searchQuery: e.target.value }))}
-                        style={{ paddingLeft: 38, background: '#ffffff', fontSize: '0.875rem' }}
-                      />
-                    </div>
-                    <div style={{ fontSize: '0.8125rem', color: '#64748b' }}>
-                      Menampilkan <strong>{filteredDrilldownItems.length}</strong> dari <strong>{drilldownModal.items.length}</strong> entri
-                    </div>
-                  </div>
-
-                  {filteredDrilldownItems.length === 0 ? (
-                    <div style={{
-                      padding: '48px 16px',
-                      textAlign: 'center',
-                      background: '#f8fafc',
-                      borderRadius: 12,
-                      border: '1px dashed #cbd5e1',
-                      color: '#64748b',
-                    }}>
-                      <Info size={32} style={{ color: '#94a3b8', margin: '0 auto 10px' }} />
-                      <div style={{ fontSize: '1rem', fontWeight: 600, color: '#0f172a', marginBottom: 4 }}>
-                        Tidak Ada Data
-                      </div>
-                      <p style={{ fontSize: '0.8125rem', margin: 0 }}>
-                        {drilldownModal.searchQuery
-                          ? 'Tidak ditemukan data yang cocok dengan pencarian kata kunci.'
-                          : 'Belum ada data tercatat untuk metrik kotak ini.'}
-                      </p>
-                    </div>
-                  ) : (
-                    <div className="table-container" style={{ maxHeight: '52vh', overflowY: 'auto', border: '1px solid #e2e8f0', borderRadius: 10 }}>
-                      <table className="custom-table" style={{ width: '100%', borderCollapse: 'collapse' }}>
-                        {drilldownModal.category === 'guest' && (
-                          <>
-                            <thead>
-                              <tr>
-                                <th style={{ width: 55 }}>Foto</th>
-                                <th>Nama & Kategori</th>
-                                <th>Instansi / Kampus</th>
-                                <th>Tujuan & Lantai</th>
-                                <th>No. Kartu</th>
-                                <th>Waktu Datang</th>
-                                <th>Status</th>
-                              </tr>
-                            </thead>
-                            <tbody>
-                              {filteredDrilldownItems.map((g) => (
-                                <tr key={g.id}>
-                                  <td>
-                                    {g.guest_photo_url || g.identity_photo_url ? (
-                                      <button
-                                        type="button"
-                                        onClick={() => {
-                                          setSelectedPhoto(g.guest_photo_url || g.identity_photo_url);
-                                          setPhotoTitle(`Foto Tamu: ${g.name}`);
-                                        }}
-                                        style={{
-                                          width: 38,
-                                          height: 38,
-                                          borderRadius: 8,
-                                          overflow: 'hidden',
-                                          border: '1px solid #e2e8f0',
-                                          padding: 0,
-                                          cursor: 'pointer',
-                                          display: 'block',
-                                        }}
-                                        title="Klik untuk memperbesar foto tamu"
-                                      >
-                                        <img src={g.guest_photo_url || g.identity_photo_url} alt={g.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                                      </button>
-                                    ) : (
-                                      <div style={{ width: 38, height: 38, borderRadius: 8, background: '#f1f5f9', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#94a3b8' }}>
-                                        <Users size={18} />
-                                      </div>
-                                    )}
-                                  </td>
-                                  <td>
-                                    <div style={{ fontWeight: 600, color: '#0f172a' }}>{g.name}</div>
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 2 }}>
-                                      <span style={{
-                                        fontSize: '0.6875rem',
-                                        fontWeight: 700,
-                                        padding: '1px 6px',
-                                        borderRadius: 4,
-                                        background: g.category === 'magang' ? '#f8fafc' : (g.category === 'vendor' ? '#fefce8' : '#f0fdf4'),
-                                        color: g.category === 'magang' ? '#475569' : (g.category === 'vendor' ? '#92400e' : '#047857'),
-                                        border: `1px solid ${g.category === 'magang' ? '#cbd5e1' : (g.category === 'vendor' ? '#fde68a' : '#bbf7d0')}`,
-                                      }}>
-                                        {g.category === 'magang' ? 'Magang / PKL' : (g.category === 'vendor' ? 'Vendor' : 'Tamu Umum')}
-                                      </span>
-                                      <span style={{ fontSize: '0.75rem', color: '#64748b' }}>{g.identity_type}</span>
-                                    </div>
-                                  </td>
-                                  <td>
-                                    <div style={{ fontWeight: 500, color: '#1e293b' }}>{g.institution}</div>
-                                    <div style={{ fontSize: '0.75rem', color: '#64748b' }}>Keperluan: {g.purpose}</div>
-                                    {g.work_order_number && (
-                                      <div style={{ fontSize: '0.6875rem', color: '#92400e', fontWeight: 600, fontFamily: 'monospace', marginTop: 2 }}>
-                                        No. Surat: {g.work_order_number}
-                                      </div>
-                                    )}
-                                  </td>
-                                  <td>
-                                    <div style={{ fontWeight: 500, color: '#1e293b' }}>{g.destination_division}</div>
-                                    <div style={{ fontSize: '0.75rem', color: '#059669', fontWeight: 600 }}>{g.destination_floor}</div>
-                                  </td>
-                                  <td>
-                                    {g.card_number ? (
-                                      <span style={{
-                                        fontFamily: 'monospace',
-                                        fontWeight: 700,
-                                        fontSize: '0.8125rem',
-                                        background: '#eff6ff',
-                                        color: '#1d4ed8',
-                                        padding: '3px 8px',
-                                        borderRadius: 6,
-                                        border: '1px solid #bfdbfe',
-                                        display: 'inline-flex',
-                                        alignItems: 'center',
-                                        gap: 4,
-                                      }}>
-                                        <CreditCard size={12} />
-                                        <span>{g.card_number}</span>
-                                      </span>
-                                    ) : (
-                                      <span style={{ color: '#94a3b8', fontSize: '0.8125rem' }}>-</span>
-                                    )}
-                                  </td>
-                                  <td style={{ fontSize: '0.8125rem', color: '#64748b', whiteSpace: 'nowrap' }}>
-                                    <div>{new Date(g.submitted_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}</div>
-                                    <div style={{ fontWeight: 600, color: '#0f172a' }}>{new Date(g.submitted_at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })} WIB</div>
-                                  </td>
-                                  <td>
-                                    <StatusBadge status={g.status} />
-                                  </td>
-                                </tr>
-                              ))}
-                            </tbody>
-                          </>
-                        )}
-
-                        {drilldownModal.category === 'security' && (
-                          <>
-                            <thead>
-                              <tr>
-                                <th style={{ width: 55 }}>Foto</th>
-                                <th>Area & Lantai</th>
-                                <th>Petugas Security</th>
-                                <th>Waktu Patroli</th>
-                                <th>Status Kondisi</th>
-                                <th>Deskripsi / Temuan</th>
-                              </tr>
-                            </thead>
-                            <tbody>
-                              {filteredDrilldownItems.map((l) => (
-                                <tr key={l.id}>
-                                  <td>
-                                    {l.photo_url ? (
-                                      <button
-                                        type="button"
-                                        onClick={() => {
-                                          setSelectedPhoto(l.photo_url);
-                                          setPhotoTitle(`Inspeksi Area: ${l.area?.name} (${l.status})`);
-                                        }}
-                                        style={{ width: 38, height: 38, borderRadius: 8, overflow: 'hidden', border: '1px solid #e2e8f0', padding: 0, cursor: 'pointer', display: 'block' }}
-                                      >
-                                        <img src={l.photo_url} alt={l.area?.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                                      </button>
-                                    ) : (
-                                      <div style={{ width: 38, height: 38, borderRadius: 8, background: '#f1f5f9', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#94a3b8' }}>
-                                        <Building size={18} />
-                                      </div>
-                                    )}
-                                  </td>
-                                  <td>
-                                    <div style={{ fontWeight: 700, color: '#0f172a' }}>{l.area?.name}</div>
-                                    <div style={{ fontSize: '0.75rem', color: '#059669', fontWeight: 600 }}>{l.area?.floor}</div>
-                                  </td>
-                                  <td style={{ fontWeight: 600, color: '#1e293b' }}>{l.security?.name || '-'}</td>
-                                  <td style={{ fontSize: '0.8125rem', color: '#64748b', whiteSpace: 'nowrap' }}>
-                                    <div>{new Date(l.checked_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}</div>
-                                    <div style={{ fontWeight: 600, color: '#0f172a' }}>{new Date(l.checked_at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })} WIB</div>
-                                  </td>
-                                  <td><StatusBadge status={l.status} /></td>
-                                  <td style={{ fontSize: '0.8125rem', color: '#1e293b' }}>{l.description}</td>
-                                </tr>
-                              ))}
-                            </tbody>
-                          </>
-                        )}
-
-                        {drilldownModal.category === 'area_checked' && (
-                          <>
-                            <thead>
-                              <tr>
-                                <th style={{ width: 55 }}>Foto</th>
-                                <th>Nama Area Gedung</th>
-                                <th>Lantai</th>
-                                <th>Status Pengecekan</th>
-                                <th>Petugas Pemeriksa</th>
-                                <th>Waktu Pengecekan</th>
-                              </tr>
-                            </thead>
-                            <tbody>
-                              {filteredDrilldownItems.map((a) => (
-                                <tr key={a.id}>
-                                  <td>
-                                    {a.photo_url ? (
-                                      <button
-                                        type="button"
-                                        onClick={() => {
-                                          setSelectedPhoto(a.photo_url);
-                                          setPhotoTitle(`Inspeksi Area: ${a.name} (${a.latest_status})`);
-                                        }}
-                                        style={{ width: 38, height: 38, borderRadius: 8, overflow: 'hidden', border: '1px solid #e2e8f0', padding: 0, cursor: 'pointer', display: 'block' }}
-                                      >
-                                        <img src={a.photo_url} alt={a.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                                      </button>
-                                    ) : (
-                                      <div style={{ width: 38, height: 38, borderRadius: 8, background: '#f1f5f9', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#94a3b8' }}>
-                                        <Building size={18} />
-                                      </div>
-                                    )}
-                                  </td>
-                                  <td>
-                                    <div style={{ fontWeight: 700, color: '#0f172a' }}>{a.name}</div>
-                                    <div style={{ fontSize: '0.75rem', color: '#64748b' }}>{a.description}</div>
-                                  </td>
-                                  <td style={{ fontWeight: 600, color: '#059669', fontSize: '0.8125rem' }}>{a.floor}</td>
-                                  <td><StatusBadge status={a.latest_status} /></td>
-                                  <td style={{ fontWeight: 600, color: '#1e293b' }}>{a.security_name}</td>
-                                  <td style={{ fontSize: '0.8125rem', color: '#64748b' }}>
-                                    {a.checked_at ? `${new Date(a.checked_at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })} WIB` : '-'}
-                                  </td>
-                                </tr>
-                              ))}
-                            </tbody>
-                          </>
-                        )}
-
-                        {drilldownModal.category === 'area_unchecked' && (
-                          <>
-                            <thead>
-                              <tr>
-                                <th style={{ width: 50 }}>No</th>
-                                <th>Nama Area Gedung</th>
-                                <th>Lantai</th>
-                                <th>Deskripsi Area</th>
-                                <th>Status Shift</th>
-                                <th>Tindakan</th>
-                              </tr>
-                            </thead>
-                            <tbody>
-                              {filteredDrilldownItems.map((a, idx) => (
-                                <tr key={a.id}>
-                                  <td style={{ fontWeight: 700, color: '#94a3b8' }}>{idx + 1}</td>
-                                  <td style={{ fontWeight: 700, color: '#0f172a' }}>{a.name}</td>
-                                  <td style={{ fontWeight: 600, color: '#059669', fontSize: '0.8125rem' }}>{a.floor}</td>
-                                  <td style={{ fontSize: '0.8125rem', color: '#64748b' }}>{a.description || '-'}</td>
-                                  <td>
-                                    <span style={{
-                                      background: '#fffbeb',
-                                      color: '#b45309',
-                                      border: '1px solid #fde68a',
-                                      fontWeight: 700,
-                                      fontSize: '0.75rem',
-                                      padding: '3px 8px',
-                                      borderRadius: 6,
-                                    }}>
-                                      Belum Diperiksa
-                                    </span>
-                                  </td>
-                                  <td>
-                                    <Link
-                                      to="/security-book"
-                                      className="btn btn-secondary btn-sm"
-                                      style={{ fontSize: '0.75rem', padding: '4px 10px', display: 'inline-flex', alignItems: 'center', gap: 4 }}
-                                    >
-                                      <span>Lihat Security Book</span>
-                                      <ArrowRight size={12} />
-                                    </Link>
-                                  </td>
-                                </tr>
-                              ))}
-                            </tbody>
-                          </>
-                        )}
-                      </table>
-                    </div>
-                  )}
-                </>
-              )}
-            </div>
-
-            <div className="modal-footer" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 24px', background: '#f8fafc', borderTop: '1px solid #e2e8f0' }}>
-              <span style={{ fontSize: '0.8125rem', color: '#64748b' }}>
-                Klik foto untuk melihat dokumentasi dalam ukuran besar.
-              </span>
-              <div style={{ display: 'flex', gap: 10 }}>
-                <button
-                  type="button"
-                  onClick={() => setDrilldownModal((p) => ({ ...p, isOpen: false }))}
-                  className="btn btn-secondary"
-                >
-                  Tutup
-                </button>
-                {drilldownModal.linkTo && (
-                  <Link
-                    to={drilldownModal.linkTo}
-                    onClick={() => setDrilldownModal((p) => ({ ...p, isOpen: false }))}
-                    className="btn btn-primary"
-                    style={{ display: 'flex', alignItems: 'center', gap: 6 }}
-                  >
-                    <span>Buka Halaman Lengkap</span>
-                    <ArrowRight size={15} />
-                  </Link>
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      <DashboardDrilldownModal
+        modal={drilldownModal}
+        onClose={() => setDrilldownModal((p) => ({ ...p, isOpen: false }))}
+        onSearchChange={(q) => setDrilldownModal((p) => ({ ...p, searchQuery: q }))}
+        onOpenPhoto={(src, title) => {
+          setSelectedPhoto(src);
+          setPhotoTitle(title);
+        }}
+      />
 
       {/* Image Zoom Modal */}
       <ImageModal
