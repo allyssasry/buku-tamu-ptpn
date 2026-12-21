@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
@@ -27,7 +27,9 @@ import {
   Building2,
   FileText,
   Wrench,
-  Package
+  Package,
+  CheckCircle2,
+  AlertCircle
 } from 'lucide-react';
 
 const CARD_OPTIONS = Array.from({ length: 50 }, (_, i) => String(i + 1).padStart(3, '0'));
@@ -116,6 +118,13 @@ const GuestList = () => {
   const [actionLoading, setActionLoading] = useState(false);
   const [activeCardsData, setActiveCardsData] = useState({ occupied: [], details: {} });
 
+  // Bulk delete selection state (admin only)
+  const [selectedGuestIds, setSelectedGuestIds] = useState([]);
+  const [isBulkDeleteOpen, setIsBulkDeleteOpen] = useState(false);
+  const [bulkDeleting, setBulkDeleting] = useState(false);
+  const [feedbackNotice, setFeedbackNotice] = useState(null);
+  const selectAllCheckboxRef = useRef(null);
+
   const fetchActiveCards = async () => {
     try {
       const res = await api.get('/active-cards');
@@ -197,8 +206,72 @@ const GuestList = () => {
   };
 
   useEffect(() => {
+    setSelectedGuestIds([]);
     fetchGuests(1);
   }, [search, status, category, floor, date, period]);
+
+  const visibleGuestIds = guests.map((g) => g.id);
+  const selectedVisibleCount = visibleGuestIds.filter((id) => selectedGuestIds.includes(id)).length;
+  const isAllVisibleSelected = visibleGuestIds.length > 0 && selectedVisibleCount === visibleGuestIds.length;
+  const isSomeVisibleSelected = selectedVisibleCount > 0 && selectedVisibleCount < visibleGuestIds.length;
+
+  useEffect(() => {
+    if (selectAllCheckboxRef.current) {
+      selectAllCheckboxRef.current.indeterminate = isSomeVisibleSelected;
+    }
+  }, [isSomeVisibleSelected]);
+
+  const handlePageChange = (targetPage) => {
+    setSelectedGuestIds([]);
+    fetchGuests(targetPage);
+  };
+
+  const handleToggleSelectAll = () => {
+    if (!isAdmin || visibleGuestIds.length === 0) return;
+    if (isAllVisibleSelected) {
+      setSelectedGuestIds([]);
+    } else {
+      setSelectedGuestIds(visibleGuestIds);
+    }
+  };
+
+  const handleToggleSelectRow = (guestId) => {
+    if (!isAdmin) return;
+    setSelectedGuestIds((prev) =>
+      prev.includes(guestId) ? prev.filter((id) => id !== guestId) : [...prev, guestId]
+    );
+  };
+
+  const handleBulkDelete = async () => {
+    if (!isAdmin || selectedGuestIds.length === 0) return;
+    setBulkDeleting(true);
+    try {
+      const deletingAllOnLastPage =
+        selectedVisibleCount >= guests.length && pagination.current_page > 1;
+      const res = await api.post('/guests/bulk-delete', { ids: selectedGuestIds }, { timeout: 60000 });
+      const nextPage = deletingAllOnLastPage ? pagination.current_page - 1 : pagination.current_page;
+
+      setIsBulkDeleteOpen(false);
+      setSelectedGuestIds([]);
+      await Promise.all([fetchGuests(nextPage), fetchActiveCards()]);
+      notifyLiveDataChange('guests');
+
+      setFeedbackNotice({
+        type: 'success',
+        text: res.data?.message || 'Data tamu terpilih berhasil dihapus permanen.',
+      });
+    } catch (err) {
+      const errMsg =
+        err.response?.data?.message ||
+        (err.code === 'ECONNABORTED'
+          ? 'Permintaan memakan waktu terlalu lama (timeout). Silakan coba lagi.'
+          : 'Gagal menghapus data tamu yang dipilih.');
+      setIsBulkDeleteOpen(false);
+      setFeedbackNotice({ type: 'error', text: errMsg });
+    } finally {
+      setBulkDeleting(false);
+    }
+  };
 
   useAutoRefresh(
     () =>
@@ -208,7 +281,7 @@ const GuestList = () => {
       ]),
     {
       intervalMs: 3000,
-      enabled: !actionConfirm.isOpen && !selectedGuest && !photoModal.isOpen,
+      enabled: !actionConfirm.isOpen && !selectedGuest && !photoModal.isOpen && !isBulkDeleteOpen && !bulkDeleting,
     }
   );
 
@@ -604,11 +677,122 @@ const GuestList = () => {
         </div>
       )}
 
+      {/* Feedback Notification */}
+      {feedbackNotice && (
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: 12,
+            padding: '10px 16px',
+            marginBottom: 12,
+            borderRadius: 10,
+            fontSize: '0.875rem',
+            background: feedbackNotice.type === 'success' ? '#ecfdf5' : '#fef2f2',
+            color: feedbackNotice.type === 'success' ? '#047857' : '#dc2626',
+            border: `1px solid ${feedbackNotice.type === 'success' ? '#a7f3d0' : '#fecaca'}`,
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 600 }}>
+            {feedbackNotice.type === 'success' ? <CheckCircle2 size={17} /> : <AlertCircle size={17} />}
+            <span>{feedbackNotice.text}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setFeedbackNotice(null)}
+            style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: 'inherit', padding: 2 }}
+            aria-label="Tutup notifikasi"
+          >
+            <X size={16} />
+          </button>
+        </div>
+      )}
+
+      {/* Bulk Action Bar (Admin Only) */}
+      {isAdmin && (
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: 12,
+            padding: '10px 16px',
+            marginBottom: 12,
+            borderRadius: 10,
+            background: selectedGuestIds.length > 0 ? '#fef2f2' : '#ffffff',
+            border: `1px solid ${selectedGuestIds.length > 0 ? '#fecaca' : '#e2e8f0'}`,
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <span
+              style={{
+                fontSize: '0.8125rem',
+                fontWeight: 600,
+                padding: '3px 10px',
+                borderRadius: 6,
+                background: selectedGuestIds.length > 0 ? '#fee2e2' : '#f1f5f9',
+                color: selectedGuestIds.length > 0 ? '#b91c1c' : '#475569',
+              }}
+            >
+              {selectedGuestIds.length} Data Dipilih
+            </span>
+            {selectedGuestIds.length > 0 ? (
+              <button
+                type="button"
+                onClick={() => setSelectedGuestIds([])}
+                className="btn btn-secondary btn-sm"
+                style={{ fontSize: '0.75rem' }}
+              >
+                Batalkan Pilihan
+              </button>
+            ) : (
+              <span style={{ fontSize: '0.8125rem', color: '#64748b' }}>
+                Centang data tamu pada tabel untuk menghapus beberapa sekaligus.
+              </span>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setIsBulkDeleteOpen(true)}
+            disabled={selectedGuestIds.length === 0 || bulkDeleting}
+            className="btn btn-danger btn-sm"
+            style={{
+              opacity: selectedGuestIds.length === 0 || bulkDeleting ? 0.5 : 1,
+              cursor: selectedGuestIds.length === 0 || bulkDeleting ? 'not-allowed' : 'pointer',
+            }}
+          >
+            <Trash2 size={14} />
+            <span>
+              Hapus Terpilih
+              {selectedGuestIds.length > 0 ? ` (${selectedGuestIds.length})` : ''}
+            </span>
+          </button>
+        </div>
+      )}
+
       {/* Main Table */}
       <div className="table-container">
         <table className="custom-table">
           <thead>
             <tr>
+              {isAdmin && (
+                <th style={{ width: 44, textAlign: 'center' }}>
+                  <input
+                    ref={selectAllCheckboxRef}
+                    type="checkbox"
+                    checked={isAllVisibleSelected}
+                    onChange={handleToggleSelectAll}
+                    disabled={loading || guests.length === 0}
+                    aria-label="Pilih Semua"
+                    title="Pilih Semua data pada halaman ini"
+                    style={{ width: 16, height: 16, cursor: guests.length > 0 ? 'pointer' : 'not-allowed', accentColor: '#dc2626' }}
+                  />
+                </th>
+              )}
               <th>Waktu</th>
               <th>Kategori</th>
               <th>Nama Pengunjung</th>
@@ -624,13 +808,13 @@ const GuestList = () => {
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={10} style={{ textAlign: 'center', padding: 40, color: '#94a3b8' }}>
+                <td colSpan={isAdmin ? 11 : 10} style={{ textAlign: 'center', padding: 40, color: '#94a3b8' }}>
                   Memuat data tamu...
                 </td>
               </tr>
             ) : errorMessage ? (
               <tr>
-                <td colSpan={10} style={{ textAlign: 'center', padding: 30, color: '#ef4444' }}>
+                <td colSpan={isAdmin ? 11 : 10} style={{ textAlign: 'center', padding: 30, color: '#ef4444' }}>
                   <div style={{ fontWeight: 600, marginBottom: 8 }}>{errorMessage}</div>
                   <button className="btn btn-secondary btn-sm" onClick={() => fetchGuests(pagination.current_page)}>
                     Coba Muat Ulang
@@ -639,13 +823,24 @@ const GuestList = () => {
               </tr>
             ) : guests.length === 0 ? (
               <tr>
-                <td colSpan={10} style={{ textAlign: 'center', padding: 40, color: '#94a3b8' }}>
+                <td colSpan={isAdmin ? 11 : 10} style={{ textAlign: 'center', padding: 40, color: '#94a3b8' }}>
                   Tidak ada data tamu yang sesuai dengan filter yang dipilih.
                 </td>
               </tr>
             ) : (
               guests.map((g) => (
-                <tr key={g.id}>
+                <tr key={g.id} style={selectedGuestIds.includes(g.id) ? { background: '#fef2f2' } : undefined}>
+                  {isAdmin && (
+                    <td style={{ textAlign: 'center' }}>
+                      <input
+                        type="checkbox"
+                        checked={selectedGuestIds.includes(g.id)}
+                        onChange={() => handleToggleSelectRow(g.id)}
+                        aria-label={`Pilih ${g.name}`}
+                        style={{ width: 16, height: 16, cursor: 'pointer', accentColor: '#dc2626' }}
+                      />
+                    </td>
+                  )}
                   <td style={{ fontSize: '0.8125rem' }}>
                     <div style={{ fontWeight: 600 }}>
                       {new Date(g.submitted_at).toLocaleDateString('id-ID', { day: '2-digit', month: 'short' })}
@@ -866,7 +1061,7 @@ const GuestList = () => {
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
             <button
               type="button"
-              onClick={() => fetchGuests(Math.max(1, pagination.current_page - 1))}
+              onClick={() => handlePageChange(Math.max(1, pagination.current_page - 1))}
               disabled={pagination.current_page <= 1 || loading}
               className="btn btn-secondary btn-sm"
               style={{
@@ -905,7 +1100,7 @@ const GuestList = () => {
                   <button
                     key={item}
                     type="button"
-                    onClick={() => item !== current && fetchGuests(item)}
+                    onClick={() => item !== current && handlePageChange(item)}
                     disabled={loading}
                     className={`btn btn-sm ${item === current ? 'btn-primary' : 'btn-secondary'}`}
                     style={{
@@ -922,7 +1117,7 @@ const GuestList = () => {
 
             <button
               type="button"
-              onClick={() => fetchGuests(Math.min(pagination.last_page, pagination.current_page + 1))}
+              onClick={() => handlePageChange(Math.min(pagination.last_page, pagination.current_page + 1))}
               disabled={pagination.current_page >= pagination.last_page || loading}
               className="btn btn-secondary btn-sm"
               style={{
@@ -1525,6 +1720,18 @@ const GuestList = () => {
         confirmText="Ya, Lanjutkan"
         confirmType={actionConfirm.type === 'delete' ? 'danger' : 'primary'}
         isLoading={actionLoading}
+      />
+
+      {/* Bulk Delete Confirmation */}
+      <ConfirmationDialog
+        isOpen={isBulkDeleteOpen}
+        onClose={() => !bulkDeleting && setIsBulkDeleteOpen(false)}
+        onConfirm={handleBulkDelete}
+        title="Hapus Data Kunjungan Tamu?"
+        message={`Apakah Anda yakin ingin menghapus ${selectedGuestIds.length} data tamu yang dipilih secara permanen? Riwayat penitipan identitas terkait juga akan dihapus.`}
+        confirmType="danger"
+        confirmText="Ya, Hapus"
+        isLoading={bulkDeleting}
       />
 
       {/* Zoom Photo & Document Modal */}

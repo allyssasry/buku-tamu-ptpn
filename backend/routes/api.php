@@ -37,6 +37,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Guests Management & Verification
     Route::get('/guests', [GuestController::class, 'index']);
+    Route::post('/guests/bulk-delete', [GuestController::class, 'bulkDestroy']);
     Route::get('/guests/{id}', [GuestController::class, 'show']);
     Route::put('/guests/{id}', [GuestController::class, 'update']);
     Route::delete('/guests/{id}', [GuestController::class, 'destroy']);

@@ -552,6 +552,12 @@ class GuestController extends Controller
 
     public function destroy(Request $request, $id)
     {
+        if ($request->user()?->role !== 'admin') {
+            return response()->json([
+                'message' => 'Hanya Admin yang berwenang menghapus data tamu.'
+            ], 403);
+        }
+
         $guest = Guest::findOrFail($id);
         $name = $guest->name;
         $guest->delete();
@@ -564,6 +570,54 @@ class GuestController extends Controller
         );
 
         return response()->json(['message' => 'Data tamu berhasil dihapus.']);
+    }
+
+    public function bulkDestroy(Request $request)
+    {
+        $user = $request->user();
+        if ($user?->role !== 'admin') {
+            return response()->json([
+                'message' => 'Hanya Admin yang berwenang menghapus data tamu.'
+            ], 403);
+        }
+
+        $validated = $request->validate([
+            'ids' => 'required|array|min:1',
+            'ids.*' => 'integer|distinct',
+        ]);
+
+        $ids = array_values(array_unique(array_map('intval', $validated['ids'])));
+        $guests = Guest::whereIn('id', $ids)->get(['id', 'name']);
+
+        if ($guests->isEmpty()) {
+            return response()->json([
+                'message' => 'Data tamu yang dipilih tidak ditemukan atau sudah dihapus sebelumnya.',
+            ], 422);
+        }
+
+        $foundIds = $guests->pluck('id')->all();
+        $labels = $guests->map(fn ($g) => "{$g->name} (#{$g->id})")->take(10)->implode(', ');
+        if ($guests->count() > 10) {
+            $labels .= ', ...';
+        }
+
+        $deletedCount = DB::transaction(function () use ($foundIds, $labels, $user) {
+            IdentityDeposit::whereIn('guest_id', $foundIds)->delete();
+            $count = Guest::whereIn('id', $foundIds)->delete();
+            AuditLog::log(
+                $user->id,
+                'BULK_DELETE_GUEST',
+                'GUEST',
+                "{$count} data tamu dihapus sekaligus oleh {$user->name}: {$labels}."
+            );
+            return $count;
+        });
+
+        return response()->json([
+            'message' => "{$deletedCount} data tamu berhasil dihapus permanen.",
+            'deleted_count' => $deletedCount,
+            'deleted_ids' => $foundIds,
+        ]);
     }
 
     public function verify(Request $request, $id)
