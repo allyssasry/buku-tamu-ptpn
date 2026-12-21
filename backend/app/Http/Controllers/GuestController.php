@@ -303,7 +303,7 @@ class GuestController extends Controller
             'notes' => 'nullable|string',
             'category' => 'nullable|string|in:tamu,magang,vendor',
             'card_number' => 'nullable|string|max:100',
-            'guest_photo' => 'required', // Foto diri wajib
+            'guest_photo' => ($isMagang || $isVendor) ? 'required' : 'nullable',
             'work_order_number' => $isVendor ? 'required|string|max:255' : 'nullable|string|max:255',
             'work_order_document' => 'nullable',
             'items_brought_in' => $isVendor ? 'required|string' : 'nullable|string',
@@ -337,12 +337,14 @@ class GuestController extends Controller
         $identityPhotoPath = ($request->hasFile('identity_photo') || $request->filled('identity_photo'))
             ? FileStorageService::storePhoto($request->file('identity_photo') ?? $request->input('identity_photo'), 'identities')
             : null;
-        $guestPhotoPath = FileStorageService::storePhoto($request->file('guest_photo') ?? $request->input('guest_photo'), 'guests');
+        $guestPhotoPath = ($request->hasFile('guest_photo') || $request->filled('guest_photo'))
+            ? FileStorageService::storePhoto($request->file('guest_photo') ?? $request->input('guest_photo'), 'guests')
+            : null;
         $workOrderDocPath = ($request->hasFile('work_order_document') || $request->filled('work_order_document'))
             ? FileStorageService::storeDocument($request->file('work_order_document') ?? $request->input('work_order_document'), 'documents')
             : null;
 
-        if (!$guestPhotoPath) {
+        if (($isMagang || $isVendor) && !$guestPhotoPath) {
             return response()->json(['message' => 'Foto diri tamu wajib diambil atau diunggah.'], 422);
         }
 

@@ -191,7 +191,6 @@ const GuestForm = () => {
       if (!formData.purpose.trim()) return setError('Keperluan kunjungan wajib diisi.');
       if (!formData.meeting_with.trim()) return setError('Bertemu dengan wajib diisi.');
       if (!formData.destination_division.trim()) return setError('Direksi / Divisi / Unit yang dituju wajib dipilih.');
-      if (!formData.guest_photo) return setError('Foto diri tamu wajib diambil atau diunggah.');
       if (!formData.consent) return setError('Persetujuan penggunaan data wajib dicentang.');
     }
 
@@ -1088,13 +1087,13 @@ const GuestForm = () => {
                 </div>
 
                 <div style={{ marginTop: 16 }}>
-                  {/* Photo Diri Tamu (Wajib) */}
+                  {/* Photo Diri Tamu Umum (Opsional) */}
                   <CameraCapture
-                    label="Foto Diri / Wajah Tamu"
-                    required={true}
+                    label="Foto Diri / Wajah Tamu (Opsional)"
+                    required={false}
                     value={formData.guest_photo}
                     onChange={(photo) => handleChange('guest_photo', photo)}
-                    placeholderText="Ambil foto wajah tamu di meja resepsionis atau upload foto"
+                    placeholderText="Ambil foto wajah tamu atau upload foto (opsional, boleh dikosongkan)"
                   />
                 </div>
               </div>
