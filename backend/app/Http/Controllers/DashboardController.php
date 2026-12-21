@@ -27,9 +27,14 @@ class DashboardController extends Controller
             COALESCE(SUM(CASE WHEN submitted_at >= ? THEN 1 ELSE 0 END), 0) as this_month,
             COALESCE(SUM(CASE WHEN status = 'Sedang Berkunjung' THEN 1 ELSE 0 END), 0) as currently_in,
             COUNT(DISTINCT institution) as total_institutions,
+            COALESCE(SUM(CASE WHEN (category = 'tamu' OR category IS NULL) AND DATE(submitted_at) = ? THEN 1 ELSE 0 END), 0) as tamu_today,
+            COALESCE(SUM(CASE WHEN (category = 'tamu' OR category IS NULL) AND submitted_at >= ? THEN 1 ELSE 0 END), 0) as tamu_week,
+            COALESCE(SUM(CASE WHEN (category = 'tamu' OR category IS NULL) THEN 1 ELSE 0 END), 0) as tamu_all,
             COALESCE(SUM(CASE WHEN category = 'magang' AND DATE(submitted_at) = ? THEN 1 ELSE 0 END), 0) as magang_today,
+            COALESCE(SUM(CASE WHEN category = 'magang' AND submitted_at >= ? THEN 1 ELSE 0 END), 0) as magang_week,
             COALESCE(SUM(CASE WHEN category = 'magang' AND status = 'Sedang Berkunjung' THEN 1 ELSE 0 END), 0) as magang_currently_in,
             COALESCE(SUM(CASE WHEN category = 'magang' AND submitted_at >= ? THEN 1 ELSE 0 END), 0) as total_magang_month,
+            COALESCE(SUM(CASE WHEN category = 'magang' THEN 1 ELSE 0 END), 0) as magang_all,
             COALESCE(SUM(CASE WHEN (category = 'tamu' OR category IS NULL) AND submitted_at >= ? THEN 1 ELSE 0 END), 0) as total_tamu_month,
             COALESCE(SUM(CASE WHEN category = 'vendor' AND DATE(submitted_at) = ? THEN 1 ELSE 0 END), 0) as vendor_today,
             COALESCE(SUM(CASE WHEN category = 'vendor' AND submitted_at >= ? THEN 1 ELSE 0 END), 0) as vendor_this_week,
@@ -38,7 +43,9 @@ class DashboardController extends Controller
             COALESCE(SUM(CASE WHEN category = 'vendor' THEN 1 ELSE 0 END), 0) as vendor_total
         ", [
             $today, $startOfWeek, $startOfMonth,
-            $today, $startOfMonth, $startOfMonth,
+            $today, $startOfWeek,
+            $today, $startOfWeek, $startOfMonth,
+            $startOfMonth,
             $today, $startOfWeek, $startOfMonth,
         ])->first();
 
@@ -418,6 +425,55 @@ class DashboardController extends Controller
             ];
         }
 
+        // Weekly (last 4 weeks) & Monthly (last 6 months) trends in one lightweight timestamp query
+        $sixMonthsStart = Carbon::today()->subMonths(5)->startOfMonth();
+        $recentTimestamps = DB::table('guests')
+            ->where('submitted_at', '>=', $sixMonthsStart->toDateTimeString())
+            ->pluck('submitted_at');
+
+        $weeklyBuckets = [];
+        for ($w = 3; $w >= 0; $w--) {
+            $wStart = Carbon::now()->startOfWeek()->subWeeks($w);
+            $wEnd = (clone $wStart)->endOfWeek();
+            $weeklyBuckets[] = [
+                'start' => $wStart,
+                'end' => $wEnd,
+                'label' => $wStart->format('d/m'),
+                'count' => 0,
+            ];
+        }
+
+        $monthlyBuckets = [];
+        for ($m = 5; $m >= 0; $m--) {
+            $mDate = Carbon::today()->startOfMonth()->subMonths($m);
+            $monthlyBuckets[$mDate->format('Y-m')] = [
+                'label' => $mDate->translatedFormat('M y'),
+                'count' => 0,
+            ];
+        }
+
+        foreach ($recentTimestamps as $ts) {
+            if (!$ts) continue;
+            $dt = Carbon::parse($ts);
+            $ym = $dt->format('Y-m');
+            if (isset($monthlyBuckets[$ym])) {
+                $monthlyBuckets[$ym]['count']++;
+            }
+            foreach ($weeklyBuckets as &$wb) {
+                if ($dt->betweenIncluded($wb['start'], $wb['end'])) {
+                    $wb['count']++;
+                    break;
+                }
+            }
+            unset($wb);
+        }
+
+        $weeklyTrend = array_map(fn ($wb) => [
+            'label' => $wb['label'],
+            'count' => $wb['count'],
+        ], $weeklyBuckets);
+        $monthlyTrend = array_values($monthlyBuckets);
+
         // 2. Security Metrics in single aggregate query
         $secSummary = DB::table('security_logs')->selectRaw("
             COUNT(*) as total_checks,
@@ -488,6 +544,7 @@ class DashboardController extends Controller
 
         return response()->json([
             'guest_stats' => [
+                'total_all' => (int) ($guestSummary->total_all ?? 0),
                 'today' => (int) ($guestSummary->today ?? 0),
                 'this_week' => (int) ($guestSummary->this_week ?? 0),
                 'this_month' => (int) ($guestSummary->this_month ?? 0),
@@ -508,6 +565,28 @@ class DashboardController extends Controller
                     'magang' => (int) ($guestSummary->total_magang_month ?? 0),
                     'vendor' => (int) ($guestSummary->vendor_this_month ?? 0),
                 ],
+                'by_category_periods' => [
+                    'today' => [
+                        'tamu' => (int) ($guestSummary->tamu_today ?? 0),
+                        'magang' => (int) ($guestSummary->magang_today ?? 0),
+                        'vendor' => (int) ($guestSummary->vendor_today ?? 0),
+                    ],
+                    'week' => [
+                        'tamu' => (int) ($guestSummary->tamu_week ?? 0),
+                        'magang' => (int) ($guestSummary->magang_week ?? 0),
+                        'vendor' => (int) ($guestSummary->vendor_this_week ?? 0),
+                    ],
+                    'month' => [
+                        'tamu' => (int) ($guestSummary->total_tamu_month ?? 0),
+                        'magang' => (int) ($guestSummary->total_magang_month ?? 0),
+                        'vendor' => (int) ($guestSummary->vendor_this_month ?? 0),
+                    ],
+                    'all' => [
+                        'tamu' => (int) ($guestSummary->tamu_all ?? 0),
+                        'magang' => (int) ($guestSummary->magang_all ?? 0),
+                        'vendor' => (int) ($guestSummary->vendor_total ?? 0),
+                    ],
+                ],
                 'by_floor' => $visitsByFloor,
                 'by_division' => $visitsByDivision,
                 'floor_monitoring' => $floorMonitoring,
@@ -515,6 +594,8 @@ class DashboardController extends Controller
                 'division_monitoring' => $divisionMonitoring,
                 'key_divisions' => $keyDivisions,
                 'trend' => $sevenDaysTrend,
+                'weekly_trend' => $weeklyTrend,
+                'monthly_trend' => $monthlyTrend,
             ],
             'security_stats' => [
                 'checks_today' => (int) ($secSummary->checks_today ?? 0) + (int) $checklistChecksToday,
