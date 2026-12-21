@@ -14,10 +14,14 @@ class DashboardController extends Controller
 {
     public function index(Request $request)
     {
-        $today = Carbon::today()->toDateString();
-        $startOfWeek = Carbon::now()->startOfWeek()->toDateTimeString();
-        $startOfMonth = Carbon::now()->startOfMonth()->toDateTimeString();
-        $sevenDaysAgo = Carbon::today()->subDays(6)->toDateString();
+        $todayCarbon = Carbon::today();
+        $today = $todayCarbon->toDateString();
+        $weekStartCarbon = Carbon::now()->startOfWeek();
+        $weekEndCarbon = Carbon::now()->endOfWeek();
+        $startOfMonthCarbon = Carbon::now()->startOfMonth();
+        $currentYm = Carbon::now()->format('Y-m');
+        $scheme = ($request->isSecure() || $request->header('x-forwarded-proto') === 'https' || str_contains($request->getHttpHost(), 'vercel.app')) ? 'https' : $request->getScheme();
+        $baseUrl = $scheme . '://' . $request->getHttpHost() . '/api';
 
         $indMonthsFull = [
             '01' => 'Januari', '02' => 'Februari', '03' => 'Maret', '04' => 'April',
@@ -41,7 +45,6 @@ class DashboardController extends Controller
         $periodStart = null;
         $periodEnd = null;
         $activePeriodKey = 'all';
-        $periodLabel = 'Semua Waktu';
 
         if (preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $reqMonth)) {
             $parsedMonth = Carbon::createFromFormat('Y-m', $reqMonth);
@@ -49,169 +52,25 @@ class DashboardController extends Controller
             $periodEnd = (clone $parsedMonth)->endOfMonth();
             $activeMonthValue = $reqMonth;
             $activePeriodKey = 'custom_month';
-            $periodLabel = $formatIndMonth($reqMonth);
         } elseif ($reqPeriod === 'today') {
             $periodStart = Carbon::today();
             $periodEnd = Carbon::now()->endOfDay();
             $activePeriodKey = 'today';
-            $periodLabel = 'Hari Ini';
         } elseif ($reqPeriod === 'week') {
             $periodStart = Carbon::now()->startOfWeek();
             $periodEnd = Carbon::now()->endOfWeek();
             $activePeriodKey = 'week';
-            $periodLabel = 'Minggu Ini';
         } elseif ($reqPeriod === 'month') {
-            $currentYm = Carbon::now()->format('Y-m');
             $periodStart = Carbon::now()->startOfMonth();
             $periodEnd = Carbon::now()->endOfMonth();
             $activePeriodKey = 'month';
             $activeMonthValue = $currentYm;
-            $periodLabel = 'Bulan Ini (' . $formatIndMonth($currentYm) . ')';
         }
 
-        // 1. Guest Metrics in single aggregate query
-        $guestSummary = DB::table('guests')->selectRaw("
-            COUNT(*) as total_all,
-            COALESCE(SUM(CASE WHEN DATE(submitted_at) = ? THEN 1 ELSE 0 END), 0) as today,
-            COALESCE(SUM(CASE WHEN submitted_at >= ? THEN 1 ELSE 0 END), 0) as this_week,
-            COALESCE(SUM(CASE WHEN submitted_at >= ? THEN 1 ELSE 0 END), 0) as this_month,
-            COALESCE(SUM(CASE WHEN status = 'Sedang Berkunjung' THEN 1 ELSE 0 END), 0) as currently_in,
-            COUNT(DISTINCT institution) as total_institutions,
-            COALESCE(SUM(CASE WHEN (category = 'tamu' OR category IS NULL) AND DATE(submitted_at) = ? THEN 1 ELSE 0 END), 0) as tamu_today,
-            COALESCE(SUM(CASE WHEN (category = 'tamu' OR category IS NULL) AND submitted_at >= ? THEN 1 ELSE 0 END), 0) as tamu_week,
-            COALESCE(SUM(CASE WHEN (category = 'tamu' OR category IS NULL) THEN 1 ELSE 0 END), 0) as tamu_all,
-            COALESCE(SUM(CASE WHEN category = 'magang' AND DATE(submitted_at) = ? THEN 1 ELSE 0 END), 0) as magang_today,
-            COALESCE(SUM(CASE WHEN category = 'magang' AND submitted_at >= ? THEN 1 ELSE 0 END), 0) as magang_week,
-            COALESCE(SUM(CASE WHEN category = 'magang' AND status = 'Sedang Berkunjung' THEN 1 ELSE 0 END), 0) as magang_currently_in,
-            COALESCE(SUM(CASE WHEN category = 'magang' AND submitted_at >= ? THEN 1 ELSE 0 END), 0) as total_magang_month,
-            COALESCE(SUM(CASE WHEN category = 'magang' THEN 1 ELSE 0 END), 0) as magang_all,
-            COALESCE(SUM(CASE WHEN (category = 'tamu' OR category IS NULL) AND submitted_at >= ? THEN 1 ELSE 0 END), 0) as total_tamu_month,
-            COALESCE(SUM(CASE WHEN category = 'vendor' AND DATE(submitted_at) = ? THEN 1 ELSE 0 END), 0) as vendor_today,
-            COALESCE(SUM(CASE WHEN category = 'vendor' AND submitted_at >= ? THEN 1 ELSE 0 END), 0) as vendor_this_week,
-            COALESCE(SUM(CASE WHEN category = 'vendor' AND submitted_at >= ? THEN 1 ELSE 0 END), 0) as vendor_this_month,
-            COALESCE(SUM(CASE WHEN category = 'vendor' AND status = 'Sedang Berkunjung' THEN 1 ELSE 0 END), 0) as vendor_currently_in,
-            COALESCE(SUM(CASE WHEN category = 'vendor' THEN 1 ELSE 0 END), 0) as vendor_total
-        ", [
-            $today, $startOfWeek, $startOfMonth,
-            $today, $startOfWeek,
-            $today, $startOfWeek, $startOfMonth,
-            $startOfMonth,
-            $today, $startOfWeek, $startOfMonth,
-        ])->first();
-
-        // Status counts
-        $guestStatusCounts = DB::table('guests')
-            ->select('status', DB::raw('count(*) as count'))
-            ->groupBy('status')
-            ->pluck('count', 'status');
-
-        // Kunjungan berdasarkan lantai (chart & simple list)
-        $visitsByFloor = DB::table('guests')
-            ->select('destination_floor as floor', DB::raw('count(*) as count'))
-            ->groupBy('destination_floor')
-            ->orderByDesc('count')
+        // Single lightweight scan of guests metadata (no base64 blobs) to compute ALL KPIs, breakdowns, trends, & monthly summaries
+        $allGuestDivRows = DB::table('guests')
+            ->select('institution', 'destination_division', 'destination_floor', 'status', 'submitted_at', 'meeting_with', 'category')
             ->get();
-
-        // Kunjungan berdasarkan divisi (chart & simple list)
-        $visitsByDivision = DB::table('guests')
-            ->select('destination_division as division', DB::raw('count(*) as count'))
-            ->groupBy('destination_division')
-            ->orderByDesc('count')
-            ->get();
-
-        // Rekapan Komprehensif Per Lantai (Lantai 11, Lantai 15, Lantai 16, dll.)
-        $rawFloorRows = DB::table('guests')
-            ->select(
-                'destination_floor as floor',
-                DB::raw('COUNT(*) as total'),
-                DB::raw("COALESCE(SUM(CASE WHEN status = 'Sedang Berkunjung' THEN 1 ELSE 0 END), 0) as currently_in"),
-                DB::raw("COALESCE(SUM(CASE WHEN DATE(submitted_at) = '$today' THEN 1 ELSE 0 END), 0) as today"),
-                DB::raw("COALESCE(SUM(CASE WHEN submitted_at >= '$startOfMonth' THEN 1 ELSE 0 END), 0) as this_month"),
-                DB::raw("COALESCE(SUM(CASE WHEN category = 'magang' THEN 1 ELSE 0 END), 0) as magang_count")
-            )
-            ->whereNotNull('destination_floor')
-            ->where('destination_floor', '!=', '')
-            ->where('destination_floor', '!=', '-')
-            ->groupBy('destination_floor')
-            ->orderByDesc('currently_in')
-            ->orderByDesc('total')
-            ->get();
-
-        // Relasi Lantai ke Divisi Tujuan
-        $floorDivisionPairs = DB::table('guests')
-            ->select(
-                'destination_floor as floor',
-                'destination_division as division',
-                DB::raw('COUNT(*) as total'),
-                DB::raw("COALESCE(SUM(CASE WHEN status = 'Sedang Berkunjung' THEN 1 ELSE 0 END), 0) as currently_in")
-            )
-            ->whereNotNull('destination_floor')
-            ->where('destination_floor', '!=', '')
-            ->where('destination_floor', '!=', '-')
-            ->groupBy('destination_floor', 'destination_division')
-            ->orderByDesc('total')
-            ->get();
-
-        $divisionsByFloor = [];
-        $floorsByDivision = [];
-        foreach ($floorDivisionPairs as $pair) {
-            $f = $pair->floor;
-            $d = $pair->division ?: 'Umum / Lainnya';
-            if (!isset($divisionsByFloor[$f])) {
-                $divisionsByFloor[$f] = [];
-            }
-            $divisionsByFloor[$f][] = [
-                'division' => $d,
-                'total' => (int) $pair->total,
-                'currently_in' => (int) $pair->currently_in,
-            ];
-
-            if (!isset($floorsByDivision[$d])) {
-                $floorsByDivision[$d] = [];
-            }
-            $floorsByDivision[$d][] = [
-                'floor' => $f,
-                'total' => (int) $pair->total,
-                'currently_in' => (int) $pair->currently_in,
-            ];
-        }
-
-        $floorMonitoring = $rawFloorRows->map(function ($item) use ($divisionsByFloor) {
-            return [
-                'floor' => $item->floor,
-                'total' => (int) $item->total,
-                'currently_in' => (int) $item->currently_in,
-                'today' => (int) $item->today,
-                'this_month' => (int) $item->this_month,
-                'magang_count' => (int) $item->magang_count,
-                'divisions' => $divisionsByFloor[$item->floor] ?? [],
-            ];
-        })->values();
-
-        // Key Floors: Lantai 11, Lantai 15, Lantai 16
-        $findFloorData = function ($pattern, $label) use ($floorMonitoring) {
-            $match = $floorMonitoring->first(function ($f) use ($pattern) {
-                return str_contains(strtolower($f['floor']), strtolower($pattern));
-            });
-            if ($match) {
-                return $match;
-            }
-            return [
-                'floor' => $label,
-                'total' => 0,
-                'currently_in' => 0,
-                'today' => 0,
-                'this_month' => 0,
-                'magang_count' => 0,
-                'divisions' => [],
-            ];
-        };
-
-        $keyFloors = [
-            'floor_11' => $findFloorData('11', 'Lantai 11'),
-            'floor_15' => $findFloorData('15', 'Lantai 15'),
-            'floor_16' => $findFloorData('16', 'Lantai 16 (Rooftop)'),
-        ];
 
         // 19 Official Divisions & Directors requested by user
         $officialDivisions = [
@@ -235,11 +94,6 @@ class DashboardController extends Controller
             'Divisi Pemasaran dan Penjualan',
             'Divisi Strategi dan Manajemen Kinerja Korporasi',
         ];
-
-        // Fetch all active guests with floor, division, & category for accurate mapping + period filtering
-        $allGuestDivRows = DB::table('guests')
-            ->select('destination_division', 'destination_floor', 'status', 'submitted_at', 'meeting_with', 'category')
-            ->get();
 
         $divisionStats = [];
         foreach ($officialDivisions as $div) {
@@ -334,10 +188,65 @@ class DashboardController extends Controller
         };
 
         $floorCountsByDiv = [];
-        $currentYm = Carbon::now()->format('Y-m');
-        $todayCarbon = Carbon::today();
-        $weekStartCarbon = Carbon::now()->startOfWeek();
-        $weekEndCarbon = Carbon::now()->endOfWeek();
+        $guestSummaryMap = [
+            'total_all' => 0,
+            'today' => 0,
+            'this_week' => 0,
+            'this_month' => 0,
+            'currently_in' => 0,
+            'tamu_today' => 0,
+            'tamu_week' => 0,
+            'total_tamu_month' => 0,
+            'tamu_all' => 0,
+            'magang_today' => 0,
+            'magang_week' => 0,
+            'magang_currently_in' => 0,
+            'total_magang_month' => 0,
+            'magang_all' => 0,
+            'vendor_today' => 0,
+            'vendor_this_week' => 0,
+            'vendor_this_month' => 0,
+            'vendor_currently_in' => 0,
+            'vendor_total' => 0,
+        ];
+        $institutionsSet = [];
+        $guestStatusCounts = [];
+        $rawFloorTotals = [];
+        $floorMonitoringMap = [];
+        $floorDivisionCounts = [];
+
+        $dailyTrendMap = [];
+        $sevenDaysTrend = [];
+        for ($i = 6; $i >= 0; $i--) {
+            $d = Carbon::today()->subDays($i);
+            $ymd = $d->format('Y-m-d');
+            $dailyTrendMap[$ymd] = [
+                'date' => $ymd,
+                'label' => $d->translatedFormat('d M'),
+                'count' => 0,
+            ];
+        }
+
+        $weeklyBuckets = [];
+        for ($w = 3; $w >= 0; $w--) {
+            $wStart = Carbon::now()->startOfWeek()->subWeeks($w);
+            $wEnd = (clone $wStart)->endOfWeek();
+            $weeklyBuckets[] = [
+                'start' => $wStart,
+                'end' => $wEnd,
+                'label' => $wStart->format('d/m'),
+                'count' => 0,
+            ];
+        }
+
+        $monthlyBuckets = [];
+        for ($m = 5; $m >= 0; $m--) {
+            $mDate = Carbon::today()->startOfMonth()->subMonths($m);
+            $monthlyBuckets[$mDate->format('Y-m')] = [
+                'label' => $mDate->translatedFormat('M y'),
+                'count' => 0,
+            ];
+        }
 
         $initBucket = function (string $key, ?string $monthVal, string $label, string $shortLabel): array {
             return [
@@ -386,6 +295,26 @@ class DashboardController extends Controller
 
         foreach ($allGuestDivRows as $row) {
             $mapped = $mapToOfficialDivision($row->destination_division, $row->meeting_with);
+            $catKey = ($row->category === 'magang' || $row->category === 'vendor') ? $row->category : 'tamu';
+            $st = $row->status ?: 'Menunggu Verifikasi';
+            $isActive = ($row->status === 'Sedang Berkunjung');
+
+            $guestSummaryMap['total_all']++;
+            $guestStatusCounts[$st] = ($guestStatusCounts[$st] ?? 0) + 1;
+            if (!empty($row->institution)) {
+                $institutionsSet[strtolower(trim($row->institution))] = true;
+            }
+
+            if ($catKey === 'tamu') $guestSummaryMap['tamu_all']++;
+            elseif ($catKey === 'magang') $guestSummaryMap['magang_all']++;
+            else $guestSummaryMap['vendor_total']++;
+
+            if ($isActive) {
+                $guestSummaryMap['currently_in']++;
+                if ($catKey === 'magang') $guestSummaryMap['magang_currently_in']++;
+                elseif ($catKey === 'vendor') $guestSummaryMap['vendor_currently_in']++;
+            }
+
             if (!isset($divisionStats[$mapped])) {
                 $divisionStats[$mapped] = [
                     'division' => $mapped,
@@ -397,17 +326,24 @@ class DashboardController extends Controller
                     'floors' => [],
                 ];
             }
-
             $divisionStats[$mapped]['total']++;
-            if ($row->status === 'Sedang Berkunjung') {
+            if ($isActive) {
                 $divisionStats[$mapped]['currently_in']++;
             }
 
             $addToBucket($summaryBuckets['all'], $row, $mapped);
 
+            $rawFloorKey = $row->destination_floor ?? '';
+            $rawFloorTotals[$rawFloorKey] = ($rawFloorTotals[$rawFloorKey] ?? 0) + 1;
+
             $submittedDt = $row->submitted_at ? Carbon::parse($row->submitted_at) : null;
+            $isToday = false;
+            $isThisMonth = false;
+            $isThisWeek = false;
+
             if ($submittedDt) {
                 $ym = $submittedDt->format('Y-m');
+                $ymd = $submittedDt->format('Y-m-d');
                 $monthBucketsCounts[$ym] = ($monthBucketsCounts[$ym] ?? 0) + 1;
 
                 $customKey = "custom:{$ym}";
@@ -416,15 +352,49 @@ class DashboardController extends Controller
                 }
                 $addToBucket($summaryBuckets[$customKey], $row, $mapped);
 
+                if (isset($dailyTrendMap[$ymd])) {
+                    $dailyTrendMap[$ymd]['count']++;
+                }
+                if (isset($monthlyBuckets[$ym])) {
+                    $monthlyBuckets[$ym]['count']++;
+                }
+                foreach ($weeklyBuckets as &$wb) {
+                    if ($submittedDt->betweenIncluded($wb['start'], $wb['end'])) {
+                        $wb['count']++;
+                        break;
+                    }
+                }
+                unset($wb);
+
                 if ($submittedDt->isSameDay($todayCarbon)) {
+                    $isToday = true;
+                    $guestSummaryMap['today']++;
+                    if ($catKey === 'tamu') $guestSummaryMap['tamu_today']++;
+                    elseif ($catKey === 'magang') $guestSummaryMap['magang_today']++;
+                    else $guestSummaryMap['vendor_today']++;
+
                     $divisionStats[$mapped]['today']++;
                     $addToBucket($summaryBuckets['today'], $row, $mapped);
                 }
                 if ($submittedDt->betweenIncluded($weekStartCarbon, $weekEndCarbon)) {
+                    $isThisWeek = true;
+                    $guestSummaryMap['this_week']++;
+                    if ($catKey === 'tamu') $guestSummaryMap['tamu_week']++;
+                    elseif ($catKey === 'magang') $guestSummaryMap['magang_week']++;
+                    else $guestSummaryMap['vendor_this_week']++;
+
                     $addToBucket($summaryBuckets['week'], $row, $mapped);
                 }
-                if ($ym === $currentYm) {
+                if ($submittedDt->gte($startOfMonthCarbon)) {
+                    $isThisMonth = true;
+                    $guestSummaryMap['this_month']++;
+                    if ($catKey === 'tamu') $guestSummaryMap['total_tamu_month']++;
+                    elseif ($catKey === 'magang') $guestSummaryMap['total_magang_month']++;
+                    else $guestSummaryMap['vendor_this_month']++;
+
                     $divisionStats[$mapped]['this_month']++;
+                }
+                if ($ym === $currentYm) {
                     $addToBucket($summaryBuckets['month'], $row, $mapped);
                 }
             }
@@ -435,8 +405,71 @@ class DashboardController extends Controller
                     $floorCountsByDiv[$mapped] = [];
                 }
                 $floorCountsByDiv[$mapped][$fl] = ($floorCountsByDiv[$mapped][$fl] ?? 0) + 1;
+
+                if (!isset($floorMonitoringMap[$fl])) {
+                    $floorMonitoringMap[$fl] = [
+                        'floor' => $fl,
+                        'total' => 0,
+                        'currently_in' => 0,
+                        'today' => 0,
+                        'this_month' => 0,
+                        'magang_count' => 0,
+                        'divisions' => [],
+                    ];
+                }
+                $floorMonitoringMap[$fl]['total']++;
+                if ($isActive) $floorMonitoringMap[$fl]['currently_in']++;
+                if ($isToday) $floorMonitoringMap[$fl]['today']++;
+                if ($isThisMonth) $floorMonitoringMap[$fl]['this_month']++;
+                if ($catKey === 'magang') $floorMonitoringMap[$fl]['magang_count']++;
+
+                if (!isset($floorDivisionCounts[$fl][$mapped])) {
+                    $floorDivisionCounts[$fl][$mapped] = ['division' => $mapped, 'total' => 0, 'currently_in' => 0];
+                }
+                $floorDivisionCounts[$fl][$mapped]['total']++;
+                if ($isActive) $floorDivisionCounts[$fl][$mapped]['currently_in']++;
             }
         }
+
+        $guestSummaryMap['total_institutions'] = count($institutionsSet);
+        $guestSummary = (object) $guestSummaryMap;
+
+        arsort($rawFloorTotals);
+        $visitsByFloor = collect($rawFloorTotals)->map(fn ($cnt, $fl) => ['floor' => $fl, 'count' => (int) $cnt])->values();
+
+        foreach ($floorMonitoringMap as $flName => &$flItem) {
+            $divs = array_values($floorDivisionCounts[$flName] ?? []);
+            usort($divs, fn ($a, $b) => $b['total'] <=> $a['total']);
+            $flItem['divisions'] = $divs;
+        }
+        unset($flItem);
+
+        $floorMonitoring = collect($floorMonitoringMap)
+            ->sortByDesc(fn ($f) => ($f['currently_in'] * 100000) + $f['total'])
+            ->values();
+
+        $findFloorData = function ($pattern, $label) use ($floorMonitoring) {
+            $match = $floorMonitoring->first(fn ($f) => str_contains(strtolower($f['floor']), strtolower($pattern)));
+            return $match ?: [
+                'floor' => $label,
+                'total' => 0,
+                'currently_in' => 0,
+                'today' => 0,
+                'this_month' => 0,
+                'magang_count' => 0,
+                'divisions' => [],
+            ];
+        };
+
+        $keyFloors = [
+            'floor_11' => $findFloorData('11', 'Lantai 11'),
+            'floor_15' => $findFloorData('15', 'Lantai 15'),
+            'floor_16' => $findFloorData('16', 'Lantai 16 (Rooftop)'),
+        ];
+
+        $sevenDaysTrend = array_values($dailyTrendMap);
+        $weeklyTrend = array_map(fn ($wb) => ['label' => $wb['label'], 'count' => $wb['count']], $weeklyBuckets);
+        $monthlyTrend = array_values($monthlyBuckets);
 
         krsort($monthBucketsCounts);
         $availableMonths = [];
@@ -587,75 +620,7 @@ class DashboardController extends Controller
             ],
         ];
 
-        // 7-day trend in 1 single grouped query
-        $trendRows = DB::table('guests')
-            ->selectRaw('DATE(submitted_at) as visit_date, COUNT(*) as count')
-            ->where('submitted_at', '>=', $sevenDaysAgo)
-            ->groupBy(DB::raw('DATE(submitted_at)'))
-            ->pluck('count', 'visit_date')
-            ->all();
-
-        $sevenDaysTrend = [];
-        for ($i = 6; $i >= 0; $i--) {
-            $date = Carbon::today()->subDays($i);
-            $ymd = $date->format('Y-m-d');
-            $sevenDaysTrend[] = [
-                'date' => $ymd,
-                'label' => $date->translatedFormat('d M'),
-                'count' => (int) ($trendRows[$ymd] ?? 0),
-            ];
-        }
-
-        // Weekly (last 4 weeks) & Monthly (last 6 months) trends in one lightweight timestamp query
-        $sixMonthsStart = Carbon::today()->subMonths(5)->startOfMonth();
-        $recentTimestamps = DB::table('guests')
-            ->where('submitted_at', '>=', $sixMonthsStart->toDateTimeString())
-            ->pluck('submitted_at');
-
-        $weeklyBuckets = [];
-        for ($w = 3; $w >= 0; $w--) {
-            $wStart = Carbon::now()->startOfWeek()->subWeeks($w);
-            $wEnd = (clone $wStart)->endOfWeek();
-            $weeklyBuckets[] = [
-                'start' => $wStart,
-                'end' => $wEnd,
-                'label' => $wStart->format('d/m'),
-                'count' => 0,
-            ];
-        }
-
-        $monthlyBuckets = [];
-        for ($m = 5; $m >= 0; $m--) {
-            $mDate = Carbon::today()->startOfMonth()->subMonths($m);
-            $monthlyBuckets[$mDate->format('Y-m')] = [
-                'label' => $mDate->translatedFormat('M y'),
-                'count' => 0,
-            ];
-        }
-
-        foreach ($recentTimestamps as $ts) {
-            if (!$ts) continue;
-            $dt = Carbon::parse($ts);
-            $ym = $dt->format('Y-m');
-            if (isset($monthlyBuckets[$ym])) {
-                $monthlyBuckets[$ym]['count']++;
-            }
-            foreach ($weeklyBuckets as &$wb) {
-                if ($dt->betweenIncluded($wb['start'], $wb['end'])) {
-                    $wb['count']++;
-                    break;
-                }
-            }
-            unset($wb);
-        }
-
-        $weeklyTrend = array_map(fn ($wb) => [
-            'label' => $wb['label'],
-            'count' => $wb['count'],
-        ], $weeklyBuckets);
-        $monthlyTrend = array_values($monthlyBuckets);
-
-        // 2. Security Metrics in single aggregate query
+        // 2. Security Metrics (lightweight, zero information_schema calls, zero base64 blobs)
         $secSummary = DB::table('security_logs')->selectRaw("
             COUNT(*) as total_checks,
             COALESCE(SUM(CASE WHEN DATE(checked_at) = ? THEN 1 ELSE 0 END), 0) as checks_today,
@@ -678,72 +643,80 @@ class DashboardController extends Controller
         $activeSessionsCount = 0;
         $periodChecklistChecks = 0;
         $totalChecklistChecksAll = 0;
-        if (\Illuminate\Support\Facades\Schema::hasTable('security_check_sessions')) {
+        try {
             $activeSessionsCount = DB::table('security_check_sessions')
                 ->where('status', 'Sedang Berjalan')
                 ->count();
+        } catch (\Throwable $e) {
+            $activeSessionsCount = 0;
         }
-        if (\Illuminate\Support\Facades\Schema::hasTable('security_check_items')) {
-            $checklistChecksToday = DB::table('security_check_items')
+        try {
+            $checkedItemsRows = DB::table('security_check_items')
                 ->where('is_checked', 1)
-                ->whereDate('checked_at', $today)
-                ->count();
-            $totalChecklistChecksAll = DB::table('security_check_items')
-                ->where('is_checked', 1)
-                ->count();
-            $periodChecklistQuery = DB::table('security_check_items')->where('is_checked', 1);
-            if ($periodStart !== null && $periodEnd !== null) {
-                $periodChecklistQuery->whereBetween('checked_at', [$periodStart->toDateTimeString(), $periodEnd->toDateTimeString()]);
+                ->select(['area_id', 'checked_at'])
+                ->get();
+            $totalChecklistChecksAll = $checkedItemsRows->count();
+            foreach ($checkedItemsRows as $ci) {
+                $ciDt = $ci->checked_at ? Carbon::parse($ci->checked_at) : null;
+                if ($ciDt && $ciDt->isSameDay($todayCarbon)) {
+                    $checklistChecksToday++;
+                    if (!empty($ci->area_id)) {
+                        $checklistCheckedAreaIds[] = $ci->area_id;
+                    }
+                }
+                if ($periodStart === null || ($ciDt && $ciDt->betweenIncluded($periodStart, $periodEnd))) {
+                    $periodChecklistChecks++;
+                }
             }
-            $periodChecklistChecks = $periodChecklistQuery->count();
-            $checklistCheckedAreaIds = DB::table('security_check_items')
-                ->where('is_checked', 1)
-                ->whereDate('checked_at', $today)
-                ->whereNotNull('area_id')
-                ->pluck('area_id')
-                ->toArray();
+        } catch (\Throwable $e) {
+            $totalChecklistChecksAll = 0;
         }
 
-        $periodLegacyChecksQuery = DB::table('security_logs');
         if ($periodStart !== null && $periodEnd !== null) {
-            $periodLegacyChecksQuery->whereBetween('checked_at', [$periodStart->toDateTimeString(), $periodEnd->toDateTimeString()]);
+            $periodLegacyChecks = DB::table('security_logs')
+                ->whereBetween('checked_at', [$periodStart->toDateTimeString(), $periodEnd->toDateTimeString()])
+                ->count();
+        } else {
+            $periodLegacyChecks = (int) ($secSummary->total_checks ?? 0);
         }
-        $periodLegacyChecks = $periodLegacyChecksQuery->count();
         $periodChecksCount = (int) $periodLegacyChecks + (int) $periodChecklistChecks;
         $totalChecksAll = (int) ($secSummary->total_checks ?? 0) + (int) $totalChecklistChecksAll;
 
         $checkedAreasCount = count(array_unique(array_merge($legacyCheckedAreaIds, $checklistCheckedAreaIds)));
         $uncheckedAreasCount = max(0, $totalActiveAreasCount - $checkedAreasCount);
 
-        // Recent guests (lightweight select, stripping heavy data URLs before response)
+        // Recent guests (strictly NO base64 blob columns fetched over the wire!)
         $recentGuests = Guest::select([
                 'id', 'name', 'institution', 'position', 'category', 'card_number',
                 'identity_type', 'identity_number', 'notes',
-                'purpose', 'work_order_number', 'work_order_document', 'items_brought_in', 'items_brought_out',
+                'purpose', 'work_order_number', 'items_brought_in', 'items_brought_out',
                 'meeting_with', 'destination_division', 'destination_floor',
-                'status', 'submitted_at', 'check_in_at', 'identity_photo', 'guest_photo'
+                'status', 'submitted_at', 'check_in_at',
+                DB::raw("CASE WHEN identity_photo IS NOT NULL AND identity_photo != '' THEN 1 ELSE 0 END as has_identity_photo"),
+                DB::raw("CASE WHEN guest_photo IS NOT NULL AND guest_photo != '' THEN 1 ELSE 0 END as has_guest_photo"),
+                DB::raw("CASE WHEN work_order_document IS NOT NULL AND work_order_document != '' THEN 1 ELSE 0 END as has_work_order_document"),
             ])
             ->latest('submitted_at')
             ->take(5)
             ->get()
-            ->map(function ($g) {
-                $g->identity_photo_url = FileStorageService::formatUrl($g->identity_photo);
-                $g->guest_photo_url = FileStorageService::formatUrl($g->guest_photo);
-                $g->has_work_order_document = !empty($g->work_order_document);
-                unset($g->identity_photo);
-                unset($g->guest_photo);
-                unset($g->work_order_document);
+            ->map(function ($g) use ($baseUrl) {
+                $g->identity_photo_url = $g->has_identity_photo ? "$baseUrl/guests/{$g->id}/identity-photo" : null;
+                $g->guest_photo_url = $g->has_guest_photo ? "$baseUrl/guests/{$g->id}/photo" : null;
+                $g->has_work_order_document = (bool) $g->has_work_order_document;
                 return $g;
             });
 
-        // Recent security checks
+        // Recent security checks (explicit columns, NO base64 photo column!)
         $recentSecurityLogs = SecurityLog::with(['security:id,name', 'area:id,name,floor,building_id', 'area.building:id,name'])
+            ->select([
+                'id', 'security_id', 'area_id', 'status', 'description', 'notes', 'checked_at',
+                DB::raw("CASE WHEN photo IS NOT NULL AND photo != '' THEN 1 ELSE 0 END as has_photo"),
+            ])
             ->latest('checked_at')
             ->take(5)
             ->get()
-            ->map(function ($l) {
-                $l->photo_url = FileStorageService::formatUrl($l->photo);
-                unset($l->photo);
+            ->map(function ($l) use ($baseUrl) {
+                $l->photo_url = $l->has_photo ? "$baseUrl/security-logs/{$l->id}/photo" : null;
                 return $l;
             });
 
