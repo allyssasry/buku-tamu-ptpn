@@ -564,30 +564,29 @@ const SecurityDashboard = () => {
               Belum ada data kunjungan per divisi.
             </div>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 13 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
               {topDivisions.map((div, idx) => {
                 const widthPct = Math.max(8, Math.round((div.count / maxDivisionCount) * 100));
                 const barColor = idx === 0 ? '#047857' : (idx === 1 ? '#6ee7b7' : '#a7f3d0');
                 return (
-                  <div key={div.name} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.15fr) minmax(0, 1.35fr) auto', alignItems: 'center', gap: 10 }}>
-                    <div
-                      title={div.name}
-                      style={{
-                        fontSize: '0.75rem',
-                        fontWeight: 500,
-                        color: '#334155',
-                        whiteSpace: 'nowrap',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                      }}
-                    >
-                      {div.name.replace(/^Divisi\s+/i, '')}
+                  <div key={div.name} style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                      <span
+                        style={{
+                          fontSize: '0.78rem',
+                          fontWeight: 600,
+                          color: '#334155',
+                          lineHeight: 1.25,
+                        }}
+                      >
+                        {div.name}
+                      </span>
+                      <span style={{ fontSize: '0.8125rem', fontWeight: 700, color: '#0f172a', flexShrink: 0 }}>
+                        {div.count}
+                      </span>
                     </div>
-                    <div style={{ height: 14, background: '#f1f5f9', borderRadius: 4, overflow: 'hidden' }}>
-                      <div style={{ width: `${widthPct}%`, height: '100%', background: barColor, borderRadius: 4, transition: 'width 0.3s ease' }} />
-                    </div>
-                    <div style={{ fontSize: '0.8125rem', fontWeight: 700, color: '#0f172a', minWidth: 24, textAlign: 'right' }}>
-                      {div.count}
+                    <div style={{ height: 8, background: '#f1f5f9', borderRadius: 999, overflow: 'hidden' }}>
+                      <div style={{ width: `${widthPct}%`, height: '100%', background: barColor, borderRadius: 999, transition: 'width 0.3s ease' }} />
                     </div>
                   </div>
                 );

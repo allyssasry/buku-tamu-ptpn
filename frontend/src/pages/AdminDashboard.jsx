@@ -582,7 +582,7 @@ const AdminDashboard = () => {
               Belum ada data kunjungan per divisi.
             </div>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
               {topDivisions.map((div, idx) => {
                 const widthPct = Math.max(8, Math.round((div.count / maxDivisionCount) * 100));
                 return (
@@ -591,10 +591,9 @@ const AdminDashboard = () => {
                     type="button"
                     onClick={() => handleCardClick('division', { division: div.name })}
                     style={{
-                      display: 'grid',
-                      gridTemplateColumns: 'minmax(0, 128px) 1fr auto',
-                      alignItems: 'center',
-                      gap: 10,
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 5,
                       border: 'none',
                       background: 'transparent',
                       padding: 0,
@@ -604,28 +603,28 @@ const AdminDashboard = () => {
                     }}
                     title={`Klik untuk rincian tamu ${div.name}`}
                   >
-                    <div
-                      style={{
-                        fontSize: '0.8125rem',
-                        color: '#334155',
-                        fontWeight: 500,
-                        whiteSpace: 'nowrap',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                      }}
-                    >
-                      {div.name}
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                      <span
+                        style={{
+                          fontSize: '0.78rem',
+                          color: '#334155',
+                          fontWeight: 600,
+                          lineHeight: 1.25,
+                        }}
+                      >
+                        {div.name}
+                      </span>
+                      <span style={{ fontSize: '0.8125rem', fontWeight: 700, color: '#0f172a', flexShrink: 0 }}>
+                        {div.count}
+                      </span>
                     </div>
-                    <div style={{ height: 14, background: '#f1f5f9', borderRadius: 999, overflow: 'hidden' }}>
+                    <div style={{ height: 8, background: '#f1f5f9', borderRadius: 999, overflow: 'hidden', width: '100%' }}>
                       <div style={{
                         width: `${widthPct}%`,
                         height: '100%',
                         background: idx === 0 ? '#047857' : (idx === 1 ? '#6ee7b7' : '#a7f3d0'),
                         borderRadius: 999,
                       }} />
-                    </div>
-                    <div style={{ fontSize: '0.8125rem', fontWeight: 700, color: '#0f172a', minWidth: 24, textAlign: 'right' }}>
-                      {div.count}
                     </div>
                   </button>
                 );

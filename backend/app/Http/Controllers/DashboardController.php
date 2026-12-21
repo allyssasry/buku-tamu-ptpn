@@ -252,6 +252,7 @@ class DashboardController extends Controller
                 'strategi sdm' => 'Divisi Strategi dan Pengembangan SDM',
                 'operasional sdm' => 'Divisi Operasional SDM',
                 'human capital' => 'Divisi Operasional SDM',
+                'operasional' => 'Divisi Operasional SDM',
                 'pengadaan' => 'Divisi Pengadaan dan Umum',
                 'umum' => 'Divisi Pengadaan dan Umum',
                 'pmo' => 'PMO Pengembangan Komoditi dan Hilirisasi',
@@ -346,6 +347,17 @@ class DashboardController extends Controller
         }
 
         $divisionMonitoring = $orderedDivisionMonitoring;
+
+        // Top divisions mapped strictly onto official division names sorted by visit count
+        $mappedByDivision = collect($divisionMonitoring)
+            ->filter(fn ($d) => ($d['total'] ?? 0) > 0)
+            ->sortByDesc('total')
+            ->values()
+            ->map(fn ($d) => [
+                'division' => $d['division'],
+                'count' => (int) $d['total'],
+            ])
+            ->all();
 
         // Calculate Direksi group aggregate (sum of all 5 Direktur)
         $direksiTotal = 0;
@@ -588,7 +600,7 @@ class DashboardController extends Controller
                     ],
                 ],
                 'by_floor' => $visitsByFloor,
-                'by_division' => $visitsByDivision,
+                'by_division' => $mappedByDivision,
                 'floor_monitoring' => $floorMonitoring,
                 'key_floors' => $keyFloors,
                 'division_monitoring' => $divisionMonitoring,
@@ -952,7 +964,8 @@ class DashboardController extends Controller
                         } elseif (str_contains($targetDiv, 'Hukum')) {
                             $q->orWhere('destination_division', 'LIKE', '%Legal%');
                         } elseif (str_contains($targetDiv, 'Operasional SDM')) {
-                            $q->orWhere('destination_division', 'LIKE', '%Human Capital%');
+                            $q->orWhere('destination_division', 'Operasional')
+                              ->orWhere('destination_division', 'LIKE', '%Human Capital%');
                         } elseif (str_contains($targetDiv, 'Direktur')) {
                             $short = str_replace('Direktur ', '', $targetDiv);
                             $q->orWhere('meeting_with', 'LIKE', "%{$short}%")
