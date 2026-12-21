@@ -86,7 +86,7 @@ const ReportsPage = () => {
       'Nama Pengunjung': g.name,
       'Instansi / Kampus': g.institution,
       'No. Kartu Akses': g.card_number || '-',
-      'No. SPK / Surat Dinas': g.work_order_number || '-',
+      'No. Surat Rekomendasi / Izin Kerja': g.work_order_number || '-',
       'Barang Bawaan Masuk': g.items_brought_in || '-',
       'Barang Bawaan Keluar': g.items_brought_out || '-',
       'Jabatan / Jurusan': g.position || '-',

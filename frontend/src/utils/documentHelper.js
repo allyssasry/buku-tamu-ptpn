@@ -51,7 +51,7 @@ export const getBackendDocumentUrl = (guestId) => {
 export const loadGuestDocumentForPreview = async (guest) => {
   if (!guest) return null;
 
-  const title = `Surat Tugas SPK - ${guest.name || 'Vendor'}`;
+  const title = `Surat Rekomendasi / Izin Kerja - ${guest.name || 'Vendor'}`;
   const safeName = (guest.name || 'vendor').replace(/[^a-zA-Z0-9_-]/g, '_');
 
   // Case 1: Document Data URL already present (e.g. from Detail Modal)
@@ -65,7 +65,7 @@ export const loadGuestDocumentForPreview = async (guest) => {
           isPdf: info.isPdf,
           mime: info.mime,
           externalUrl: guest.id ? getBackendDocumentUrl(guest.id) : info.blobUrl,
-          downloadName: info.isPdf ? `SPK_${safeName}.pdf` : `SPK_${safeName}.jpg`,
+          downloadName: info.isPdf ? `Surat_Rekomendasi_${safeName}.pdf` : `Surat_Rekomendasi_${safeName}.jpg`,
           title,
           revokeOnClose: true,
         };
@@ -77,7 +77,7 @@ export const loadGuestDocumentForPreview = async (guest) => {
       src: rawUrl,
       isPdf,
       externalUrl: rawUrl,
-      downloadName: isPdf ? `SPK_${safeName}.pdf` : `SPK_${safeName}.jpg`,
+      downloadName: isPdf ? `Surat_Rekomendasi_${safeName}.pdf` : `Surat_Rekomendasi_${safeName}.jpg`,
       title,
       revokeOnClose: false,
     };
@@ -101,17 +101,17 @@ export const loadGuestDocumentForPreview = async (guest) => {
         isPdf,
         mime,
         externalUrl: backendUrl,
-        downloadName: isPdf ? `SPK_${safeName}.pdf` : `SPK_${safeName}.jpg`,
+        downloadName: isPdf ? `Surat_Rekomendasi_${safeName}.pdf` : `Surat_Rekomendasi_${safeName}.jpg`,
         title,
         revokeOnClose: true,
       };
     } catch (err) {
-      console.error('Gagal memuat dokumen SPK via blob, fallback ke URL backend:', err);
+      console.error('Gagal memuat dokumen surat via blob, fallback ke URL backend:', err);
       return {
         src: backendUrl,
         isPdf: true,
         externalUrl: backendUrl,
-        downloadName: `SPK_${safeName}.pdf`,
+        downloadName: `Surat_Rekomendasi_${safeName}.pdf`,
         title,
         revokeOnClose: false,
       };

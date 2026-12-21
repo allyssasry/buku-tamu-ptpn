@@ -963,7 +963,7 @@ const GuestList = () => {
                   <div style={{ gridColumn: '1 / -1', background: '#fffbeb', border: '1px solid #fde68a', padding: 14, borderRadius: 10 }}>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
                       <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#92400e' }}>
-                        No. SPK / Surat Tugas:
+                        No. Surat Rekomendasi / Izin Kerja / Tugas:
                       </div>
                       {(selectedGuest.work_order_document_url || selectedGuest.has_work_order_document) && (
                         <span style={{ fontSize: '0.6875rem', background: '#dcfce7', color: '#15803d', fontWeight: 600, padding: '2px 8px', borderRadius: 4, border: '1px solid #bbf7d0' }}>
@@ -993,7 +993,7 @@ const GuestList = () => {
                         </div>
                         <div style={{ flex: 1, minWidth: 0 }}>
                           <div style={{ fontSize: '0.8125rem', fontWeight: 600, color: '#0f172a' }}>
-                            Bukti Surat Perintah Kerja (SPK) / Surat Dinas
+                            Bukti Surat Rekomendasi / Izin Kerja / Surat Dinas
                           </div>
                           <div style={{ fontSize: '0.6875rem', color: '#64748b' }}>
                             File resmi penugasan vendor di lingkungan holding
@@ -1167,11 +1167,11 @@ const GuestList = () => {
             <p style={{ marginBottom: 14 }}>{actionConfirm.message}</p>
             {(actionConfirm.type === 'verify' || actionConfirm.type === 'checkin') && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                {/* Info Khusus Vendor: No SPK & Barang Bawaan Masuk */}
+                {/* Info Khusus Vendor: Surat Rekomendasi / Izin Kerja & Barang Bawaan Masuk */}
                 {actionConfirm.guest?.category === 'vendor' && (
                   <div style={{ background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 8, padding: 12 }}>
                     <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#92400e', marginBottom: 2 }}>
-                      No. SPK / Surat Tugas Vendor:
+                      No. Surat Rekomendasi / Izin Kerja Vendor:
                     </div>
                     <div style={{ fontSize: '0.875rem', fontWeight: 700, color: '#78350f', fontFamily: 'monospace', marginBottom: 8 }}>
                       {actionConfirm.guest.work_order_number || '-'}
@@ -1187,7 +1187,7 @@ const GuestList = () => {
                           style={{ width: '100%', justifyContent: 'center', fontSize: '0.75rem', background: '#ffffff', borderColor: '#fcd34d', color: '#92400e', gap: 6, padding: '6px 12px' }}
                         >
                           <FileText size={14} />
-                          <span>{docLoading ? 'Memuat Lampiran...' : 'Buka & Periksa Lampiran SPK (PDF / Foto)'}</span>
+                          <span>{docLoading ? 'Memuat Lampiran...' : 'Buka & Periksa Lampiran Surat (PDF / Foto)'}</span>
                         </button>
                       </div>
                     )}
@@ -1352,7 +1352,7 @@ const GuestList = () => {
               <div style={{ marginTop: 12 }}>
                 {actionConfirm.guest?.work_order_number && (
                   <div style={{ marginBottom: 10, fontSize: '0.75rem', color: '#92400e', background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 6, padding: '6px 10px', fontWeight: 600 }}>
-                    No. SPK / Surat Tugas: <span style={{ fontFamily: 'monospace', fontWeight: 700 }}>{actionConfirm.guest.work_order_number}</span>
+                    No. Surat Rekomendasi / Izin Kerja: <span style={{ fontFamily: 'monospace', fontWeight: 700 }}>{actionConfirm.guest.work_order_number}</span>
                   </div>
                 )}
 

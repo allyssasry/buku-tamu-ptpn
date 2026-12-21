@@ -531,11 +531,11 @@ const SecurityDashboard = () => {
                 </div>
               )}
 
-              {/* Info Khusus Vendor: No SPK & Barang Bawaan Masuk */}
+              {/* Info Khusus Vendor: Surat Rekomendasi / Izin Kerja & Barang Bawaan Masuk */}
               {verifyingGuest.category === 'vendor' && (
                 <div style={{ background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 8, padding: 12, marginBottom: 14 }}>
                   <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#92400e', marginBottom: 2 }}>
-                    No. SPK / Surat Tugas:
+                    No. Surat Rekomendasi / Izin Kerja:
                   </div>
                   <div style={{ fontSize: '0.875rem', fontWeight: 700, color: '#78350f', fontFamily: 'monospace', marginBottom: 8 }}>
                     {verifyingGuest.work_order_number || '-'}
@@ -551,7 +551,7 @@ const SecurityDashboard = () => {
                         style={{ width: '100%', justifyContent: 'center', fontSize: '0.75rem', background: '#ffffff', borderColor: '#fcd34d', color: '#92400e', gap: 6, padding: '6px 12px' }}
                       >
                         <FileText size={14} />
-                        <span>{docLoading ? 'Memuat Lampiran...' : 'Buka & Periksa Lampiran SPK (PDF / Foto)'}</span>
+                        <span>{docLoading ? 'Memuat Lampiran...' : 'Buka & Periksa Lampiran Surat (PDF / Foto)'}</span>
                       </button>
                     </div>
                   )}
@@ -778,7 +778,7 @@ const SecurityDashboard = () => {
                 <div>
                   {checkingOutGuest.work_order_number && (
                     <div style={{ marginBottom: 10, fontSize: '0.75rem', color: '#92400e', background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 6, padding: '6px 10px', fontWeight: 600 }}>
-                      No. SPK / Surat Tugas: <span style={{ fontFamily: 'monospace', fontWeight: 700 }}>{checkingOutGuest.work_order_number}</span>
+                      No. Surat Rekomendasi / Izin Kerja: <span style={{ fontFamily: 'monospace', fontWeight: 700 }}>{checkingOutGuest.work_order_number}</span>
                     </div>
                   )}
 

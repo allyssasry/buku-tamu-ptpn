@@ -312,7 +312,7 @@ class GuestController extends Controller
             'phone.required' => 'Nomor HP / WhatsApp wajib diisi.',
             'phone.regex' => 'Nomor HP / WhatsApp hanya boleh berisi angka.',
             'identity_number.regex' => 'Nomor identitas hanya boleh berisi angka.',
-            'work_order_number.required' => 'Nomor SPK / Surat Perintah Kerja / Surat Dinas wajib diisi untuk vendor.',
+            'work_order_number.required' => 'Nomor Surat Rekomendasi / Izin Kerja / Surat Dinas wajib diisi untuk vendor.',
             'items_brought_in.required' => 'Daftar barang bawaan masuk wajib dicatat untuk vendor.',
         ]);
 

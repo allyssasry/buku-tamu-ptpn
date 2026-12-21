@@ -1545,7 +1545,7 @@ const AdminDashboard = () => {
                                     <div style={{ fontSize: '0.75rem', color: '#64748b' }}>Keperluan: {g.purpose}</div>
                                     {g.work_order_number && (
                                       <div style={{ fontSize: '0.6875rem', color: '#92400e', fontWeight: 600, fontFamily: 'monospace', marginTop: 2 }}>
-                                        SPK: {g.work_order_number}
+                                        No. Surat: {g.work_order_number}
                                       </div>
                                     )}
                                   </td>

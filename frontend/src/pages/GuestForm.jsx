@@ -175,7 +175,7 @@ const GuestForm = () => {
       }
     } else if (isVendor) {
       if (!formData.institution.trim()) return setError('Nama perusahaan / instansi vendor wajib diisi.');
-      if (!formData.work_order_number.trim()) return setError('Nomor SPK / Surat Perintah Kerja / Surat Dinas wajib diisi.');
+      if (!formData.work_order_number.trim()) return setError('Nomor Surat Rekomendasi / Izin Kerja / Surat Tugas wajib diisi.');
       if (!formData.phone.trim()) return setError('Nomor HP / WhatsApp teknisi/vendor wajib diisi.');
       if (!/^\d+$/.test(formData.phone.trim())) return setError('Nomor HP / WhatsApp hanya boleh berisi angka.');
       if (!formData.purpose.trim()) return setError('Keperluan / uraian pekerjaan teknis wajib diisi.');
@@ -664,7 +664,7 @@ const GuestForm = () => {
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 18, borderBottom: '1px solid #f1f5f9', paddingBottom: 12 }}>
                   <Building2 size={20} style={{ color: '#047857' }} />
                   <h2 style={{ fontSize: '1.125rem', fontWeight: 600, color: '#0f172a' }}>
-                    2. Informasi Pekerjaan & Surat Tugas / SPK
+                    2. Informasi Pekerjaan &amp; Surat Rekomendasi / Izin Kerja
                   </h2>
                 </div>
 
@@ -687,24 +687,24 @@ const GuestForm = () => {
 
                   <div className="form-group" style={{ gridColumn: '1 / -1' }}>
                     <label className="form-label">
-                      No. SPK / Surat Perintah Kerja / Surat Dinas <span className="required">*</span>
+                      No. Surat Rekomendasi / Izin Kerja / Surat Tugas <span className="required">*</span>
                     </label>
                     <input
                       type="text"
                       className="form-input"
-                      placeholder="Contoh: SPK/PTPN/2026/XI/089"
+                      placeholder="Contoh: SR/PTPN/2026/XI/089"
                       value={formData.work_order_number}
                       onChange={(e) => handleChange('work_order_number', e.target.value)}
                       required
                     />
                   </div>
 
-                  {/* UPLOAD FILE PDF / FOTO BUKTI SPK */}
+                  {/* UPLOAD FILE PDF / FOTO BUKTI SURAT REKOMENDASI / IZIN KERJA */}
                   <div className="form-group" style={{ gridColumn: '1 / -1' }}>
-                    <label className="form-label" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <label className="form-label" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
                       <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                         <FileCheck size={16} style={{ color: '#047857' }} />
-                        <span>Lampiran Bukti Dokumen SPK / Surat Tugas (PDF atau Foto)</span>
+                        <span>Lampiran Bukti Surat Rekomendasi / Izin Kerja (PDF atau Foto)</span>
                       </span>
                       <span style={{ fontSize: '0.75rem', color: '#64748b' }}>
                         Opsional / Dianjurkan
@@ -738,7 +738,7 @@ const GuestForm = () => {
                           <Upload size={22} />
                         </div>
                         <div style={{ fontSize: '0.875rem', fontWeight: 600, color: '#0f172a', marginBottom: 4 }}>
-                          Klik untuk Unggah File PDF atau Foto Surat Tugas / SPK
+                          Klik untuk Unggah File PDF atau Foto Surat Rekomendasi / Izin Kerja
                         </div>
                         <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
                           Mendukung format file <strong>PDF</strong> atau <strong>Foto Kamera / Galeri (JPG, PNG)</strong> (Maksimal 5MB)
@@ -773,7 +773,7 @@ const GuestForm = () => {
                           </div>
                           <div style={{ minWidth: 0, flex: 1 }}>
                             <div style={{ fontSize: '0.875rem', fontWeight: 600, color: '#0f172a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                              {formData.work_order_filename || 'Dokumen SPK / Surat Tugas'}
+                              {formData.work_order_filename || 'Dokumen Surat Rekomendasi / Izin Kerja'}
                             </div>
                             <div style={{ fontSize: '0.75rem', color: '#15803d', display: 'flex', alignItems: 'center', gap: 4 }}>
                               <CheckCircle2 size={13} />
