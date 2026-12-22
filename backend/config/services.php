@@ -35,4 +35,8 @@ return [
         ],
     ],
 
+    'one_ga' => [
+        'webhook_secret' => env('ONE_GA_WEBHOOK_SECRET'),
+    ],
+
 ];

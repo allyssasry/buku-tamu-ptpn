@@ -13,6 +13,7 @@ import PimpinanDashboard from './pages/PimpinanDashboard';
 import GuestList from './pages/GuestList';
 import IdentityDepositPage from './pages/IdentityDepositPage';
 import SecurityBookPage from './pages/SecurityBookPage';
+import MeetingRoomsPage from './pages/MeetingRoomsPage';
 import ReportsPage from './pages/ReportsPage';
 import AiAnalysisPage from './pages/AiAnalysisPage';
 import MasterBuildingsPage from './pages/MasterBuildingsPage';
@@ -109,6 +110,7 @@ function App() {
                 <Route path="/guests" element={<GuestList />} />
                 <Route path="/deposits" element={<IdentityDepositPage />} />
                 <Route path="/security-book" element={<SecurityBookPage />} />
+                <Route path="/meeting-rooms" element={<MeetingRoomsPage />} />
                 <Route path="/reports" element={<ReportsPage />} />
                 <Route path="/ai-analysis" element={<AiAnalysisPage />} />
 

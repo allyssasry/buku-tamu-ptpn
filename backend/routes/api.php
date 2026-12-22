@@ -8,6 +8,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\FloorController;
 use App\Http\Controllers\GuestController;
 use App\Http\Controllers\IdentityDepositController;
+use App\Http\Controllers\MeetingRoomController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SecurityChecklistController;
 use App\Http\Controllers\SecurityLogController;
@@ -28,6 +29,7 @@ Route::get('/guests/{id}/identity-photo', [GuestController::class, 'identityPhot
 Route::get('/guests/{id}/work-order-document', [GuestController::class, 'workOrderDocument']);
 Route::get('/security-logs/{id}/photo', [SecurityLogController::class, 'photo']);
 Route::get('/security-checklists/photos/{photoId}', [SecurityChecklistController::class, 'photo']);
+Route::post('/webhooks/one-ga/meeting-rooms', [MeetingRoomController::class, 'webhook']); // Inbound webhook from ONE GA
 
 // Protected Endpoints via Sanctum
 Route::middleware('auth:sanctum')->group(function () {
@@ -95,6 +97,9 @@ Route::middleware('auth:sanctum')->group(function () {
     // Dashboard
     Route::get('/dashboard', [DashboardController::class, 'index']);
     Route::get('/dashboard/drilldown', [DashboardController::class, 'drilldown']);
+
+    // Meeting Rooms (Read-only schedule synced from ONE GA)
+    Route::get('/meeting-rooms/schedule', [MeetingRoomController::class, 'schedule']);
 
     // Reports
     Route::get('/reports/guests', [ReportController::class, 'guests']);

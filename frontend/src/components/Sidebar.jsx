@@ -15,7 +15,8 @@ import {
   History,
   QrCode,
   Shield,
-  Layers
+  Layers,
+  DoorOpen
 } from 'lucide-react';
 
 const Sidebar = ({ mobileOpen = false, onClose }) => {
@@ -128,6 +129,14 @@ const Sidebar = ({ mobileOpen = false, onClose }) => {
           <ShieldCheck size={18} />
           <span>Security Book (Area)</span>
         </NavLink>
+
+        {/* Meeting Rooms Schedule (Read-only from ONE GA) */}
+        {(isSecurity || isAdmin || isPimpinan) && (
+          <NavLink to="/meeting-rooms" style={navItemStyle}>
+            <DoorOpen size={18} />
+            <span>Jadwal Ruang Rapat</span>
+          </NavLink>
+        )}
 
         {/* Reports & AI */}
         {(isAdmin || isPimpinan) && (
