@@ -362,134 +362,124 @@ const GuestForm = () => {
         )}
 
         <form onSubmit={handleSubmit}>
-          {/* PILIH KATEGORI KUNJUNGAN: TAMU UMUM VS MAGANG VS VENDOR */}
-          <div className="glass-card" style={{ marginBottom: 20, padding: '20px' }}>
-            <label className="form-label" style={{ marginBottom: 12, fontSize: '0.875rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: 8, color: '#0f172a' }}>
-              <Tag size={16} style={{ color: '#047857' }} />
-              <span>Pilih Kategori Kunjungan <span className="required">*</span></span>
-            </label>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: 12 }}>
-              {/* 1. Tamu Umum / Dinas */}
-              <button
-                type="button"
-                onClick={() => handleChange('category', 'tamu')}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 14,
-                  padding: '16px',
-                  borderRadius: 10,
-                  border: formData.category === 'tamu' ? '2px solid #047857' : '1px solid #e2e8f0',
-                  background: formData.category === 'tamu' ? '#f0fdf4' : '#ffffff',
-                  cursor: 'pointer',
-                  textAlign: 'left',
-                  transition: 'all 0.15s ease',
-                }}
-              >
-                <div style={{
-                  width: 40,
-                  height: 40,
-                  borderRadius: 8,
-                  background: formData.category === 'tamu' ? '#047857' : '#f1f5f9',
-                  color: formData.category === 'tamu' ? '#ffffff' : '#64748b',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  flexShrink: 0
-                }}>
-                  <User size={20} />
-                </div>
-                <div>
-                  <div style={{ fontWeight: 600, fontSize: '0.9375rem', color: formData.category === 'tamu' ? '#065f46' : '#1e293b' }}>
-                    Tamu Umum / Dinas
-                  </div>
-                  <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: 2 }}>
-                    Kunjungan dinas, instansi, audiensi & mitra kerja
-                  </div>
-                </div>
-              </button>
+          {/* PILIH KATEGORI KUNJUNGAN: SLIDING SEGMENTED PILL */}
+          {(() => {
+            const categoryTabs = [
+              {
+                key: 'tamu',
+                label: 'Tamu Umum',
+                icon: User,
+                desc: 'Kunjungan dinas, instansi, audiensi & mitra kerja',
+              },
+              {
+                key: 'magang',
+                label: 'Anak Magang',
+                icon: GraduationCap,
+                desc: 'Mahasiswa magang, siswa SMK PKL & riset',
+              },
+              {
+                key: 'vendor',
+                label: 'Vendor',
+                icon: Wrench,
+                desc: 'Pekerjaan teknis, instalasi, pengadaan & servis',
+              },
+            ];
+            const activeIndex = Math.max(0, categoryTabs.findIndex((t) => t.key === formData.category));
+            const activeTab = categoryTabs[activeIndex] || categoryTabs[0];
 
-              {/* 2. Anak Magang / PKL */}
-              <button
-                type="button"
-                onClick={() => handleChange('category', 'magang')}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 14,
-                  padding: '16px',
-                  borderRadius: 10,
-                  border: formData.category === 'magang' ? '2px solid #047857' : '1px solid #e2e8f0',
-                  background: formData.category === 'magang' ? '#f0fdf4' : '#ffffff',
-                  cursor: 'pointer',
-                  textAlign: 'left',
-                  transition: 'all 0.15s ease',
-                }}
-              >
+            return (
+              <div className="glass-card" style={{ marginBottom: 20, padding: '18px 20px' }}>
                 <div style={{
-                  width: 40,
-                  height: 40,
-                  borderRadius: 8,
-                  background: formData.category === 'magang' ? '#047857' : '#f1f5f9',
-                  color: formData.category === 'magang' ? '#ffffff' : '#64748b',
                   display: 'flex',
                   alignItems: 'center',
-                  justifyContent: 'center',
-                  flexShrink: 0
+                  justifyContent: 'space-between',
+                  flexWrap: 'wrap',
+                  gap: 12,
                 }}>
-                  <GraduationCap size={20} />
-                </div>
-                <div>
-                  <div style={{ fontWeight: 600, fontSize: '0.9375rem', color: formData.category === 'magang' ? '#065f46' : '#1e293b' }}>
-                    Anak Magang / PKL
+                  <div>
+                    <label className="form-label" style={{ marginBottom: 2, fontSize: '0.875rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: 8, color: '#0f172a' }}>
+                      <Tag size={16} style={{ color: '#047857' }} />
+                      <span>Pilih Kategori Kunjungan <span className="required">*</span></span>
+                    </label>
+                    <p style={{ fontSize: '0.78rem', color: '#64748b', margin: '3px 0 0 0' }}>
+                      {activeTab.desc}
+                    </p>
                   </div>
-                  <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: 2 }}>
-                    Mahasiswa magang, siswa SMK PKL & riset
-                  </div>
-                </div>
-              </button>
 
-              {/* 3. Vendor / Kontraktor */}
-              <button
-                type="button"
-                onClick={() => handleChange('category', 'vendor')}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 14,
-                  padding: '16px',
-                  borderRadius: 10,
-                  border: formData.category === 'vendor' ? '2px solid #047857' : '1px solid #e2e8f0',
-                  background: formData.category === 'vendor' ? '#f0fdf4' : '#ffffff',
-                  cursor: 'pointer',
-                  textAlign: 'left',
-                  transition: 'all 0.15s ease',
-                }}
-              >
-                <div style={{
-                  width: 40,
-                  height: 40,
-                  borderRadius: 8,
-                  background: formData.category === 'vendor' ? '#047857' : '#f1f5f9',
-                  color: formData.category === 'vendor' ? '#ffffff' : '#64748b',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  flexShrink: 0
-                }}>
-                  <Wrench size={20} />
-                </div>
-                <div>
-                  <div style={{ fontWeight: 600, fontSize: '0.9375rem', color: formData.category === 'vendor' ? '#065f46' : '#1e293b' }}>
-                    Vendor / Kontraktor
+                  {/* Sliding Pill Track */}
+                  <div
+                    role="tablist"
+                    aria-label="Kategori Kunjungan"
+                    style={{
+                      position: 'relative',
+                      display: 'grid',
+                      gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+                      background: '#f1f5f9',
+                      border: '1px solid #e2e8f0',
+                      borderRadius: 9999,
+                      padding: 4,
+                      width: '100%',
+                      maxWidth: 440,
+                      boxSizing: 'border-box',
+                    }}
+                  >
+                    {/* Sliding White Active Pill */}
+                    <div
+                      aria-hidden="true"
+                      style={{
+                        position: 'absolute',
+                        top: 4,
+                        bottom: 4,
+                        left: 4,
+                        width: 'calc((100% - 8px) / 3)',
+                        borderRadius: 9999,
+                        background: '#ffffff',
+                        boxShadow: '0 2px 8px rgba(15, 23, 42, 0.10), 0 1px 2px rgba(15, 23, 42, 0.06)',
+                        transform: `translateX(${activeIndex * 100}%)`,
+                        transition: 'transform 0.28s cubic-bezier(0.22, 1, 0.36, 1)',
+                        pointerEvents: 'none',
+                      }}
+                    />
+
+                    {categoryTabs.map((tab) => {
+                      const IconComp = tab.icon;
+                      const isActive = formData.category === tab.key;
+                      return (
+                        <button
+                          key={tab.key}
+                          type="button"
+                          role="tab"
+                          aria-selected={isActive}
+                          onClick={() => handleChange('category', tab.key)}
+                          style={{
+                            position: 'relative',
+                            zIndex: 1,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: 6,
+                            border: 'none',
+                            background: 'transparent',
+                            borderRadius: 9999,
+                            padding: '9px 10px',
+                            cursor: 'pointer',
+                            fontSize: 'clamp(0.75rem, 2.4vw, 0.84rem)',
+                            fontWeight: isActive ? 700 : 500,
+                            color: isActive ? '#047857' : '#64748b',
+                            transition: 'color 0.2s ease',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          <IconComp size={15} style={{ flexShrink: 0 }} />
+                          <span>{tab.label}</span>
+                        </button>
+                      );
+                    })}
                   </div>
-                  <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: 2 }}>
-                    Pekerjaan teknis, instalasi, pengadaan & servis
-                  </div>
                 </div>
-              </button>
-            </div>
-          </div>
+              </div>
+            );
+          })()}
 
           {isMagang ? (
             /* KHUSUS BUKU TAMU MAGANG: HANYA NAMA LENGKAP, DIVISI, DAN FOTO DIRI */
