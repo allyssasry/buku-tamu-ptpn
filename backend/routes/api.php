@@ -100,6 +100,8 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Meeting Rooms (Read-only schedule synced from ONE GA)
     Route::get('/meeting-rooms/schedule', [MeetingRoomController::class, 'schedule']);
+    Route::post('/meeting-rooms/simulate-webhook', [MeetingRoomController::class, 'simulateWebhook']);
+    Route::delete('/meeting-rooms/demo-data', [MeetingRoomController::class, 'clearDemoData']);
 
     // Reports
     Route::get('/reports/guests', [ReportController::class, 'guests']);

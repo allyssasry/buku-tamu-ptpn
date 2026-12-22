@@ -21,6 +21,8 @@ import {
   Check,
   X,
   UserCheck,
+  Play,
+  Trash2,
 } from 'lucide-react';
 
 const getTodayWibDate = () => {
@@ -123,6 +125,8 @@ const MeetingRoomsPage = () => {
       pending_count: 0,
       external_count: 0,
       internal_count: 0,
+      demo_count: 0,
+      demo_total_count: 0,
       last_synced_at: null,
     },
     rooms: [],
@@ -132,6 +136,9 @@ const MeetingRoomsPage = () => {
 
   const [isWebhookModalOpen, setIsWebhookModalOpen] = useState(false);
   const [copiedField, setCopiedField] = useState('');
+  const [simulating, setSimulating] = useState(false);
+  const [clearingDemo, setClearingDemo] = useState(false);
+  const [demoNotice, setDemoNotice] = useState(null);
 
   const fetchSchedule = useCallback(
     async ({ silent = false } = {}) => {
@@ -232,6 +239,49 @@ const MeetingRoomsPage = () => {
     setSearch('');
   };
 
+  const handleSimulateWebhook = async () => {
+    setSimulating(true);
+    setDemoNotice(null);
+    try {
+      const res = await api.post('/meeting-rooms/simulate-webhook', {
+        date: selectedDate || getTodayWibDate(),
+      });
+      setDemoNotice({
+        type: 'success',
+        text: res.data?.message || 'Simulasi webhook ONE GA berhasil dijalankan.',
+      });
+      setIsWebhookModalOpen(false);
+      await fetchSchedule({ silent: false });
+    } catch (err) {
+      setDemoNotice({
+        type: 'error',
+        text: err.response?.data?.message || 'Gagal menjalankan simulasi webhook.',
+      });
+    } finally {
+      setSimulating(false);
+    }
+  };
+
+  const handleClearDemoData = async () => {
+    setClearingDemo(true);
+    setDemoNotice(null);
+    try {
+      const res = await api.delete('/meeting-rooms/demo-data');
+      setDemoNotice({
+        type: 'success',
+        text: res.data?.message || 'Data simulasi berhasil dibersihkan.',
+      });
+      await fetchSchedule({ silent: false });
+    } catch (err) {
+      setDemoNotice({
+        type: 'error',
+        text: err.response?.data?.message || 'Gagal menghapus data simulasi.',
+      });
+    } finally {
+      setClearingDemo(false);
+    }
+  };
+
   const { summary, rooms, bookings, available_floors: availableFloors } = scheduleData;
 
   return (
@@ -301,17 +351,93 @@ const MeetingRoomsPage = () => {
           </button>
 
           {isAdmin && (
-            <button
-              type="button"
-              onClick={() => setIsWebhookModalOpen(true)}
-              className="btn btn-primary btn-sm"
-            >
-              <Webhook size={14} />
-              <span>Panduan Webhook ONE GA</span>
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={handleSimulateWebhook}
+                disabled={simulating}
+                className="btn btn-secondary btn-sm"
+                title="Kirim contoh payload jadwal dari ONE GA untuk demo/uji coba"
+              >
+                <Play size={14} />
+                <span>{simulating ? 'Mensimulasikan...' : 'Simulasi Webhook'}</span>
+              </button>
+
+              {summary.demo_total_count > 0 && (
+                <button
+                  type="button"
+                  onClick={handleClearDemoData}
+                  disabled={clearingDemo}
+                  className="btn btn-secondary btn-sm"
+                  style={{ color: '#dc2626', borderColor: '#fca5a5' }}
+                >
+                  <Trash2 size={14} />
+                  <span>{clearingDemo ? 'Menghapus...' : 'Hapus Data Demo'}</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => setIsWebhookModalOpen(true)}
+                className="btn btn-primary btn-sm"
+              >
+                <Webhook size={14} />
+                <span>Panduan Webhook ONE GA</span>
+              </button>
+            </>
           )}
         </div>
       </div>
+
+      {/* Feedback / Demo Mode Notice */}
+      {demoNotice && (
+        <div
+          style={{
+            padding: '10px 14px',
+            borderRadius: 8,
+            background: demoNotice.type === 'error' ? '#fef2f2' : '#f0fdf4',
+            border: `1px solid ${demoNotice.type === 'error' ? '#fecaca' : '#bbf7d0'}`,
+            color: demoNotice.type === 'error' ? '#991b1b' : '#166534',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 10,
+            fontSize: '0.8125rem',
+            fontWeight: 500,
+          }}
+        >
+          <span>{demoNotice.text}</span>
+          <button
+            type="button"
+            onClick={() => setDemoNotice(null)}
+            style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: 'inherit' }}
+          >
+            <X size={15} />
+          </button>
+        </div>
+      )}
+
+      {isAdmin && summary.demo_count > 0 && !demoNotice && (
+        <div
+          style={{
+            padding: '9px 14px',
+            borderRadius: 8,
+            background: '#fffbeb',
+            border: '1px solid #fde68a',
+            color: '#92400e',
+            fontSize: '0.8125rem',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: 8,
+          }}
+        >
+          <span>
+            Sedang menampilkan <strong>{summary.demo_count} jadwal simulasi demo</strong>. Data ini juga otomatis terlihat di akun Security dan dapat dihapus kapan saja setelah selesai demo.
+          </span>
+        </div>
+      )}
 
       {/* Summary KPI Cards */}
       <div
@@ -601,15 +727,25 @@ const MeetingRoomsPage = () => {
             Data ruang rapat akan otomatis muncul di halaman ini setelah sistem <strong>ONE GA</strong> mengirimkan jadwal melalui webhook. Petugas tidak perlu mengisi data secara manual.
           </p>
           {isAdmin && (
-            <button
-              type="button"
-              onClick={() => setIsWebhookModalOpen(true)}
-              className="btn btn-secondary btn-sm"
-              style={{ marginTop: 16 }}
-            >
-              <Webhook size={14} />
-              <span>Lihat Endpoint &amp; Format Webhook ONE GA</span>
-            </button>
+            <div style={{ display: 'flex', justifyContent: 'center', gap: 10, flexWrap: 'wrap', marginTop: 16 }}>
+              <button
+                type="button"
+                onClick={handleSimulateWebhook}
+                disabled={simulating}
+                className="btn btn-primary btn-sm"
+              >
+                <Play size={14} />
+                <span>{simulating ? 'Mensimulasikan...' : 'Jalankan Simulasi Webhook (Demo)'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsWebhookModalOpen(true)}
+                className="btn btn-secondary btn-sm"
+              >
+                <Webhook size={14} />
+                <span>Lihat Endpoint &amp; Format Webhook ONE GA</span>
+              </button>
+            </div>
           )}
         </div>
       ) : viewMode === 'cards' ? (
@@ -987,7 +1123,16 @@ const MeetingRoomsPage = () => {
               </div>
             </div>
 
-            <div className="modal-footer">
+            <div className="modal-footer" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+              <button
+                type="button"
+                onClick={handleSimulateWebhook}
+                disabled={simulating}
+                className="btn btn-primary"
+              >
+                <Play size={14} />
+                <span>{simulating ? 'Mensimulasikan...' : 'Uji Coba Simulasi Webhook Sekarang'}</span>
+              </button>
               <button
                 type="button"
                 onClick={() => setIsWebhookModalOpen(false)}

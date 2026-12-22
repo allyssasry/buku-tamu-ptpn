@@ -219,6 +219,8 @@ class MeetingRoomController extends Controller
         $roomsList = array_values($roomsMap);
 
         $lastSyncedAt = MeetingRoomBooking::max('synced_at') ?: MeetingRoomBooking::max('updated_at');
+        $demoCountOnDate = $filteredBookings->where('source', 'one_ga_demo')->count();
+        $demoTotalCount = MeetingRoomBooking::where('source', 'one_ga_demo')->count();
 
         $summary = [
             'total_rooms' => count($roomsList),
@@ -228,6 +230,8 @@ class MeetingRoomController extends Controller
             'pending_count' => $filteredBookings->filter(fn ($b) => str_contains(strtolower($b['status']), 'tunggu') || str_contains(strtolower($b['status']), 'pend'))->count(),
             'external_count' => $filteredBookings->filter(fn ($b) => str_contains(strtolower($b['meeting_type']), 'eksternal') || str_contains(strtolower($b['meeting_type']), 'external'))->count(),
             'internal_count' => $filteredBookings->filter(fn ($b) => str_contains(strtolower($b['meeting_type']), 'internal'))->count(),
+            'demo_count' => $demoCountOnDate,
+            'demo_total_count' => $demoTotalCount,
             'last_synced_at' => $lastSyncedAt ? Carbon::parse($lastSyncedAt)->toIso8601String() : null,
         ];
 
@@ -418,7 +422,7 @@ class MeetingRoomController extends Controller
             $itemPayload['status'] = 'Disetujui';
         }
 
-        $result = $this->upsertSingleBooking($itemPayload, $now);
+        $result = $this->upsertSingleBooking($itemPayload, $now, 'one_ga');
 
         AuditLog::log(
             null,
@@ -436,7 +440,199 @@ class MeetingRoomController extends Controller
         ]);
     }
 
-    private function upsertSingleBooking(array $item, Carbon $syncedAt): array
+    /**
+     * Admin-only simulation endpoint so the team can demo/test the webhook receiver
+     * before ONE GA IT connects the live webhook sender.
+     */
+    public function simulateWebhook(Request $request)
+    {
+        self::ensureMeetingRoomSchema();
+
+        $user = $request->user();
+        if ($user->role !== 'admin') {
+            return response()->json([
+                'message' => 'Hanya Admin yang dapat menjalankan simulasi webhook.',
+            ], 403);
+        }
+
+        $now = Carbon::now('Asia/Jakarta');
+        $targetDate = $this->normalizeDate($request->input('date')) ?: $now->toDateString();
+
+        $sampleBookings = [
+            [
+                'external_id' => "DEMO-ONEGA-{$targetDate}-01",
+                'room_name' => 'Ruang Rapat Harmonis',
+                'room_capacity' => 10,
+                'floor' => 'Lantai 11',
+                'company' => 'Holding Perkebunan',
+                'regional' => 'Holding Perkebunan',
+                'booking_date' => $targetDate,
+                'start_time' => '08:00',
+                'end_time' => '17:00',
+                'title' => 'Ruang Meeting BPK RI',
+                'division' => 'DIVISI SATUAN PENGAWASAN INTERN',
+                'meeting_type' => 'Rapat Eksternal',
+                'status' => 'Disetujui',
+                'participants_count' => 15,
+                'pic_name' => 'Heru',
+                'pic_phone' => '089643258478',
+            ],
+            [
+                'external_id' => "DEMO-ONEGA-{$targetDate}-02",
+                'room_name' => 'Ruang Rapat Tea',
+                'room_capacity' => 10,
+                'floor' => 'Lantai 11',
+                'company' => 'Holding Perkebunan',
+                'regional' => 'Holding Perkebunan',
+                'booking_date' => $targetDate,
+                'start_time' => '08:00',
+                'end_time' => '17:00',
+                'title' => 'Ruang Kerja Tim Konsultan Enterprise Architecture',
+                'division' => 'DIVISI TRANSFORMASI BISNIS',
+                'meeting_type' => 'Rapat Eksternal',
+                'status' => 'Disetujui',
+                'participants_count' => 10,
+                'pic_name' => 'Dina',
+                'pic_phone' => '081232997551',
+            ],
+            [
+                'external_id' => "DEMO-ONEGA-{$targetDate}-03",
+                'room_name' => 'Ruang Rapat Amanah',
+                'room_capacity' => 10,
+                'floor' => 'Lantai 11',
+                'company' => 'Holding Perkebunan',
+                'regional' => 'Holding Perkebunan',
+                'booking_date' => $targetDate,
+                'start_time' => '08:00',
+                'end_time' => '20:00',
+                'title' => 'Talent Management',
+                'division' => 'DIVISI STRATEGI DAN PENGEMBANGAN SDM',
+                'meeting_type' => 'Rapat Internal',
+                'status' => 'Disetujui',
+                'participants_count' => 5,
+                'pic_name' => 'PIC',
+                'pic_phone' => '085157116389',
+            ],
+            [
+                'external_id' => "DEMO-ONEGA-{$targetDate}-04",
+                'room_name' => 'Ruang Rapat Ikhlas',
+                'room_capacity' => 10,
+                'floor' => 'Lantai 11',
+                'company' => 'Holding Perkebunan',
+                'regional' => 'Holding Perkebunan',
+                'booking_date' => $targetDate,
+                'start_time' => '08:00',
+                'end_time' => '20:00',
+                'title' => 'Pelaksanaan General Audit Laporan Keuangan Tahunan',
+                'division' => 'DIVISI AKUNTANSI DAN PERPAJAKAN',
+                'meeting_type' => 'Rapat Eksternal',
+                'status' => 'Disetujui',
+                'participants_count' => 10,
+                'pic_name' => 'Khansa',
+                'pic_phone' => '085930279453',
+            ],
+            [
+                'external_id' => "DEMO-ONEGA-{$targetDate}-05",
+                'room_name' => 'Ruang Rapat Sugar',
+                'room_capacity' => 10,
+                'floor' => 'Lantai 11',
+                'company' => 'Holding Perkebunan',
+                'regional' => 'Holding Perkebunan',
+                'booking_date' => $targetDate,
+                'start_time' => '08:00',
+                'end_time' => '17:00',
+                'title' => 'Check Point dan Koordinasi dengan Konsultan ITMA',
+                'division' => 'DIVISI TRANSFORMASI BISNIS',
+                'meeting_type' => 'Rapat Eksternal',
+                'status' => 'Disetujui',
+                'participants_count' => 10,
+                'pic_name' => 'Dina',
+                'pic_phone' => '081232997551',
+            ],
+            [
+                'external_id' => "DEMO-ONEGA-{$targetDate}-06",
+                'room_name' => 'Ruang Rapat Kompeten',
+                'room_capacity' => 10,
+                'floor' => 'Lantai 11',
+                'company' => 'Holding Perkebunan',
+                'regional' => 'Holding Perkebunan',
+                'booking_date' => $targetDate,
+                'start_time' => '08:00',
+                'end_time' => '17:00',
+                'title' => 'Rapat Koordinasi Pengamanan Gedung',
+                'division' => 'DIVISI UMUM & PENGADAAN',
+                'meeting_type' => 'Rapat Eksternal',
+                'status' => 'Disetujui',
+                'participants_count' => 15,
+                'pic_name' => 'Heru',
+                'pic_phone' => '089643258478',
+            ],
+        ];
+
+        $created = 0;
+        $updated = 0;
+
+        DB::transaction(function () use ($sampleBookings, $now, &$created, &$updated) {
+            foreach ($sampleBookings as $item) {
+                $res = $this->upsertSingleBooking($item, $now, 'one_ga_demo');
+                if ($res['action'] === 'created') {
+                    $created++;
+                } elseif ($res['action'] === 'updated') {
+                    $updated++;
+                }
+            }
+        });
+
+        AuditLog::log(
+            $user->id,
+            'SIMULATE_ONE_GA_WEBHOOK',
+            'MEETING_ROOM',
+            "Admin menjalankan simulasi webhook ONE GA untuk tanggal {$targetDate} ({$created} baru, {$updated} diperbarui)."
+        );
+
+        return response()->json([
+            'message' => "Simulasi webhook ONE GA berhasil dijalankan ({$created} jadwal dibuat, {$updated} diperbarui).",
+            'date' => $targetDate,
+            'created' => $created,
+            'updated' => $updated,
+            'synced_at' => $now->toIso8601String(),
+        ]);
+    }
+
+    /**
+     * Admin-only cleanup endpoint to delete only simulated demo bookings.
+     */
+    public function clearDemoData(Request $request)
+    {
+        self::ensureMeetingRoomSchema();
+
+        $user = $request->user();
+        if ($user->role !== 'admin') {
+            return response()->json([
+                'message' => 'Hanya Admin yang dapat membersihkan data simulasi.',
+            ], 403);
+        }
+
+        $deleted = MeetingRoomBooking::where('source', 'one_ga_demo')
+            ->orWhere('external_id', 'like', 'DEMO-ONEGA-%')
+            ->delete();
+
+        AuditLog::log(
+            $user->id,
+            'CLEAR_ONE_GA_DEMO',
+            'MEETING_ROOM',
+            "Admin menghapus {$deleted} data simulasi ruang rapat ONE GA."
+        );
+
+        return response()->json([
+            'message' => $deleted > 0
+                ? "{$deleted} data simulasi ruang rapat berhasil dihapus."
+                : 'Tidak ada data simulasi yang perlu dihapus.',
+            'deleted' => $deleted,
+        ]);
+    }
+
+    private function upsertSingleBooking(array $item, Carbon $syncedAt, string $source = 'one_ga'): array
     {
         $externalId = $this->extractExternalId($item);
         $roomName = trim((string) ($item['room_name'] ?? $item['room'] ?? $item['ruangan'] ?? 'Ruang Rapat'));
@@ -463,7 +659,7 @@ class MeetingRoomController extends Controller
             'pic_name' => $this->trimOrNull($item['pic_name'] ?? $item['pic'] ?? null),
             'pic_phone' => $this->trimOrNull($item['pic_phone'] ?? $item['no_hp'] ?? $item['phone'] ?? null),
             'notes' => $this->trimOrNull($item['notes'] ?? $item['catatan'] ?? null),
-            'source' => 'one_ga',
+            'source' => $source,
             'raw_payload' => $item,
             'synced_at' => $syncedAt,
         ];
