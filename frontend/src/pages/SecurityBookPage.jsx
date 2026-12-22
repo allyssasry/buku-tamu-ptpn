@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
@@ -65,6 +65,9 @@ const SecurityBookPage = () => {
   // Master data & template
   const [buildings, setBuildings] = useState([]);
   const [floors, setFloors] = useState(['Lantai 11', 'Lantai 15']);
+  const [floorsByBuilding, setFloorsByBuilding] = useState({});
+  const [allFloors, setAllFloors] = useState(['Lantai 11', 'Lantai 15']);
+  const [masterFloors, setMasterFloors] = useState([]);
   const [areas, setAreas] = useState([]);
 
   // History sessions table state (main Security Book landing view)
@@ -118,9 +121,10 @@ const SecurityBookPage = () => {
 
   const fetchTemplateAndAreas = useCallback(async () => {
     try {
-      const [tplRes, areasRes] = await Promise.all([
+      const [tplRes, areasRes, floorsRes] = await Promise.all([
         api.get('/security-checklists/template'),
         api.get('/areas', { params: { active_only: true } }),
+        api.get('/floors', { params: { active_only: true } }).catch(() => ({ data: [] })),
       ]);
 
       const bList = tplRes.data?.buildings || [];
@@ -128,6 +132,15 @@ const SecurityBookPage = () => {
       if (tplRes.data?.floors?.length) {
         setFloors(tplRes.data.floors);
       }
+      if (tplRes.data?.floors_by_building) {
+        setFloorsByBuilding(tplRes.data.floors_by_building);
+      }
+      if (tplRes.data?.all_floors?.length) {
+        setAllFloors(tplRes.data.all_floors);
+      } else if (tplRes.data?.floors?.length) {
+        setAllFloors(tplRes.data.floors);
+      }
+      setMasterFloors(Array.isArray(floorsRes?.data) ? floorsRes.data : []);
 
       const defaultId =
         tplRes.data?.default_building_id ||
@@ -140,6 +153,73 @@ const SecurityBookPage = () => {
       console.error('Gagal memuat template Security Book:', err);
     }
   }, []);
+
+  const getFloorsForBuilding = useCallback(
+    (buildingId) => {
+      if (!buildingId) return [];
+      const bKey = String(buildingId);
+      const list = [];
+      const seen = new Set();
+
+      const pushFloor = (name) => {
+        const clean = String(name || '').trim();
+        if (!clean) return;
+        const key = clean.toLowerCase();
+        if (!seen.has(key)) {
+          seen.add(key);
+          list.push(clean);
+        }
+      };
+
+      (floorsByBuilding[bKey] || []).forEach(pushFloor);
+
+      masterFloors
+        .filter((fl) => String(fl.building_id) === bKey && fl.active !== false)
+        .sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'id', { numeric: true }))
+        .forEach((fl) => pushFloor(fl.name));
+
+      areas
+        .filter((ar) => String(ar.building_id) === bKey && ar.active !== false && ar.floor)
+        .sort((a, b) => String(a.floor || '').localeCompare(String(b.floor || ''), 'id', { numeric: true }))
+        .forEach((ar) => pushFloor(ar.floor));
+
+      if (list.length === 0) {
+        const targetBuilding = buildings.find((b) => String(b.id) === bKey);
+        if (targetBuilding?.name?.toLowerCase().includes('agro plaza')) {
+          floors.forEach(pushFloor);
+        }
+      }
+
+      return list;
+    },
+    [floorsByBuilding, masterFloors, areas, buildings, floors]
+  );
+
+  const modalFloorOptions = useMemo(
+    () => getFloorsForBuilding(selectedBuildingId),
+    [getFloorsForBuilding, selectedBuildingId]
+  );
+
+  const historyFloorOptions = useMemo(() => {
+    if (histBuilding !== 'all') {
+      return getFloorsForBuilding(histBuilding);
+    }
+    const list = [];
+    const seen = new Set();
+    const pushFloor = (name) => {
+      const clean = String(name || '').trim();
+      if (!clean) return;
+      const key = clean.toLowerCase();
+      if (!seen.has(key)) {
+        seen.add(key);
+        list.push(clean);
+      }
+    };
+    allFloors.forEach(pushFloor);
+    masterFloors.filter((fl) => fl.active !== false).forEach((fl) => pushFloor(fl.name));
+    areas.filter((ar) => ar.active !== false).forEach((ar) => pushFloor(ar.floor));
+    return list;
+  }, [histBuilding, getFloorsForBuilding, allFloors, masterFloors, areas]);
 
   const fetchHistorySessions = useCallback(async (pageOverride = null, { silent = false } = {}) => {
     try {
@@ -288,8 +368,10 @@ const SecurityBookPage = () => {
       buildings.find((b) => b.name?.toLowerCase().includes('agro plaza'))?.id ||
       buildings[0]?.id ||
       '';
-    setSelectedBuildingId(String(defaultBuilding));
-    setSelectedFloor(floors[0] || 'Lantai 11');
+    const bIdStr = String(defaultBuilding);
+    const initialFloors = getFloorsForBuilding(bIdStr);
+    setSelectedBuildingId(bIdStr);
+    setSelectedFloor(initialFloors[0] || floors[0] || 'Lantai 11');
     setOfficerName('');
     setLiveClock(new Date());
     setChecklistError('');
@@ -819,7 +901,14 @@ const SecurityBookPage = () => {
                   className="form-select"
                   value={histBuilding}
                   onChange={(e) => {
-                    setHistBuilding(e.target.value);
+                    const nextBuilding = e.target.value;
+                    setHistBuilding(nextBuilding);
+                    if (nextBuilding !== 'all' && histFloor !== 'all') {
+                      const allowedFloors = getFloorsForBuilding(nextBuilding);
+                      if (!allowedFloors.includes(histFloor)) {
+                        setHistFloor('all');
+                      }
+                    }
                     setHistPage(1);
                   }}
                 >
@@ -841,7 +930,7 @@ const SecurityBookPage = () => {
                   }}
                 >
                   <option value="all">Semua Lantai</option>
-                  {floors.map((fl) => (
+                  {historyFloorOptions.map((fl) => (
                     <option key={fl} value={fl}>{fl}</option>
                   ))}
                 </select>
@@ -1406,7 +1495,16 @@ const SecurityBookPage = () => {
                     <select
                       className="form-select"
                       value={selectedBuildingId}
-                      onChange={(e) => setSelectedBuildingId(e.target.value)}
+                      onChange={(e) => {
+                        const nextBuildingId = e.target.value;
+                        setSelectedBuildingId(nextBuildingId);
+                        const nextFloors = getFloorsForBuilding(nextBuildingId);
+                        setSelectedFloor((prevFloor) =>
+                          nextFloors.some((fl) => fl.toLowerCase() === String(prevFloor || '').toLowerCase())
+                            ? prevFloor
+                            : nextFloors[0] || ''
+                        );
+                      }}
                       required
                     >
                       <option value="">-- Pilih Gedung --</option>
@@ -1424,12 +1522,24 @@ const SecurityBookPage = () => {
                       className="form-select"
                       value={selectedFloor}
                       onChange={(e) => setSelectedFloor(e.target.value)}
+                      disabled={!selectedBuildingId || modalFloorOptions.length === 0}
                       required
                     >
-                      {floors.map((fl) => (
-                        <option key={fl} value={fl}>{fl}</option>
-                      ))}
+                      {!selectedBuildingId ? (
+                        <option value="">-- Pilih Gedung Terlebih Dahulu --</option>
+                      ) : modalFloorOptions.length === 0 ? (
+                        <option value="">-- Belum ada lantai aktif pada gedung ini --</option>
+                      ) : (
+                        modalFloorOptions.map((fl) => (
+                          <option key={fl} value={fl}>{fl}</option>
+                        ))
+                      )}
                     </select>
+                    {selectedBuildingId && modalFloorOptions.length === 0 && (
+                      <div style={{ fontSize: '0.75rem', color: '#dc2626', marginTop: 4 }}>
+                        Belum ada data lantai aktif untuk gedung ini di Master Data Lantai Gedung.
+                      </div>
+                    )}
                   </div>
 
                   <div className="form-group">
@@ -1827,10 +1937,10 @@ const SecurityBookPage = () => {
                     type="submit"
                     form="start-checklist-form"
                     className="btn btn-primary"
-                    disabled={startingSession}
+                    disabled={startingSession || !selectedBuildingId || !selectedFloor}
                   >
                     <PlusCircle size={16} />
-                    <span>{startingSession ? 'Menyiapkan...' : `Mulai Checklist (${selectedFloor})`}</span>
+                    <span>{startingSession ? 'Menyiapkan...' : selectedFloor ? `Mulai Checklist (${selectedFloor})` : 'Mulai Checklist'}</span>
                   </button>
                 </>
               ) : (

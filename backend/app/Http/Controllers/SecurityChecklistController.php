@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Area;
 use App\Models\AuditLog;
 use App\Models\Building;
+use App\Models\Floor;
 use App\Models\SecurityCheckItem;
 use App\Models\SecurityCheckPhoto;
 use App\Models\SecurityCheckSession;
@@ -209,6 +210,12 @@ class SecurityChecklistController extends Controller
     {
         self::ensureChecklistSchema();
 
+        try {
+            FloorController::ensureFloorSchema();
+        } catch (\Throwable $e) {
+            // Ignore if schema check fails on read-only fallback
+        }
+
         $buildings = Building::where('active', true)
             ->orderByRaw("CASE WHEN name = 'Agro Plaza' THEN 0 ELSE 1 END")
             ->orderBy('name')
@@ -216,10 +223,89 @@ class SecurityChecklistController extends Controller
 
         $agro = $buildings->firstWhere('name', 'Agro Plaza') ?? $buildings->first();
 
+        $activeFloors = collect();
+        try {
+            if (Schema::hasTable('floors')) {
+                $activeFloors = Floor::where('active', true)
+                    ->get(['id', 'building_id', 'name']);
+            }
+        } catch (\Throwable $e) {
+            $activeFloors = collect();
+        }
+
+        $activeAreasFloors = Area::where('active', true)
+            ->whereNotNull('building_id')
+            ->whereNotNull('floor')
+            ->where('floor', '!=', '')
+            ->get(['building_id', 'floor']);
+
+        $floorsByBuilding = [];
+        $allFloors = [];
+        $allFloorsSeen = [];
+
+        foreach ($buildings as $building) {
+            $bId = (string) $building->id;
+            $isAgro = stripos((string) $building->name, 'agro plaza') !== false;
+            $collected = [];
+            $seen = [];
+
+            $pushFloor = function ($floorName) use (&$collected, &$seen, &$allFloors, &$allFloorsSeen) {
+                $clean = trim((string) $floorName);
+                if ($clean === '') {
+                    return;
+                }
+                $key = strtolower($clean);
+                if (!isset($seen[$key])) {
+                    $seen[$key] = true;
+                    $collected[] = $clean;
+                }
+                if (!isset($allFloorsSeen[$key])) {
+                    $allFloorsSeen[$key] = true;
+                    $allFloors[] = $clean;
+                }
+            };
+
+            if ($isAgro) {
+                foreach (self::DEFAULT_FLOORS as $defFloor) {
+                    $pushFloor($defFloor);
+                }
+            }
+
+            $buildingMasterFloors = $activeFloors
+                ->where('building_id', $building->id)
+                ->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE);
+            foreach ($buildingMasterFloors as $fl) {
+                $pushFloor($fl->name);
+            }
+
+            $buildingAreaFloors = $activeAreasFloors
+                ->where('building_id', $building->id)
+                ->sortBy('floor', SORT_NATURAL | SORT_FLAG_CASE);
+            foreach ($buildingAreaFloors as $ar) {
+                $pushFloor($ar->floor);
+            }
+
+            $floorsByBuilding[$bId] = $collected;
+        }
+
+        foreach (self::DEFAULT_FLOORS as $defFloor) {
+            $key = strtolower($defFloor);
+            if (!isset($allFloorsSeen[$key])) {
+                $allFloorsSeen[$key] = true;
+                $allFloors[] = $defFloor;
+            }
+        }
+
+        $defaultBuildingFloors = $agro
+            ? ($floorsByBuilding[(string) $agro->id] ?? self::DEFAULT_FLOORS)
+            : self::DEFAULT_FLOORS;
+
         return response()->json([
             'buildings' => $buildings,
             'default_building_id' => $agro?->id,
-            'floors' => self::DEFAULT_FLOORS,
+            'floors' => !empty($defaultBuildingFloors) ? $defaultBuildingFloors : self::DEFAULT_FLOORS,
+            'floors_by_building' => $floorsByBuilding,
+            'all_floors' => $allFloors,
             'templates' => self::FLOOR_CHECKLIST_TEMPLATES,
         ]);
     }
@@ -299,19 +385,21 @@ class SecurityChecklistController extends Controller
         ]);
 
         $building = Building::findOrFail($validated['building_id']);
-        $floor = $validated['floor'];
+        $floor = trim($validated['floor']);
         $officerName = trim($validated['officer_name']);
         $now = Carbon::now();
         $autoTimestampLabel = $now->format('d/m/Y H:i') . ' WIB';
 
         // Build ordered locations from active Master Areas for this building & floor,
-        // prioritizing the official template order while also including any custom areas added by Admin.
+        // prioritizing the official Agro Plaza template order while also including any custom areas added by Admin.
         $dbAreas = Area::where('building_id', $building->id)
-            ->where('floor', $floor)
+            ->whereRaw('LOWER(TRIM(floor)) = ?', [strtolower($floor)])
             ->where('active', true)
+            ->orderBy('name')
             ->get();
 
-        $templateOrder = self::FLOOR_CHECKLIST_TEMPLATES[$floor] ?? [];
+        $isAgroPlaza = stripos((string) $building->name, 'agro plaza') !== false;
+        $templateOrder = $isAgroPlaza ? (self::FLOOR_CHECKLIST_TEMPLATES[$floor] ?? []) : [];
         $locationEntries = [];
         $usedNames = [];
 
@@ -337,6 +425,12 @@ class SecurityChecklistController extends Controller
                 ];
                 $usedNames[] = $lower;
             }
+        }
+
+        if (empty($locationEntries)) {
+            return response()->json([
+                'message' => "Belum ada area aktif pada {$floor} di gedung {$building->name}. Silakan tambahkan area terlebih dahulu pada menu Master Area Gedung."
+            ], 422);
         }
 
         $session = DB::transaction(function () use ($building, $floor, $officerName, $autoTimestampLabel, $validated, $user, $now, $locationEntries) {
