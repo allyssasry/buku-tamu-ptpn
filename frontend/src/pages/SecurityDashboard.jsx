@@ -224,9 +224,7 @@ const SecurityDashboard = () => {
       await api.post(`/guests/${verifyingGuest.id}/verify`, {
         status: 'Sedang Berkunjung',
         deposit_id: depositChecked,
-        deposit_notes: depositNotes,
         identity_type: depositIdentityType || undefined,
-        identity_number: depositIdentityNumber !== undefined ? depositIdentityNumber : undefined,
         notes: verifyGuestNotes || undefined,
         destination_floor: destinationFloor || undefined,
         card_number: String(verifyCardNumber).trim(),
@@ -1303,20 +1301,6 @@ const SecurityDashboard = () => {
                         <option value="Passport">Passport</option>
                         <option value="Lainnya">Lainnya</option>
                       </select>
-                    </div>
-
-                    <div>
-                      <label style={{ fontSize: '0.75rem', fontWeight: 600, color: '#065f46', marginBottom: 4, display: 'block' }}>
-                        Catatan / Nomor Loker Penitipan:
-                      </label>
-                      <input
-                        type="text"
-                        className="form-input"
-                        placeholder="Nomor loker penitipan / catatan..."
-                        value={depositNotes}
-                        onChange={(e) => setDepositNotes(e.target.value)}
-                        style={{ fontSize: '0.8125rem', background: '#ffffff' }}
-                      />
                     </div>
                     <span style={{ fontSize: '0.7rem', color: '#15803d' }}>
                       *Otomatis mengikuti pilihan dari form tamu. Petugas security dapat mengecek ulang atau mengubah jenis identitas via dropdown.

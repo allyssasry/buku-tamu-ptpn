@@ -400,23 +400,19 @@ const GuestList = () => {
         await api.post(`/guests/${guest.id}/verify`, {
           status: 'Sedang Berkunjung',
           deposit_id: depositId,
-          deposit_notes: notes,
           notes: guestNotes || undefined,
           card_number: cardNumber || undefined,
           destination_floor: destinationFloor || undefined,
           identity_type: identityType || undefined,
-          identity_number: identityNumber !== undefined ? identityNumber : undefined,
         });
       } else if (type === 'checkin') {
       if (!isSecurity) return;
         await api.post(`/guests/${guest.id}/checkin`, {
           deposit_id: depositId,
-          deposit_notes: notes,
           notes: guestNotes || undefined,
           card_number: cardNumber || undefined,
           destination_floor: destinationFloor || undefined,
           identity_type: identityType || undefined,
-          identity_number: identityNumber !== undefined ? identityNumber : undefined,
         });
       } else if (type === 'checkout') {
       if (!isSecurity) return;
@@ -1587,34 +1583,6 @@ const GuestList = () => {
                           <option value="Passport">Passport</option>
                           <option value="Lainnya">Lainnya</option>
                         </select>
-                      </div>
-
-                      <div>
-                        <label style={{ fontSize: '0.75rem', fontWeight: 600, color: '#065f46', marginBottom: 4, display: 'block' }}>
-                          No. Identitas / NIK / No. ID (Opsional - Cek Ulang):
-                        </label>
-                        <input
-                          type="text"
-                          className="form-input"
-                          placeholder="Contoh: 3578... atau nomor ID card"
-                          value={actionConfirm.identityNumber || ''}
-                          onChange={(e) => setActionConfirm(p => ({ ...p, identityNumber: e.target.value }))}
-                          style={{ fontSize: '0.8125rem', background: '#ffffff' }}
-                        />
-                      </div>
-
-                      <div>
-                        <label style={{ fontSize: '0.75rem', fontWeight: 600, color: '#065f46', marginBottom: 4, display: 'block' }}>
-                          Catatan / Nomor Loker Penitipan:
-                        </label>
-                        <input
-                          type="text"
-                          className="form-input"
-                          placeholder="Nomor loker penitipan / catatan..."
-                          value={actionConfirm.notes}
-                          onChange={(e) => setActionConfirm(p => ({ ...p, notes: e.target.value }))}
-                          style={{ fontSize: '0.8125rem', background: '#ffffff' }}
-                        />
                       </div>
                       <span style={{ fontSize: '0.7rem', color: '#15803d' }}>
                         *Otomatis mengikuti pilihan dari form tamu. Petugas security dapat mengecek ulang atau mengubah jenis identitas via dropdown.
