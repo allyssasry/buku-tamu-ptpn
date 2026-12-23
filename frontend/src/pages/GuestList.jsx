@@ -35,7 +35,7 @@ import {
 const CARD_OPTIONS = Array.from({ length: 50 }, (_, i) => String(i + 1).padStart(3, '0'));
 
 const GuestList = () => {
-  const { isAdmin, isPimpinan } = useAuth();
+  const { isAdmin, isSecurity } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const [guests, setGuests] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -307,6 +307,7 @@ const GuestList = () => {
     const defaultIdNumber = guest.identity_number && guest.identity_number !== '-' ? guest.identity_number : '';
 
     if (type === 'verify') {
+      if (!isSecurity) return;
       setActionConfirm({
         isOpen: true,
         type: 'verify',
@@ -323,6 +324,7 @@ const GuestList = () => {
         identityNumber: defaultIdNumber,
       });
     } else if (type === 'checkin') {
+      if (!isSecurity) return;
       setActionConfirm({
         isOpen: true,
         type: 'checkin',
@@ -339,6 +341,7 @@ const GuestList = () => {
         identityNumber: defaultIdNumber,
       });
     } else if (type === 'checkout') {
+      if (!isSecurity) return;
       setActionConfirm({
         isOpen: true,
         type: 'checkout',
@@ -387,6 +390,7 @@ const GuestList = () => {
 
     try {
       if (type === 'verify') {
+      if (!isSecurity) return;
         if (!String(cardNumber || '').trim()) {
           setActionLoading(false);
           alert('Silakan masukkan nomor kartu akses fisik yang akan diberikan kepada tamu.');
@@ -403,6 +407,7 @@ const GuestList = () => {
           identity_number: identityNumber !== undefined ? identityNumber : undefined,
         });
       } else if (type === 'checkin') {
+      if (!isSecurity) return;
         await api.post(`/guests/${guest.id}/checkin`, {
           deposit_id: depositId,
           deposit_notes: notes,
@@ -413,6 +418,7 @@ const GuestList = () => {
           identity_number: identityNumber !== undefined ? identityNumber : undefined,
         });
       } else if (type === 'checkout') {
+      if (!isSecurity) return;
         if (guest.category === 'vendor' && !String(itemsBroughtOut || '').trim()) {
           setActionLoading(false);
           alert('Untuk tamu vendor, form barang bawaan keluar wajib diisi agar perbandingan barang masuk dan keluar tercatat.');
@@ -993,7 +999,7 @@ const GuestList = () => {
                         <Eye size={14} />
                       </button>
 
-                      {!isPimpinan && g.status === 'Menunggu Verifikasi' && (
+                      {isSecurity && g.status === 'Menunggu Verifikasi' && (
                         <button
                           onClick={() => handleOpenAction('verify', g)}
                           className="btn btn-success btn-sm"
@@ -1004,7 +1010,7 @@ const GuestList = () => {
                         </button>
                       )}
 
-                      {!isPimpinan && (g.status === 'Sedang Berkunjung' || g.status === 'Terverifikasi') && (
+                      {isSecurity && (g.status === 'Sedang Berkunjung' || g.status === 'Terverifikasi') && (
                         <button
                           onClick={() => handleOpenAction('checkout', g)}
                           className="btn btn-secondary btn-sm"
@@ -1419,7 +1425,7 @@ const GuestList = () => {
                 Tutup
               </button>
 
-              {!isPimpinan && selectedGuest.status === 'Menunggu Verifikasi' && (
+              {isSecurity && selectedGuest.status === 'Menunggu Verifikasi' && (
                 <button
                   onClick={() => { setSelectedGuest(null); handleOpenAction('verify', selectedGuest); }}
                   className="btn btn-success"
@@ -1429,7 +1435,7 @@ const GuestList = () => {
                 </button>
               )}
 
-              {!isPimpinan && (selectedGuest.status === 'Sedang Berkunjung' || selectedGuest.status === 'Terverifikasi') && (
+              {isSecurity && (selectedGuest.status === 'Sedang Berkunjung' || selectedGuest.status === 'Terverifikasi') && (
                 <button
                   onClick={() => { setSelectedGuest(null); handleOpenAction('checkout', selectedGuest); }}
                   className="btn btn-secondary"

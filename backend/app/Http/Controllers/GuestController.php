@@ -622,8 +622,14 @@ class GuestController extends Controller
 
     public function verify(Request $request, $id)
     {
-        $guest = Guest::findOrFail($id);
         $user = $request->user();
+        if ($user->role !== 'security') {
+            return response()->json([
+                'message' => 'Hanya petugas security yang berwenang melakukan verifikasi tamu.'
+            ], 403);
+        }
+
+        $guest = Guest::findOrFail($id);
         $now = Carbon::now();
 
         $updateData = [
@@ -740,8 +746,14 @@ class GuestController extends Controller
 
     public function checkin(Request $request, $id)
     {
-        $guest = Guest::findOrFail($id);
         $user = $request->user();
+        if ($user->role !== 'security') {
+            return response()->json([
+                'message' => 'Hanya petugas security yang berwenang melakukan check-in tamu.'
+            ], 403);
+        }
+
+        $guest = Guest::findOrFail($id);
 
         $updateData = [
             'status' => 'Sedang Berkunjung',
@@ -836,8 +848,14 @@ class GuestController extends Controller
 
     public function checkout(Request $request, $id)
     {
-        $guest = Guest::findOrFail($id);
         $user = $request->user();
+        if ($user->role !== 'security') {
+            return response()->json([
+                'message' => 'Hanya petugas security yang berwenang melakukan check-out tamu.'
+            ], 403);
+        }
+
+        $guest = Guest::findOrFail($id);
 
         if ($guest->category === 'vendor') {
             $request->validate([

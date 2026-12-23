@@ -7,7 +7,7 @@ import ConfirmationDialog from '../components/ConfirmationDialog';
 import { Search, RotateCcw, CheckCircle2 } from 'lucide-react';
 
 const IdentityDepositPage = () => {
-  const { isPimpinan } = useAuth();
+  const { isSecurity } = useAuth();
   const [deposits, setDeposits] = useState([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState('all');
@@ -141,19 +141,19 @@ const IdentityDepositPage = () => {
               <th>Waktu Dikembalikan</th>
               <th>Security Pengembalian</th>
               <th>Catatan / Loker</th>
-              {!isPimpinan && <th style={{ textAlign: 'right' }}>Aksi</th>}
+              {isSecurity && <th style={{ textAlign: 'right' }}>Aksi</th>}
             </tr>
           </thead>
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={9} style={{ textAlign: 'center', padding: 40, color: '#94a3b8' }}>
+                <td colSpan={isSecurity ? 9 : 8} style={{ textAlign: 'center', padding: 40, color: '#94a3b8' }}>
                   Memuat data penitipan ID...
                 </td>
               </tr>
             ) : deposits.length === 0 ? (
               <tr>
-                <td colSpan={9} style={{ textAlign: 'center', padding: 40, color: '#94a3b8' }}>
+                <td colSpan={isSecurity ? 9 : 8} style={{ textAlign: 'center', padding: 40, color: '#94a3b8' }}>
                   Tidak ada catatan penitipan identitas saat ini.
                 </td>
               </tr>
@@ -192,7 +192,7 @@ const IdentityDepositPage = () => {
                   <td style={{ fontSize: '0.8125rem', maxWidth: 180, color: '#475569' }}>
                     {dep.notes || '-'}
                   </td>
-                  {!isPimpinan && (
+                  {isSecurity && (
                     <td style={{ textAlign: 'right' }}>
                       {dep.status === 'Dititipkan' ? (
                         <button

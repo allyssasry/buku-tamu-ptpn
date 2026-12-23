@@ -40,14 +40,17 @@ class IdentityDepositController extends Controller
 
     public function store(Request $request)
     {
+        $user = $request->user();
+        if ($user->role !== 'security') {
+            return response()->json(['message' => 'Hanya petugas security yang berwenang mencatat penitipan identitas.'], 403);
+        }
+
         $request->validate([
             'guest_id' => 'required|exists:guests,id',
             'identity_type' => 'required|string',
             'identity_number' => 'required|string',
             'notes' => 'nullable|string',
         ]);
-
-        $user = $request->user();
 
         // Check if there is already an active deposit for this guest
         $existing = IdentityDeposit::where('guest_id', $request->guest_id)
@@ -83,8 +86,12 @@ class IdentityDepositController extends Controller
 
     public function returnDeposit(Request $request, $id)
     {
-        $deposit = IdentityDeposit::findOrFail($id);
         $user = $request->user();
+        if ($user->role !== 'security') {
+            return response()->json(['message' => 'Hanya petugas security yang berwenang mengembalikan titipan identitas.'], 403);
+        }
+
+        $deposit = IdentityDeposit::findOrFail($id);
 
         if ($deposit->status === 'Sudah Dikembalikan') {
             return response()->json(['message' => 'Identitas ini sudah berstatus dikembalikan sebelumnya.'], 422);
