@@ -552,9 +552,9 @@ class GuestController extends Controller
 
     public function destroy(Request $request, $id)
     {
-        if ($request->user()?->role !== 'admin') {
+        if (!in_array($request->user()?->role, ['admin', 'security'], true)) {
             return response()->json([
-                'message' => 'Hanya Admin yang berwenang menghapus data tamu.'
+                'message' => 'Hanya Admin atau Security yang berwenang menghapus data tamu.'
             ], 403);
         }
 
@@ -575,9 +575,9 @@ class GuestController extends Controller
     public function bulkDestroy(Request $request)
     {
         $user = $request->user();
-        if ($user?->role !== 'admin') {
+        if (!in_array($user?->role, ['admin', 'security'], true)) {
             return response()->json([
-                'message' => 'Hanya Admin yang berwenang menghapus data tamu.'
+                'message' => 'Hanya Admin atau Security yang berwenang menghapus data tamu.'
             ], 403);
         }
 

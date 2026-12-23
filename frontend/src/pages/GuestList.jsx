@@ -36,6 +36,7 @@ const CARD_OPTIONS = Array.from({ length: 50 }, (_, i) => String(i + 1).padStart
 
 const GuestList = () => {
   const { isAdmin, isSecurity } = useAuth();
+  const canDeleteGuests = isAdmin || isSecurity;
   const [searchParams, setSearchParams] = useSearchParams();
   const [guests, setGuests] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -227,7 +228,7 @@ const GuestList = () => {
   };
 
   const handleToggleSelectAll = () => {
-    if (!isAdmin || visibleGuestIds.length === 0) return;
+    if (!canDeleteGuests || visibleGuestIds.length === 0) return;
     if (isAllVisibleSelected) {
       setSelectedGuestIds([]);
     } else {
@@ -236,14 +237,14 @@ const GuestList = () => {
   };
 
   const handleToggleSelectRow = (guestId) => {
-    if (!isAdmin) return;
+    if (!canDeleteGuests) return;
     setSelectedGuestIds((prev) =>
       prev.includes(guestId) ? prev.filter((id) => id !== guestId) : [...prev, guestId]
     );
   };
 
   const handleBulkDelete = async () => {
-    if (!isAdmin || selectedGuestIds.length === 0) return;
+    if (!canDeleteGuests || selectedGuestIds.length === 0) return;
     setBulkDeleting(true);
     try {
       const deletingAllOnLastPage =
@@ -716,8 +717,8 @@ const GuestList = () => {
         </div>
       )}
 
-      {/* Bulk Action Bar (Admin Only) */}
-      {isAdmin && (
+      {/* Bulk Action Bar (Admin & Security) */}
+      {canDeleteGuests && (
         <div
           style={{
             display: 'flex',
@@ -785,7 +786,7 @@ const GuestList = () => {
         <table className="custom-table">
           <thead>
             <tr>
-              {isAdmin && (
+              {canDeleteGuests && (
                 <th style={{ width: 44, textAlign: 'center' }}>
                   <input
                     ref={selectAllCheckboxRef}
@@ -814,13 +815,13 @@ const GuestList = () => {
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={isAdmin ? 11 : 10} style={{ textAlign: 'center', padding: 40, color: '#94a3b8' }}>
+                <td colSpan={canDeleteGuests ? 11 : 10} style={{ textAlign: 'center', padding: 40, color: '#94a3b8' }}>
                   Memuat data tamu...
                 </td>
               </tr>
             ) : errorMessage ? (
               <tr>
-                <td colSpan={isAdmin ? 11 : 10} style={{ textAlign: 'center', padding: 30, color: '#ef4444' }}>
+                <td colSpan={canDeleteGuests ? 11 : 10} style={{ textAlign: 'center', padding: 30, color: '#ef4444' }}>
                   <div style={{ fontWeight: 600, marginBottom: 8 }}>{errorMessage}</div>
                   <button className="btn btn-secondary btn-sm" onClick={() => fetchGuests(pagination.current_page)}>
                     Coba Muat Ulang
@@ -829,14 +830,14 @@ const GuestList = () => {
               </tr>
             ) : guests.length === 0 ? (
               <tr>
-                <td colSpan={isAdmin ? 11 : 10} style={{ textAlign: 'center', padding: 40, color: '#94a3b8' }}>
+                <td colSpan={canDeleteGuests ? 11 : 10} style={{ textAlign: 'center', padding: 40, color: '#94a3b8' }}>
                   Tidak ada data tamu yang sesuai dengan filter yang dipilih.
                 </td>
               </tr>
             ) : (
               guests.map((g) => (
                 <tr key={g.id} style={selectedGuestIds.includes(g.id) ? { background: '#fef2f2' } : undefined}>
-                  {isAdmin && (
+                  {canDeleteGuests && (
                     <td style={{ textAlign: 'center' }}>
                       <input
                         type="checkbox"
