@@ -539,10 +539,10 @@ const SecurityBookPage = () => {
     const optimisticItems = prevItems.map((it) =>
       it.id === item.id
         ? {
-            ...it,
-            condition_status: nextCondition,
-            is_checked: losesChecked ? false : it.is_checked,
-          }
+          ...it,
+          condition_status: nextCondition,
+          is_checked: losesChecked ? false : it.is_checked,
+        }
         : it
     );
 
@@ -1761,7 +1761,7 @@ const SecurityBookPage = () => {
                       />
                     </div>
                     <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: 8 }}>
-                      Petugas: <strong>{activeSession.officer_name}</strong> • Pilih kondisi lokasi dan klik <strong>Simpan Pemeriksaan</strong> untuk menandai lokasi sebagai <strong>Sudah Diperiksa</strong>.
+                      Petugas: <strong>{activeSession.officer_name}</strong> • Pilih kondisi lokasi dan klik <strong>Simpan &amp; Lanjut</strong> untuk menandai lokasi sebagai <strong>Sudah Diperiksa</strong>.
                     </div>
                   </div>
 
@@ -1912,7 +1912,7 @@ const SecurityBookPage = () => {
                                   <span>
                                     {item.is_checked
                                       ? `Sudah Diperiksa${item.checked_by_name ? ` oleh ${item.checked_by_name}` : ''}`
-                                      : 'Belum Diperiksa — Pilih kondisi lalu klik Simpan Pemeriksaan'}
+                                      : 'Belum Diperiksa — Pilih kondisi lalu klik Simpan & Lanjut'}
                                   </span>
                                 </div>
 
@@ -2144,26 +2144,19 @@ const SecurityBookPage = () => {
                                   <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                                     <button
                                       type="button"
-                                      onClick={() => handleSaveInspection(item, idx, { goNext: false })}
+                                      onClick={() => handleSaveInspection(item, idx, { goNext: true })}
                                       disabled={savingItemId === item.id}
                                       className="btn btn-primary btn-sm"
                                     >
-                                      <CheckCircle2 size={14} />
-                                      <span>{savingItemId === item.id ? 'Menyimpan...' : 'Simpan Pemeriksaan'}</span>
+                                      <span>
+                                        {savingItemId === item.id
+                                          ? 'Menyimpan...'
+                                          : idx + 1 < (activeSession.items?.length || 0)
+                                          ? 'Simpan & Lanjut'
+                                          : 'Simpan & Tutup Detail'}
+                                      </span>
+                                      <ArrowRight size={14} />
                                     </button>
-
-                                    {idx + 1 < (activeSession.items?.length || 0) && (
-                                      <button
-                                        type="button"
-                                        onClick={() => handleSaveInspection(item, idx, { goNext: true })}
-                                        disabled={savingItemId === item.id}
-                                        className="btn btn-secondary btn-sm"
-                                        style={{ color: '#047857', borderColor: '#86efac' }}
-                                      >
-                                        <span>Simpan &amp; Lanjut</span>
-                                        <ArrowRight size={14} />
-                                      </button>
-                                    )}
                                   </div>
                                 </div>
                               )}
