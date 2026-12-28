@@ -12,8 +12,7 @@ import {
   Wrench,
   AlertCircle,
   ArrowLeft,
-  ArrowRight,
-  Check,
+  Send,
   Upload,
   Eye,
   Trash2,
@@ -21,74 +20,73 @@ import {
   CreditCard,
 } from 'lucide-react';
 
-/**
- * Inset-label soft pill field matching the clean unified registration card style.
- */
-const SoftField = ({
-  label,
-  required = false,
-  children,
-  fullWidth = false,
-  style = {},
-}) => {
-  const [focused, setFocused] = useState(false);
-  const wrapRef = useRef(null);
-
-  const handleContainerClick = () => {
-    const target = wrapRef.current?.querySelector('input, select, textarea');
-    if (target && document.activeElement !== target) {
-      target.focus();
-    }
-  };
-
-  return (
-    <div
-      ref={wrapRef}
-      onClick={handleContainerClick}
-      onFocus={() => setFocused(true)}
-      onBlur={() => setFocused(false)}
-      style={{
-        gridColumn: fullWidth ? '1 / -1' : undefined,
-        background: focused ? '#ffffff' : '#f7f6f2',
-        border: focused ? '1.5px solid #047857' : '1.5px solid #eceae3',
-        boxShadow: focused ? '0 0 0 3px rgba(4, 120, 87, 0.08)' : 'none',
-        borderRadius: 14,
-        padding: '8px 14px 10px',
-        cursor: 'text',
-        transition: 'background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease',
-        ...style,
-      }}
-    >
-      <div
-        style={{
-          fontSize: '0.6875rem',
-          fontWeight: 600,
-          color: focused ? '#047857' : '#78716c',
-          marginBottom: 2,
-          lineHeight: 1.3,
-          userSelect: 'none',
-        }}
-      >
-        {label}
-        {required && <span style={{ color: '#dc2626', marginLeft: 2 }}>*</span>}
-      </div>
-      {children}
-    </div>
-  );
-};
-
-const bareControlStyle = {
+const pillControlStyle = {
   width: '100%',
-  border: 'none',
-  outline: 'none',
-  background: 'transparent',
-  padding: 0,
-  margin: 0,
+  borderRadius: 9999,
+  background: '#f1f5f9',
+  border: '1.5px solid #e2e8f0',
+  padding: '11px 16px',
   fontSize: '0.875rem',
   fontWeight: 500,
   color: '#0f172a',
-  lineHeight: 1.45,
+  outline: 'none',
+  transition: 'background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease',
 };
+
+const roundedTextareaStyle = {
+  ...pillControlStyle,
+  borderRadius: 18,
+  padding: '12px 16px',
+  resize: 'vertical',
+  minHeight: 88,
+  lineHeight: 1.5,
+};
+
+const PillField = ({ label, required = false, children }) => (
+  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+    <label
+      style={{
+        fontSize: '0.8125rem',
+        fontWeight: 600,
+        color: '#0f172a',
+        paddingLeft: 4,
+      }}
+    >
+      {label}
+      {required && <span style={{ color: '#dc2626', marginLeft: 3 }}>*</span>}
+    </label>
+    {children}
+  </div>
+);
+
+const SectionCard = ({ title, children, style = {} }) => (
+  <div
+    style={{
+      background: '#ffffff',
+      borderRadius: 20,
+      border: '1px solid #e2e8f0',
+      boxShadow: '0 4px 16px rgba(15, 23, 42, 0.04)',
+      padding: '22px 24px',
+      display: 'flex',
+      flexDirection: 'column',
+      gap: 16,
+      ...style,
+    }}
+  >
+    <h2
+      style={{
+        fontSize: '1.0625rem',
+        fontWeight: 700,
+        color: '#0f172a',
+        margin: 0,
+        letterSpacing: '-0.01em',
+      }}
+    >
+      {title}
+    </h2>
+    {children}
+  </div>
+);
 
 const GuestForm = () => {
   const navigate = useNavigate();
@@ -206,6 +204,18 @@ const GuestForm = () => {
       [field]: val,
       ...(field === 'category' && prev.category !== val ? { card_number: '' } : {}),
     }));
+  };
+
+  const handleFocusStyle = (e) => {
+    e.target.style.background = '#ffffff';
+    e.target.style.borderColor = '#047857';
+    e.target.style.boxShadow = '0 0 0 3px rgba(4, 120, 87, 0.1)';
+  };
+
+  const handleBlurStyle = (e) => {
+    e.target.style.background = '#f1f5f9';
+    e.target.style.borderColor = '#e2e8f0';
+    e.target.style.boxShadow = 'none';
   };
 
   const handleSubmit = async (e) => {
@@ -345,484 +355,338 @@ const GuestForm = () => {
   ];
   const activeIndex = Math.max(0, categoryTabs.findIndex((t) => t.key === formData.category));
 
-  // Progress step pills (matching the clean step status chips at top of reference form)
-  const stepPills = isMagang
-    ? [
-        {
-          id: 'step-1',
-          label: 'Data & Penempatan',
-          done: Boolean(formData.name.trim() && formData.destination_division.trim()),
-        },
-        {
-          id: 'step-2',
-          label: 'Foto (Opsional)',
-          done: Boolean(formData.guest_photo),
-        },
-      ]
-    : isVendor
-    ? [
-        {
-          id: 'step-1',
-          label: 'Data Vendor',
-          done: Boolean(formData.name.trim() && formData.institution.trim() && /^\d+$/.test(formData.phone.trim())),
-        },
-        {
-          id: 'step-2',
-          label: 'Pekerjaan & Surat',
-          done: Boolean(
-            formData.meeting_with.trim() &&
-              formData.destination_division.trim() &&
-              formData.purpose.trim() &&
-              formData.work_order_number.trim()
-          ),
-        },
-        {
-          id: 'step-3',
-          label: 'Barang & Identitas',
-          done: Boolean(formData.items_brought_in.trim() && formData.identity_type),
-        },
-      ]
-    : [
-        {
-          id: 'step-1',
-          label: 'Data Tamu',
-          done: Boolean(formData.name.trim() && formData.institution.trim() && /^\d+$/.test(formData.phone.trim())),
-        },
-        {
-          id: 'step-2',
-          label: 'Tujuan Kunjungan',
-          done: Boolean(
-            formData.meeting_with.trim() &&
-              formData.destination_division.trim() &&
-              formData.purpose.trim()
-          ),
-        },
-        {
-          id: 'step-3',
-          label: 'Identitas & Foto',
-          done: Boolean(formData.identity_type),
-        },
-      ];
-
-  const isFormReady = isMagang
-    ? Boolean(formData.name.trim() && formData.destination_division.trim() && formData.consent)
-    : isVendor
-    ? Boolean(
-        formData.name.trim() &&
-          formData.institution.trim() &&
-          /^\d+$/.test(formData.phone.trim()) &&
-          formData.meeting_with.trim() &&
-          formData.destination_division.trim() &&
-          formData.purpose.trim() &&
-          formData.work_order_number.trim() &&
-          formData.items_brought_in.trim() &&
-          formData.consent
-      )
-    : Boolean(
-        formData.name.trim() &&
-          formData.institution.trim() &&
-          /^\d+$/.test(formData.phone.trim()) &&
-          formData.meeting_with.trim() &&
-          formData.destination_division.trim() &&
-          formData.purpose.trim() &&
-          formData.consent
-      );
-
-  const formHeading = isMagang
-    ? 'Buku Tamu Anak Magang — Gedung Holding'
-    : isVendor
-    ? 'Buku Tamu Vendor — Gedung Holding'
-    : 'Buku Tamu Umum — Gedung Holding';
-
-  const scrollToSection = (sectionId) => {
-    const el = document.getElementById(sectionId);
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-  };
-
   return (
     <div
       style={{
         minHeight: '100vh',
-        backgroundColor: '#e9eef4',
-        padding: 'clamp(16px, 3vw, 36px) 14px',
-        display: 'flex',
-        alignItems: 'flex-start',
-        justifyContent: 'center',
+        backgroundColor: '#eef2f6',
+        padding: 'clamp(18px, 3vw, 32px) 16px',
       }}
     >
-      <div
-        style={{
-          width: '100%',
-          maxWidth: 740,
-          background: '#ffffff',
-          borderRadius: 24,
-          boxShadow: '0 22px 50px rgba(15, 23, 42, 0.08), 0 4px 12px rgba(15, 23, 42, 0.04)',
-          border: '1px solid #e2e8f0',
-          overflow: 'hidden',
-        }}
-      >
-        <form onSubmit={handleSubmit}>
-          {/* CARD BODY */}
-          <div style={{ padding: 'clamp(20px, 4vw, 30px) clamp(18px, 4vw, 32px) 24px' }}>
-            {/* Top Bar: Sliding Category Switcher + Portal Petugas */}
+      <div style={{ maxWidth: 1020, margin: '0 auto' }}>
+        {/* Header Bar */}
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: 14,
+            marginBottom: 20,
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
             <div
               style={{
+                width: 44,
+                height: 44,
+                borderRadius: 14,
+                background: '#047857',
+                color: '#ffffff',
                 display: 'flex',
                 alignItems: 'center',
-                justifyContent: 'space-between',
-                flexWrap: 'wrap',
-                gap: 12,
+                justifyContent: 'center',
+                flexShrink: 0,
               }}
             >
-              {/* Sliding Pill Switcher */}
-              <div
-                role="tablist"
-                aria-label="Kategori Kunjungan"
-                style={{
-                  position: 'relative',
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
-                  background: '#f3f2ee',
-                  border: '1px solid #e7e5de',
-                  borderRadius: 9999,
-                  padding: 3,
-                  width: '100%',
-                  maxWidth: 390,
-                  boxSizing: 'border-box',
-                }}
-              >
-                <div
-                  aria-hidden="true"
-                  style={{
-                    position: 'absolute',
-                    top: 3,
-                    bottom: 3,
-                    left: 3,
-                    width: 'calc((100% - 6px) / 3)',
-                    borderRadius: 9999,
-                    background: '#ffffff',
-                    boxShadow: '0 2px 6px rgba(15, 23, 42, 0.10)',
-                    transform: `translateX(${activeIndex * 100}%)`,
-                    transition: 'transform 0.26s cubic-bezier(0.22, 1, 0.36, 1)',
-                    pointerEvents: 'none',
-                  }}
-                />
-                {categoryTabs.map((tab) => {
-                  const IconComp = tab.icon;
-                  const isActive = formData.category === tab.key;
-                  return (
-                    <button
-                      key={tab.key}
-                      type="button"
-                      role="tab"
-                      aria-selected={isActive}
-                      onClick={() => handleChange('category', tab.key)}
-                      style={{
-                        position: 'relative',
-                        zIndex: 1,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: 5,
-                        border: 'none',
-                        background: 'transparent',
-                        borderRadius: 9999,
-                        padding: '7px 8px',
-                        cursor: 'pointer',
-                        fontSize: 'clamp(0.72rem, 2.3vw, 0.8125rem)',
-                        fontWeight: isActive ? 700 : 500,
-                        color: isActive ? '#047857' : '#78716c',
-                        transition: 'color 0.2s ease',
-                        whiteSpace: 'nowrap',
-                      }}
-                    >
-                      <IconComp size={14} style={{ flexShrink: 0 }} />
-                      <span>{tab.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {(import.meta.env.VITE_APP_MODE || 'all') !== 'guest' && (
-                <button
-                  type="button"
-                  onClick={() => navigate('/login')}
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 5,
-                    background: 'transparent',
-                    border: '1px solid #e2e8f0',
-                    borderRadius: 9999,
-                    padding: '6px 12px',
-                    fontSize: '0.75rem',
-                    fontWeight: 600,
-                    color: '#475569',
-                    cursor: 'pointer',
-                  }}
-                >
-                  <ArrowLeft size={13} />
-                  <span>Portal Petugas</span>
-                </button>
-              )}
+              <Shield size={22} />
             </div>
-
-            {/* Unified Heading */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 18, marginBottom: 12 }}>
-              <div
-                style={{
-                  width: 30,
-                  height: 30,
-                  borderRadius: 8,
-                  background: '#047857',
-                  color: '#ffffff',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  flexShrink: 0,
-                }}
-              >
-                <Shield size={16} />
-              </div>
-              <h1
-                style={{
-                  fontSize: 'clamp(1.25rem, 3vw, 1.55rem)',
-                  fontWeight: 700,
-                  color: '#0f172a',
-                  letterSpacing: '-0.02em',
-                  margin: 0,
-                }}
-              >
-                {formHeading}
+            <div>
+              <h1 style={{ fontSize: '1.35rem', fontWeight: 700, color: '#0f172a', margin: 0, letterSpacing: '-0.02em' }}>
+                Buku Tamu Gedung Holding
               </h1>
+              <p style={{ fontSize: '0.8125rem', color: '#64748b', margin: '2px 0 0 0' }}>
+                Registrasi Tamu Umum, Anak Magang, dan Vendor / Kontraktor
+              </p>
             </div>
+          </div>
 
-            {/* Step / Progress Chips */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 20 }}>
-              {stepPills.map((pill, idx) => (
-                <button
-                  key={pill.id}
-                  type="button"
-                  onClick={() => scrollToSection(pill.id)}
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 6,
-                    padding: '5px 12px 5px 7px',
-                    borderRadius: 9999,
-                    border: pill.done ? '1px solid #047857' : '1px solid #e7e5de',
-                    background: pill.done ? '#047857' : '#f7f6f2',
-                    color: pill.done ? '#ffffff' : '#64748b',
-                    fontSize: '0.75rem',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                    transition: 'all 0.2s ease',
-                  }}
-                >
-                  <span
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            {/* Sliding Pill Switcher */}
+            <div
+              role="tablist"
+              aria-label="Kategori Kunjungan"
+              style={{
+                position: 'relative',
+                display: 'grid',
+                gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+                background: '#e2e8f0',
+                borderRadius: 9999,
+                padding: 4,
+                width: '100%',
+                minWidth: 'min(100%, 340px)',
+                maxWidth: 380,
+                boxSizing: 'border-box',
+              }}
+            >
+              <div
+                aria-hidden="true"
+                style={{
+                  position: 'absolute',
+                  top: 4,
+                  bottom: 4,
+                  left: 4,
+                  width: 'calc((100% - 8px) / 3)',
+                  borderRadius: 9999,
+                  background: '#ffffff',
+                  boxShadow: '0 2px 6px rgba(15, 23, 42, 0.10)',
+                  transform: `translateX(${activeIndex * 100}%)`,
+                  transition: 'transform 0.26s cubic-bezier(0.22, 1, 0.36, 1)',
+                  pointerEvents: 'none',
+                }}
+              />
+              {categoryTabs.map((tab) => {
+                const IconComp = tab.icon;
+                const isActive = formData.category === tab.key;
+                return (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    onClick={() => handleChange('category', tab.key)}
                     style={{
-                      width: 17,
-                      height: 17,
-                      borderRadius: '50%',
-                      background: pill.done ? '#22c55e' : '#ffffff',
-                      border: pill.done ? 'none' : '1.5px solid #cbd5e1',
-                      color: '#ffffff',
-                      display: 'inline-flex',
+                      position: 'relative',
+                      zIndex: 1,
+                      display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      fontSize: '0.625rem',
-                      fontWeight: 700,
+                      gap: 5,
+                      border: 'none',
+                      background: 'transparent',
+                      borderRadius: 9999,
+                      padding: '8px 10px',
+                      cursor: 'pointer',
+                      fontSize: '0.8125rem',
+                      fontWeight: isActive ? 700 : 500,
+                      color: isActive ? '#047857' : '#475569',
+                      transition: 'color 0.2s ease',
+                      whiteSpace: 'nowrap',
                     }}
                   >
-                    {pill.done ? <Check size={11} strokeWidth={3} /> : idx + 1}
-                  </span>
-                  <span>{pill.label}</span>
-                </button>
-              ))}
+                    <IconComp size={14} style={{ flexShrink: 0 }} />
+                    <span>{tab.label}</span>
+                  </button>
+                );
+              })}
             </div>
 
-            {error && (
-              <div
+            {(import.meta.env.VITE_APP_MODE || 'all') !== 'guest' && (
+              <button
+                type="button"
+                onClick={() => navigate('/login')}
                 style={{
-                  display: 'flex',
+                  display: 'inline-flex',
                   alignItems: 'center',
-                  gap: 10,
-                  padding: '11px 14px',
-                  background: '#fef2f2',
-                  border: '1px solid #fecaca',
-                  borderRadius: 12,
-                  color: '#b91c1c',
-                  fontSize: '0.8125rem',
-                  fontWeight: 500,
-                  marginBottom: 18,
+                  gap: 6,
+                  background: '#ffffff',
+                  border: '1px solid #cbd5e1',
+                  borderRadius: 9999,
+                  padding: '8px 14px',
+                  fontSize: '0.78rem',
+                  fontWeight: 600,
+                  color: '#334155',
+                  cursor: 'pointer',
                 }}
               >
-                <AlertCircle size={17} style={{ flexShrink: 0 }} />
-                <span>{error}</span>
-              </div>
+                <ArrowLeft size={13} />
+                <span>Portal Petugas</span>
+              </button>
             )}
+          </div>
+        </div>
 
-            {/* ==================== MAGANG ==================== */}
-            {isMagang ? (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        {error && (
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 10,
+              padding: '12px 16px',
+              background: '#fef2f2',
+              border: '1px solid #fecaca',
+              borderRadius: 16,
+              color: '#b91c1c',
+              fontSize: '0.875rem',
+              marginBottom: 18,
+            }}
+          >
+            <AlertCircle size={18} style={{ flexShrink: 0 }} />
+            <span>{error}</span>
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+          {/* ==================== ANAK MAGANG ==================== */}
+          {isMagang ? (
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 360px), 1fr))',
+                gap: 18,
+                alignItems: 'stretch',
+              }}
+            >
+              <SectionCard title="Informasi Anak Magang">
+                <PillField label="Nama Lengkap Siswa / Mahasiswa" required>
+                  <input
+                    type="text"
+                    style={pillControlStyle}
+                    onFocus={handleFocusStyle}
+                    onBlur={handleBlurStyle}
+                    placeholder="Contoh: Muhammad Farhan"
+                    value={formData.name}
+                    onChange={(e) => handleChange('name', e.target.value)}
+                    required
+                  />
+                </PillField>
+
+                <PillField label="Divisi / Unit Penempatan Magang" required>
+                  <select
+                    style={pillControlStyle}
+                    onFocus={handleFocusStyle}
+                    onBlur={handleBlurStyle}
+                    value={formData.destination_division}
+                    onChange={(e) => handleChange('destination_division', e.target.value)}
+                    required
+                  >
+                    <option value="">-- Pilih Divisi / Unit Penempatan --</option>
+                    {divisionOptions.map((div, i) => (
+                      <option key={i} value={div}>
+                        {div}
+                      </option>
+                    ))}
+                  </select>
+                </PillField>
+
                 <div
-                  id="step-1"
                   style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))',
-                    gap: 11,
-                  }}
-                >
-                  <SoftField label="Nama Lengkap Siswa / Mahasiswa" required>
-                    <input
-                      type="text"
-                      style={bareControlStyle}
-                      placeholder="Contoh: Muhammad Farhan"
-                      value={formData.name}
-                      onChange={(e) => handleChange('name', e.target.value)}
-                      required
-                    />
-                  </SoftField>
-
-                  <SoftField label="Divisi / Unit Penempatan Magang" required>
-                    <select
-                      style={bareControlStyle}
-                      value={formData.destination_division}
-                      onChange={(e) => handleChange('destination_division', e.target.value)}
-                      required
-                    >
-                      <option value="">-- Pilih Divisi / Unit --</option>
-                      {divisionOptions.map((div, i) => (
-                        <option key={i} value={div}>
-                          {div}
-                        </option>
-                      ))}
-                    </select>
-                  </SoftField>
-                </div>
-
-                <div
-                  style={{
+                    marginTop: 'auto',
+                    background: '#f8fafc',
+                    border: '1px solid #e2e8f0',
+                    borderRadius: 16,
+                    padding: '12px 14px',
                     display: 'flex',
                     alignItems: 'center',
                     gap: 10,
-                    padding: '10px 14px',
-                    borderRadius: 12,
-                    background: '#f7f6f2',
-                    border: '1px solid #eceae3',
                     fontSize: '0.78rem',
                     color: '#475569',
+                    lineHeight: 1.45,
                   }}
                 >
-                  <CreditCard size={16} color="#047857" style={{ flexShrink: 0 }} />
+                  <CreditCard size={18} color="#047857" style={{ flexShrink: 0 }} />
                   <span>
-                    Kartu akses magang (001–050) diberikan otomatis dan diserahkan oleh Security saat verifikasi di Lantai 11.
+                    Kartu akses magang fisik (001 - 050) diberikan otomatis dan diserahkan oleh petugas Security saat verifikasi di Lantai 11.
                   </span>
                 </div>
+              </SectionCard>
 
-                <div id="step-2">
-                  <CameraCapture
-                    label="Foto Diri / Wajah Siswa / Mahasiswa Magang (Opsional)"
-                    required={false}
-                    value={formData.guest_photo}
-                    onChange={(photo) => handleChange('guest_photo', photo)}
-                    placeholderText="Ambil foto wajah siswa/mahasiswa magang atau upload foto (opsional, boleh dikosongkan)"
-                  />
-                </div>
-              </div>
-            ) : isVendor ? (
-              /* ==================== VENDOR ==================== */
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-                <div
-                  id="step-1"
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))',
-                    gap: 11,
-                  }}
-                >
-                  <SoftField label="Nama Lengkap Teknisi / Petugas Vendor" required>
+              <SectionCard title="Foto Diri (Opsional)">
+                <CameraCapture
+                  label="Foto Diri / Wajah Siswa / Mahasiswa Magang (Opsional)"
+                  required={false}
+                  value={formData.guest_photo}
+                  onChange={(photo) => handleChange('guest_photo', photo)}
+                  placeholderText="Ambil foto wajah siswa/mahasiswa magang atau upload foto (opsional, boleh dikosongkan)"
+                />
+              </SectionCard>
+            </div>
+          ) : isVendor ? (
+            /* ==================== VENDOR ==================== */
+            <>
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 360px), 1fr))',
+                  gap: 18,
+                  alignItems: 'stretch',
+                }}
+              >
+                <SectionCard title="Informasi Vendor & Teknisi">
+                  <PillField label="Nama Lengkap Teknisi / Petugas Vendor" required>
                     <input
                       type="text"
-                      style={bareControlStyle}
+                      style={pillControlStyle}
+                      onFocus={handleFocusStyle}
+                      onBlur={handleBlurStyle}
                       placeholder="Contoh: Ahmad Rizki"
                       value={formData.name}
                       onChange={(e) => handleChange('name', e.target.value)}
                       required
                     />
-                  </SoftField>
+                  </PillField>
 
-                  <SoftField label="Nama Vendor / Perusahaan" required>
+                  <PillField label="Nama Vendor / Perusahaan" required>
                     <input
                       type="text"
-                      style={bareControlStyle}
+                      style={pillControlStyle}
+                      onFocus={handleFocusStyle}
+                      onBlur={handleBlurStyle}
                       placeholder="Contoh: PT Solusi Teknik Mandiri"
                       value={formData.institution}
                       onChange={(e) => handleChange('institution', e.target.value)}
                       required
                     />
-                  </SoftField>
+                  </PillField>
 
-                  <SoftField label="Nomor HP / WhatsApp" required>
+                  <PillField label="Nomor HP / WhatsApp" required>
                     <input
                       type="tel"
                       inputMode="numeric"
-                      style={bareControlStyle}
+                      style={pillControlStyle}
+                      onFocus={handleFocusStyle}
+                      onBlur={handleBlurStyle}
                       placeholder="Contoh: 081234567890"
                       value={formData.phone}
                       onChange={(e) => handleChange('phone', e.target.value.replace(/\D/g, ''))}
                       required
                     />
-                  </SoftField>
+                  </PillField>
 
-                  <SoftField label="Email (Opsional)">
+                  <PillField label="Email (Opsional)">
                     <input
                       type="email"
-                      style={bareControlStyle}
+                      style={pillControlStyle}
+                      onFocus={handleFocusStyle}
+                      onBlur={handleBlurStyle}
                       placeholder="teknisi@vendor.com"
                       value={formData.email}
                       onChange={(e) => handleChange('email', e.target.value)}
                     />
-                  </SoftField>
+                  </PillField>
 
-                  <SoftField label="Alamat / Kota Vendor (Opsional)" fullWidth>
+                  <PillField label="Alamat / Kota Vendor (Opsional)">
                     <input
                       type="text"
-                      style={bareControlStyle}
+                      style={pillControlStyle}
+                      onFocus={handleFocusStyle}
+                      onBlur={handleBlurStyle}
                       placeholder="Kota domisili kantor vendor"
                       value={formData.address}
                       onChange={(e) => handleChange('address', e.target.value)}
                     />
-                  </SoftField>
-                </div>
+                  </PillField>
+                </SectionCard>
 
-                {/* Step 2: Pekerjaan & Surat Rekomendasi */}
-                <div
-                  id="step-2"
-                  style={{
-                    borderTop: '1px solid #f1f5f9',
-                    paddingTop: 16,
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))',
-                    gap: 11,
-                  }}
-                >
-                  <SoftField label="Bertemu Dengan (PIC / Pengawas Lapangan)" required>
+                <SectionCard title="Informasi Pekerjaan & Surat Izin Kerja">
+                  <PillField label="Bertemu Dengan (PIC / Pengawas Lapangan)" required>
                     <input
                       type="text"
-                      style={bareControlStyle}
+                      style={pillControlStyle}
+                      onFocus={handleFocusStyle}
+                      onBlur={handleBlurStyle}
                       placeholder="Nama staff atau penanggung jawab"
                       value={formData.meeting_with}
                       onChange={(e) => handleChange('meeting_with', e.target.value)}
                       required
                     />
-                  </SoftField>
+                  </PillField>
 
-                  <SoftField label="Direksi / Divisi / Unit Tujuan" required>
+                  <PillField label="Direksi / Divisi / Unit Tujuan" required>
                     <select
-                      style={bareControlStyle}
+                      style={pillControlStyle}
+                      onFocus={handleFocusStyle}
+                      onBlur={handleBlurStyle}
                       value={formData.destination_division}
                       onChange={(e) => handleChange('destination_division', e.target.value)}
                       required
@@ -834,32 +698,39 @@ const GuestForm = () => {
                         </option>
                       ))}
                     </select>
-                  </SoftField>
+                  </PillField>
 
-                  <SoftField label="No. Surat Rekomendasi / Izin Kerja / Surat Tugas" required fullWidth>
+                  <PillField label="No. Surat Rekomendasi / Izin Kerja / Surat Tugas" required>
                     <input
                       type="text"
-                      style={bareControlStyle}
+                      style={pillControlStyle}
+                      onFocus={handleFocusStyle}
+                      onBlur={handleBlurStyle}
                       placeholder="Contoh: SR/PTPN/2026/XI/089"
                       value={formData.work_order_number}
                       onChange={(e) => handleChange('work_order_number', e.target.value)}
                       required
                     />
-                  </SoftField>
+                  </PillField>
 
-                  <SoftField label="Uraian Pekerjaan / Keperluan Kunjungan" required fullWidth>
+                  <PillField label="Uraian Pekerjaan / Keperluan Kunjungan" required>
                     <textarea
-                      rows={2}
-                      style={{ ...bareControlStyle, resize: 'vertical' }}
+                      rows={3}
+                      style={roundedTextareaStyle}
+                      onFocus={handleFocusStyle}
+                      onBlur={handleBlurStyle}
                       placeholder="Jelaskan ruang lingkup pekerjaan teknis, instalasi, atau pemeliharaan..."
                       value={formData.purpose}
                       onChange={(e) => handleChange('purpose', e.target.value)}
                       required
                     />
-                  </SoftField>
+                  </PillField>
 
                   {/* Upload Lampiran Surat Rekomendasi / Izin Kerja */}
-                  <div style={{ gridColumn: '1 / -1' }}>
+                  <div>
+                    <div style={{ fontSize: '0.8125rem', fontWeight: 600, color: '#0f172a', marginBottom: 6, paddingLeft: 4 }}>
+                      Lampiran Bukti Surat Rekomendasi / Izin Kerja (Opsional)
+                    </div>
                     <input
                       type="file"
                       ref={fileDocInputRef}
@@ -867,58 +738,37 @@ const GuestForm = () => {
                       accept="application/pdf,image/*"
                       onChange={handleDocumentChange}
                     />
-
                     {!formData.work_order_document ? (
                       <div
                         onClick={() => fileDocInputRef.current?.click()}
                         style={{
-                          border: '1.5px dashed #d6d3cb',
-                          borderRadius: 14,
-                          padding: '14px 16px',
-                          background: '#f7f6f2',
+                          border: '1.5px dashed #cbd5e1',
+                          borderRadius: 18,
+                          padding: '12px 16px',
+                          background: '#f8fafc',
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'space-between',
-                          flexWrap: 'wrap',
                           gap: 10,
                           cursor: 'pointer',
                         }}
                       >
                         <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-                          <div
-                            style={{
-                              width: 34,
-                              height: 34,
-                              borderRadius: 10,
-                              background: '#ffffff',
-                              border: '1px solid #e7e5de',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              color: '#047857',
-                              flexShrink: 0,
-                            }}
-                          >
-                            <Upload size={16} />
-                          </div>
-                          <div>
-                            <div style={{ fontSize: '0.8125rem', fontWeight: 600, color: '#0f172a' }}>
-                              Lampiran Bukti Surat Rekomendasi / Izin Kerja (Opsional)
-                            </div>
-                            <div style={{ fontSize: '0.72rem', color: '#78716c' }}>
-                              Unggah file PDF atau Foto (JPG/PNG, maks. 5MB)
-                            </div>
-                          </div>
+                          <Upload size={16} color="#047857" style={{ flexShrink: 0 }} />
+                          <span style={{ fontSize: '0.78rem', color: '#475569' }}>
+                            Unggah PDF atau Foto (maks. 5MB)
+                          </span>
                         </div>
                         <span
                           style={{
                             fontSize: '0.75rem',
                             fontWeight: 600,
-                            padding: '6px 12px',
+                            padding: '5px 12px',
                             borderRadius: 9999,
                             background: '#ffffff',
-                            border: '1px solid #e2e8f0',
+                            border: '1px solid #cbd5e1',
                             color: '#0f172a',
+                            flexShrink: 0,
                           }}
                         >
                           Pilih File
@@ -927,72 +777,24 @@ const GuestForm = () => {
                     ) : (
                       <div
                         style={{
-                          border: '1.5px solid #86efac',
+                          border: '1px solid #86efac',
                           background: '#f0fdf4',
-                          borderRadius: 14,
+                          borderRadius: 18,
                           padding: '10px 14px',
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'space-between',
-                          gap: 10,
+                          gap: 8,
                         }}
                       >
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: 1 }}>
-                          <div
-                            style={{
-                              width: 34,
-                              height: 34,
-                              borderRadius: 8,
-                              background:
-                                formData.work_order_document.startsWith('data:application/pdf') ||
-                                formData.work_order_filename?.toLowerCase().endsWith('.pdf')
-                                  ? '#fee2e2'
-                                  : '#dbeafe',
-                              color:
-                                formData.work_order_document.startsWith('data:application/pdf') ||
-                                formData.work_order_filename?.toLowerCase().endsWith('.pdf')
-                                  ? '#dc2626'
-                                  : '#2563eb',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              fontWeight: 700,
-                              fontSize: '0.72rem',
-                              flexShrink: 0,
-                            }}
-                          >
-                            {formData.work_order_document.startsWith('data:application/pdf') ||
-                            formData.work_order_filename?.toLowerCase().endsWith('.pdf')
-                              ? 'PDF'
-                              : 'FOTO'}
-                          </div>
-                          <div style={{ minWidth: 0, flex: 1 }}>
-                            <div
-                              style={{
-                                fontSize: '0.8125rem',
-                                fontWeight: 600,
-                                color: '#0f172a',
-                                whiteSpace: 'nowrap',
-                                overflow: 'hidden',
-                                textOverflow: 'ellipsis',
-                              }}
-                            >
-                              {formData.work_order_filename || 'Dokumen Surat Rekomendasi / Izin Kerja'}
-                            </div>
-                            <div style={{ fontSize: '0.72rem', color: '#15803d', display: 'flex', alignItems: 'center', gap: 4 }}>
-                              <CheckCircle2 size={12} />
-                              <span>Siap diverifikasi petugas</span>
-                            </div>
-                          </div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, flex: 1 }}>
+                          <CheckCircle2 size={16} color="#047857" style={{ flexShrink: 0 }} />
+                          <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#0f172a', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            {formData.work_order_filename || 'Dokumen Terlampir'}
+                          </span>
                         </div>
-
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
-                          <button
-                            type="button"
-                            onClick={handlePreviewDocument}
-                            className="btn btn-secondary btn-sm"
-                            style={{ fontSize: '0.75rem', padding: '5px 9px', background: '#ffffff' }}
-                          >
+                        <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+                          <button type="button" onClick={handlePreviewDocument} className="btn btn-secondary btn-sm">
                             <Eye size={13} />
                             <span>Lihat</span>
                           </button>
@@ -1000,57 +802,43 @@ const GuestForm = () => {
                             type="button"
                             onClick={handleRemoveDocument}
                             className="btn btn-secondary btn-sm"
-                            style={{
-                              fontSize: '0.75rem',
-                              padding: '5px 9px',
-                              color: '#dc2626',
-                              background: '#ffffff',
-                              borderColor: '#fca5a5',
-                            }}
+                            style={{ color: '#dc2626', borderColor: '#fca5a5' }}
                           >
                             <Trash2 size={13} />
-                            <span>Hapus</span>
                           </button>
                         </div>
                       </div>
                     )}
                   </div>
-                </div>
+                </SectionCard>
+              </div>
 
-                {/* Step 3: Barang Bawaan, Identitas & Foto */}
-                <div
-                  id="step-3"
-                  style={{
-                    borderTop: '1px solid #f1f5f9',
-                    paddingTop: 16,
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: 12,
-                  }}
-                >
-                  <div
-                    style={{
-                      background: '#f7f6f2',
-                      border: '1.5px solid #eceae3',
-                      borderRadius: 14,
-                      padding: '10px 14px 12px',
-                    }}
-                  >
-                    <div style={{ fontSize: '0.6875rem', fontWeight: 600, color: '#78716c', marginBottom: 6 }}>
-                      Barang Bawaan Masuk (Peralatan Kerja / Material / Tools){' '}
-                      <span style={{ color: '#dc2626' }}>*</span>
-                    </div>
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 360px), 1fr))',
+                  gap: 18,
+                  alignItems: 'stretch',
+                }}
+              >
+                <SectionCard title="Barang Bawaan & Identitas">
+                  <div>
+                    <label style={{ fontSize: '0.8125rem', fontWeight: 600, color: '#0f172a', display: 'block', marginBottom: 6, paddingLeft: 4 }}>
+                      Barang Bawaan Masuk (Peralatan / Tools) <span style={{ color: '#dc2626' }}>*</span>
+                    </label>
                     <VendorItemsSelect
                       value={formData.items_brought_in}
                       onChange={(val) => handleChange('items_brought_in', val)}
-                      placeholder="-- Pilih Barang Bawaan Masuk (Bisa Pilih Lebih dari 1) --"
+                      placeholder="-- Pilih Barang Bawaan Masuk (Bisa Lebih dari 1) --"
                       theme="emerald"
                     />
                   </div>
 
-                  <SoftField label="Jenis Identitas yang Dititipkan ke Security" required>
+                  <PillField label="Jenis Identitas yang Dititipkan ke Security" required>
                     <select
-                      style={bareControlStyle}
+                      style={pillControlStyle}
+                      onFocus={handleFocusStyle}
+                      onBlur={handleBlurStyle}
                       value={formData.identity_type}
                       onChange={(e) => handleChange('identity_type', e.target.value)}
                       required
@@ -1061,8 +849,25 @@ const GuestForm = () => {
                       <option value="Passport">Passport</option>
                       <option value="Lainnya">Lainnya</option>
                     </select>
-                  </SoftField>
+                  </PillField>
 
+                  <div
+                    style={{
+                      marginTop: 'auto',
+                      background: '#fefce8',
+                      border: '1px solid #fde68a',
+                      borderRadius: 16,
+                      padding: '12px 14px',
+                      fontSize: '0.78rem',
+                      color: '#854d0e',
+                      lineHeight: 1.45,
+                    }}
+                  >
+                    Kartu akses vendor (001 - 050) &amp; pemeriksaan barang masuk dilakukan oleh petugas Security di Lantai 11.
+                  </div>
+                </SectionCard>
+
+                <SectionCard title="Foto Diri Teknisi (Opsional)">
                   <CameraCapture
                     label="Foto Diri / Wajah Teknisi / Petugas Vendor (Opsional)"
                     required={false}
@@ -1070,99 +875,105 @@ const GuestForm = () => {
                     onChange={(photo) => handleChange('guest_photo', photo)}
                     placeholderText="Ambil foto wajah teknisi/petugas vendor atau upload foto (opsional, boleh dikosongkan)"
                   />
-                </div>
+                </SectionCard>
               </div>
-            ) : (
-              /* ==================== TAMU UMUM ==================== */
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-                <div
-                  id="step-1"
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))',
-                    gap: 11,
-                  }}
-                >
-                  <SoftField label="Nama Lengkap" required>
+            </>
+          ) : (
+            /* ==================== TAMU UMUM ==================== */
+            <>
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 360px), 1fr))',
+                  gap: 18,
+                  alignItems: 'stretch',
+                }}
+              >
+                <SectionCard title="Informasi Tamu">
+                  <PillField label="Nama Lengkap" required>
                     <input
                       type="text"
-                      style={bareControlStyle}
+                      style={pillControlStyle}
+                      onFocus={handleFocusStyle}
+                      onBlur={handleBlurStyle}
                       placeholder="Contoh: Ir. Budi Santoso"
                       value={formData.name}
                       onChange={(e) => handleChange('name', e.target.value)}
                       required
                     />
-                  </SoftField>
+                  </PillField>
 
-                  <SoftField label="Instansi / Perusahaan" required>
+                  <PillField label="Instansi / Perusahaan" required>
                     <input
                       type="text"
-                      style={bareControlStyle}
+                      style={pillControlStyle}
+                      onFocus={handleFocusStyle}
+                      onBlur={handleBlurStyle}
                       placeholder="Contoh: PT Pupuk Indonesia (Persero)"
                       value={formData.institution}
                       onChange={(e) => handleChange('institution', e.target.value)}
                       required
                     />
-                  </SoftField>
+                  </PillField>
 
-                  <SoftField label="Nomor HP / WhatsApp" required>
+                  <PillField label="Nomor HP / WhatsApp" required>
                     <input
                       type="tel"
                       inputMode="numeric"
-                      style={bareControlStyle}
+                      style={pillControlStyle}
+                      onFocus={handleFocusStyle}
+                      onBlur={handleBlurStyle}
                       placeholder="Contoh: 081234567890"
                       value={formData.phone}
                       onChange={(e) => handleChange('phone', e.target.value.replace(/\D/g, ''))}
                       required
                     />
-                  </SoftField>
+                  </PillField>
 
-                  <SoftField label="Email (Opsional)">
+                  <PillField label="Email (Opsional)">
                     <input
                       type="email"
-                      style={bareControlStyle}
+                      style={pillControlStyle}
+                      onFocus={handleFocusStyle}
+                      onBlur={handleBlurStyle}
                       placeholder="budi@perusahaan.com"
                       value={formData.email}
                       onChange={(e) => handleChange('email', e.target.value)}
                     />
-                  </SoftField>
+                  </PillField>
 
-                  <SoftField label="Alamat Asal (Opsional)" fullWidth>
+                  <PillField label="Alamat Asal (Opsional)">
                     <input
                       type="text"
-                      style={bareControlStyle}
+                      style={pillControlStyle}
+                      onFocus={handleFocusStyle}
+                      onBlur={handleBlurStyle}
                       placeholder="Kota / Alamat domisili"
                       value={formData.address}
                       onChange={(e) => handleChange('address', e.target.value)}
                     />
-                  </SoftField>
-                </div>
+                  </PillField>
+                </SectionCard>
 
-                {/* Step 2: Kunjungan */}
-                <div
-                  id="step-2"
-                  style={{
-                    borderTop: '1px solid #f1f5f9',
-                    paddingTop: 16,
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))',
-                    gap: 11,
-                  }}
-                >
-                  <SoftField label="Bertemu Dengan" required>
+                <SectionCard title="Informasi Kunjungan">
+                  <PillField label="Bertemu Dengan" required>
                     <input
                       type="text"
-                      style={bareControlStyle}
+                      style={pillControlStyle}
+                      onFocus={handleFocusStyle}
+                      onBlur={handleBlurStyle}
                       placeholder="Nama pejabat / staff yang dituju"
                       value={formData.meeting_with}
                       onChange={(e) => handleChange('meeting_with', e.target.value)}
                       required
                     />
-                  </SoftField>
+                  </PillField>
 
-                  <SoftField label="Direksi / Divisi / Unit Tujuan" required>
+                  <PillField label="Direksi / Divisi / Unit Tujuan" required>
                     <select
-                      style={bareControlStyle}
+                      style={pillControlStyle}
+                      onFocus={handleFocusStyle}
+                      onBlur={handleBlurStyle}
                       value={formData.destination_division}
                       onChange={(e) => handleChange('destination_division', e.target.value)}
                       required
@@ -1174,34 +985,37 @@ const GuestForm = () => {
                         </option>
                       ))}
                     </select>
-                  </SoftField>
+                  </PillField>
 
-                  <SoftField label="Keperluan Kunjungan" required fullWidth>
+                  <PillField label="Keperluan Kunjungan" required>
                     <textarea
-                      rows={2}
-                      style={{ ...bareControlStyle, resize: 'vertical' }}
+                      rows={5}
+                      style={{ ...roundedTextareaStyle, minHeight: 150 }}
+                      onFocus={handleFocusStyle}
+                      onBlur={handleBlurStyle}
                       placeholder="Jelaskan maksud dan tujuan kunjungan secara singkat..."
                       value={formData.purpose}
                       onChange={(e) => handleChange('purpose', e.target.value)}
                       required
                     />
-                  </SoftField>
-                </div>
+                  </PillField>
+                </SectionCard>
+              </div>
 
-                {/* Step 3: Identitas & Foto */}
-                <div
-                  id="step-3"
-                  style={{
-                    borderTop: '1px solid #f1f5f9',
-                    paddingTop: 16,
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: 12,
-                  }}
-                >
-                  <SoftField label="Jenis Identitas yang Dititipkan ke Security" required>
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 360px), 1fr))',
+                  gap: 18,
+                  alignItems: 'stretch',
+                }}
+              >
+                <SectionCard title="Identitas Tamu">
+                  <PillField label="Jenis Identitas yang Dititipkan ke Security" required>
                     <select
-                      style={bareControlStyle}
+                      style={pillControlStyle}
+                      onFocus={handleFocusStyle}
+                      onBlur={handleBlurStyle}
                       value={formData.identity_type}
                       onChange={(e) => handleChange('identity_type', e.target.value)}
                       required
@@ -1212,8 +1026,31 @@ const GuestForm = () => {
                       <option value="Passport">Passport</option>
                       <option value="Lainnya">Lainnya</option>
                     </select>
-                  </SoftField>
+                  </PillField>
 
+                  <div
+                    style={{
+                      marginTop: 'auto',
+                      background: '#f0fdf4',
+                      border: '1px solid #bbf7d0',
+                      borderRadius: 16,
+                      padding: '12px 14px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 10,
+                      fontSize: '0.78rem',
+                      color: '#166534',
+                      lineHeight: 1.45,
+                    }}
+                  >
+                    <CreditCard size={18} color="#047857" style={{ flexShrink: 0 }} />
+                    <span>
+                      Nomor kartu akses (001 - 050) &amp; penentuan lantai tujuan diverifikasi oleh petugas Security di Lantai 11.
+                    </span>
+                  </div>
+                </SectionCard>
+
+                <SectionCard title="Foto Diri Tamu (Opsional)">
                   <CameraCapture
                     label="Foto Diri / Wajah Tamu (Opsional)"
                     required={false}
@@ -1221,17 +1058,19 @@ const GuestForm = () => {
                     onChange={(photo) => handleChange('guest_photo', photo)}
                     placeholderText="Ambil foto wajah tamu atau upload foto (opsional, boleh dikosongkan)"
                   />
-                </div>
+                </SectionCard>
               </div>
-            )}
-          </div>
+            </>
+          )}
 
-          {/* TINTED BOTTOM FOOTER BAR (matching reference bottom strip) */}
+          {/* Consent & Submit Card */}
           <div
             style={{
-              background: '#eef5f1',
-              borderTop: '1px solid #dce9e2',
-              padding: 'clamp(16px, 3vw, 22px) clamp(18px, 4vw, 32px)',
+              background: '#ffffff',
+              borderRadius: 20,
+              border: '1px solid #e2e8f0',
+              boxShadow: '0 4px 16px rgba(15, 23, 42, 0.04)',
+              padding: '18px 24px',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
@@ -1239,46 +1078,31 @@ const GuestForm = () => {
               gap: 16,
             }}
           >
-            <div style={{ flex: '1 1 320px', minWidth: 0 }}>
-              <div style={{ fontSize: '0.875rem', fontWeight: 700, color: '#0f172a', marginBottom: 4 }}>
-                Pos Verifikasi: <span style={{ color: '#047857' }}>Lantai 11 (Security)</span>
-                <span style={{ fontWeight: 500, fontSize: '0.78rem', color: '#64748b', marginLeft: 8 }}>
-                  • Kartu akses diberikan saat tiba
-                </span>
-              </div>
-
-              <label
-                htmlFor="consent-checkbox"
-                style={{
-                  display: 'flex',
-                  alignItems: 'flex-start',
-                  gap: 8,
-                  cursor: 'pointer',
-                  fontSize: '0.75rem',
-                  color: '#475569',
-                  lineHeight: 1.45,
-                }}
-              >
-                <input
-                  type="checkbox"
-                  id="consent-checkbox"
-                  checked={formData.consent}
-                  onChange={(e) => handleChange('consent', e.target.checked)}
-                  style={{
-                    width: 15,
-                    height: 15,
-                    marginTop: 2,
-                    accentColor: '#047857',
-                    cursor: 'pointer',
-                    flexShrink: 0,
-                  }}
-                  required
-                />
-                <span>
-                  Saya menyetujui penggunaan data kunjungan ini untuk keperluan administrasi dan keamanan gedung holding.
-                </span>
-              </label>
-            </div>
+            <label
+              htmlFor="consent-checkbox"
+              style={{
+                flex: '1 1 340px',
+                display: 'flex',
+                alignItems: 'flex-start',
+                gap: 10,
+                cursor: 'pointer',
+                fontSize: '0.8125rem',
+                color: '#475569',
+                lineHeight: 1.5,
+              }}
+            >
+              <input
+                type="checkbox"
+                id="consent-checkbox"
+                checked={formData.consent}
+                onChange={(e) => handleChange('consent', e.target.checked)}
+                style={{ width: 18, height: 18, marginTop: 2, accentColor: '#047857', cursor: 'pointer', flexShrink: 0 }}
+                required
+              />
+              <span>
+                <strong style={{ color: '#0f172a' }}>Persetujuan Data Kunjungan:</strong> Saya menyetujui penggunaan data kunjungan ini untuk keperluan administrasi dan keamanan di lingkungan gedung holding.
+              </span>
+            </label>
 
             <button
               type="submit"
@@ -1290,20 +1114,18 @@ const GuestForm = () => {
                 gap: 8,
                 border: 'none',
                 borderRadius: 9999,
-                padding: '12px 26px',
-                fontSize: '0.875rem',
+                padding: '13px 28px',
+                background: '#047857',
+                color: '#ffffff',
+                fontSize: '0.9375rem',
                 fontWeight: 600,
                 cursor: loading ? 'wait' : 'pointer',
-                background: isFormReady ? '#047857' : '#c9c6be',
-                color: '#ffffff',
-                boxShadow: isFormReady ? '0 4px 12px rgba(4, 120, 87, 0.25)' : 'none',
-                transition: 'all 0.2s ease',
+                boxShadow: '0 4px 14px rgba(4, 120, 87, 0.22)',
                 flexShrink: 0,
-                width: 'fit-content',
               }}
             >
+              <Send size={16} />
               <span>{loading ? 'Mengirim Data...' : 'Kirim Data Kunjungan'}</span>
-              <ArrowRight size={16} />
             </button>
           </div>
         </form>
