@@ -167,9 +167,6 @@ const GuestForm = () => {
       if (!formData.destination_division.trim()) {
         return setError('Divisi / Unit penempatan magang wajib dipilih.');
       }
-      if (!formData.guest_photo) {
-        return setError('Foto diri siswa/mahasiswa magang wajib diambil atau diunggah.');
-      }
       if (!formData.consent) {
         return setError('Persetujuan penggunaan data wajib dicentang.');
       }
@@ -182,7 +179,6 @@ const GuestForm = () => {
       if (!formData.meeting_with.trim()) return setError('Bertemu dengan (PIC / Pengawas Lapangan) wajib diisi.');
       if (!formData.destination_division.trim()) return setError('Direksi / Divisi / Unit tujuan wajib dipilih.');
       if (!formData.items_brought_in.trim()) return setError('Daftar barang bawaan masuk (peralatan / material / tools) wajib diisi.');
-      if (!formData.guest_photo) return setError('Foto diri teknisi/petugas vendor wajib diambil atau diunggah.');
       if (!formData.consent) return setError('Persetujuan penggunaan data wajib dicentang.');
     } else {
       if (!formData.institution.trim()) return setError('Instansi / Perusahaan wajib diisi.');
@@ -558,14 +554,14 @@ const GuestForm = () => {
                 </div>
               </div>
 
-              {/* 3. Foto Diri Tamu Magang */}
+              {/* 3. Foto Diri Tamu Magang (Opsional) */}
               <div>
                 <CameraCapture
-                  label="Foto Diri / Wajah Siswa / Mahasiswa Magang"
-                  required={true}
+                  label="Foto Diri / Wajah Siswa / Mahasiswa Magang (Opsional)"
+                  required={false}
                   value={formData.guest_photo}
                   onChange={(photo) => handleChange('guest_photo', photo)}
-                  placeholderText="Ambil foto wajah siswa/mahasiswa magang atau upload foto"
+                  placeholderText="Ambil foto wajah siswa/mahasiswa magang atau upload foto (opsional, boleh dikosongkan)"
                 />
               </div>
             </div>
@@ -876,13 +872,13 @@ const GuestForm = () => {
                 </div>
 
                 <div style={{ marginTop: 16 }}>
-                  {/* Photo Diri Petugas Vendor (Wajib) */}
+                  {/* Photo Diri Petugas Vendor (Opsional) */}
                   <CameraCapture
-                    label="Foto Diri / Wajah Teknisi / Petugas Vendor"
-                    required={true}
+                    label="Foto Diri / Wajah Teknisi / Petugas Vendor (Opsional)"
+                    required={false}
                     value={formData.guest_photo}
                     onChange={(photo) => handleChange('guest_photo', photo)}
-                    placeholderText="Ambil foto wajah teknisi/petugas vendor atau upload foto"
+                    placeholderText="Ambil foto wajah teknisi/petugas vendor atau upload foto (opsional, boleh dikosongkan)"
                   />
                 </div>
               </div>

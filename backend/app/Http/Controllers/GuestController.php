@@ -303,7 +303,7 @@ class GuestController extends Controller
             'notes' => 'nullable|string',
             'category' => 'nullable|string|in:tamu,magang,vendor',
             'card_number' => 'nullable|string|max:100',
-            'guest_photo' => ($isMagang || $isVendor) ? 'required' : 'nullable',
+            'guest_photo' => 'nullable',
             'work_order_number' => $isVendor ? 'required|string|max:255' : 'nullable|string|max:255',
             'work_order_document' => 'nullable',
             'items_brought_in' => $isVendor ? 'required|string' : 'nullable|string',
@@ -343,10 +343,6 @@ class GuestController extends Controller
         $workOrderDocPath = ($request->hasFile('work_order_document') || $request->filled('work_order_document'))
             ? FileStorageService::storeDocument($request->file('work_order_document') ?? $request->input('work_order_document'), 'documents')
             : null;
-
-        if (($isMagang || $isVendor) && !$guestPhotoPath) {
-            return response()->json(['message' => 'Foto diri tamu wajib diambil atau diunggah.'], 422);
-        }
 
         $now = Carbon::now();
         $userId = $request->user()?->id;
