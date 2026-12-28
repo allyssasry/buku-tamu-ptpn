@@ -193,7 +193,8 @@ class SecurityChecklistController extends Controller
         ];
 
         if ($withItems) {
-            $data['items'] = $session->items->map(function (SecurityCheckItem $item) use ($baseUrl) {
+            $defaultOfficerName = $session->officer_name;
+            $data['items'] = $session->items->map(function (SecurityCheckItem $item) use ($baseUrl, $defaultOfficerName) {
                 return [
                     'id' => $item->id,
                     'session_id' => $item->session_id,
@@ -204,7 +205,7 @@ class SecurityChecklistController extends Controller
                     'condition_status' => $item->condition_status ?: null,
                     'description' => $item->description ?? '',
                     'checked_at' => $item->checked_at,
-                    'checked_by_name' => $item->checked_by_name ?: $session->officer_name,
+                    'checked_by_name' => $item->checked_by_name ?: ($item->is_checked ? $defaultOfficerName : null),
                     'photos' => $item->photos->map(function (SecurityCheckPhoto $p) use ($baseUrl) {
                         return [
                             'id' => $p->id,

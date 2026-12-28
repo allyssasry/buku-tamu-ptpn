@@ -351,6 +351,10 @@ const SecurityBookPage = () => {
       sessionStorage.removeItem(ACTIVE_SESSION_STORAGE_KEY);
       setActiveSession(null);
       setIsChecklistModalOpen(false);
+      setFeedbackNotice({
+        type: 'error',
+        text: err.response?.data?.message || 'Gagal membuka sesi checklist. Silakan coba muat ulang halaman.',
+      });
     } finally {
       setLoadingSession(false);
     }
@@ -1778,8 +1782,8 @@ const SecurityBookPage = () => {
                             border: isExpanded
                               ? '1px solid #047857'
                               : item.is_checked
-                              ? '1px solid #bbf7d0'
-                              : '1px solid #e2e8f0',
+                                ? '1px solid #bbf7d0'
+                                : '1px solid #e2e8f0',
                             background: '#ffffff',
                           }}
                         >
