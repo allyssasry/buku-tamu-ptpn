@@ -101,12 +101,20 @@ class SecurityChecklistController extends Controller
                     $table->string('condition_status', 40)->nullable();
                     $table->text('description')->nullable();
                     $table->timestamp('checked_at')->nullable();
+                    $table->string('checked_by_name', 150)->nullable();
                     $table->timestamps();
                 });
-            } elseif (!Schema::hasColumn('security_check_items', 'condition_status')) {
-                Schema::table('security_check_items', function ($table) {
-                    $table->string('condition_status', 40)->nullable()->after('is_checked');
-                });
+            } else {
+                if (!Schema::hasColumn('security_check_items', 'condition_status')) {
+                    Schema::table('security_check_items', function ($table) {
+                        $table->string('condition_status', 40)->nullable()->after('is_checked');
+                    });
+                }
+                if (!Schema::hasColumn('security_check_items', 'checked_by_name')) {
+                    Schema::table('security_check_items', function ($table) {
+                        $table->string('checked_by_name', 150)->nullable()->after('checked_at');
+                    });
+                }
             }
 
             if (!Schema::hasTable('security_check_photos')) {
@@ -196,6 +204,7 @@ class SecurityChecklistController extends Controller
                     'condition_status' => $item->condition_status ?: null,
                     'description' => $item->description ?? '',
                     'checked_at' => $item->checked_at,
+                    'checked_by_name' => $item->checked_by_name ?: $session->officer_name,
                     'photos' => $item->photos->map(function (SecurityCheckPhoto $p) use ($baseUrl) {
                         return [
                             'id' => $p->id,
@@ -465,6 +474,7 @@ class SecurityChecklistController extends Controller
                     'condition_status' => null,
                     'description' => null,
                     'checked_at' => null,
+                    'checked_by_name' => null,
                 ]);
             }
 
@@ -525,23 +535,58 @@ class SecurityChecklistController extends Controller
 
         $validated = $request->validate([
             'is_checked' => 'sometimes|boolean',
+            'save_inspection' => 'sometimes|boolean',
             'condition_status' => 'nullable|string|in:Aman,Perlu Perhatian,Insiden',
             'description' => 'nullable|string',
         ]);
 
+        $saveInspection = $request->boolean('save_inspection', false);
+
+        $nextCondition = array_key_exists('condition_status', $validated)
+            ? (!empty($validated['condition_status']) ? $validated['condition_status'] : null)
+            : ($item->condition_status ?: null);
+
+        $nextDescription = array_key_exists('description', $validated)
+            ? $validated['description']
+            : $item->description;
+
         $updateData = [];
-        if (array_key_exists('is_checked', $validated)) {
-            $checked = (bool) $validated['is_checked'];
-            $updateData['is_checked'] = $checked;
-            $updateData['checked_at'] = $checked ? Carbon::now() : null;
-        }
         if (array_key_exists('condition_status', $validated)) {
-            $updateData['condition_status'] = !empty($validated['condition_status'])
-                ? $validated['condition_status']
-                : null;
+            $updateData['condition_status'] = $nextCondition;
         }
         if (array_key_exists('description', $validated)) {
-            $updateData['description'] = $validated['description'];
+            $updateData['description'] = $nextDescription;
+        }
+
+        if ($saveInspection || $request->boolean('is_checked', false)) {
+            if (empty($nextCondition)) {
+                return response()->json([
+                    'message' => 'Pilih kondisi pemeriksaan (Aman, Perlu Perhatian, atau Insiden) terlebih dahulu.',
+                ], 422);
+            }
+
+            if (in_array($nextCondition, ['Perlu Perhatian', 'Insiden'], true) && trim((string) $nextDescription) === '') {
+                return response()->json([
+                    'message' => "Untuk kondisi {$nextCondition}, uraian pemeriksaan wajib diisi.",
+                ], 422);
+            }
+
+            $updateData['condition_status'] = $nextCondition;
+            $updateData['is_checked'] = true;
+            $updateData['checked_at'] = Carbon::now();
+            $updateData['checked_by_name'] = $session->officer_name ?: $user->name;
+        } elseif (array_key_exists('is_checked', $validated) && !$validated['is_checked']) {
+            $updateData['is_checked'] = false;
+            $updateData['checked_at'] = null;
+            $updateData['checked_by_name'] = null;
+        } elseif (
+            $item->is_checked &&
+            in_array($nextCondition, ['Perlu Perhatian', 'Insiden'], true) &&
+            trim((string) $nextDescription) === ''
+        ) {
+            return response()->json([
+                'message' => "Untuk kondisi {$nextCondition}, uraian pemeriksaan wajib diisi.",
+            ], 422);
         }
 
         $item->update($updateData);
@@ -559,7 +604,9 @@ class SecurityChecklistController extends Controller
         $baseUrl = $this->getBaseUrl($request);
 
         return response()->json([
-            'message' => 'Data pemeriksaan lokasi berhasil disimpan.',
+            'message' => $item->is_checked
+                ? 'Hasil pemeriksaan lokasi tersimpan dan ditandai Sudah Diperiksa.'
+                : 'Draf pemeriksaan lokasi tersimpan.',
             'checked_items' => $checkedCount,
             'total_items' => $totalCount,
             'item' => [
@@ -572,6 +619,7 @@ class SecurityChecklistController extends Controller
                 'condition_status' => $item->condition_status ?: null,
                 'description' => $item->description ?? '',
                 'checked_at' => $item->checked_at,
+                'checked_by_name' => $item->checked_by_name ?: $session->officer_name,
                 'photos' => $item->photos->map(function (SecurityCheckPhoto $p) use ($baseUrl) {
                     return [
                         'id' => $p->id,
@@ -668,6 +716,20 @@ class SecurityChecklistController extends Controller
         }
 
         $session = SecurityCheckSession::with('items')->findOrFail($id);
+        $incompleteCount = $session->items()
+            ->where(function ($q) {
+                $q->where('is_checked', false)
+                  ->orWhereNull('condition_status')
+                  ->orWhere('condition_status', '');
+            })
+            ->count();
+
+        if ($incompleteCount > 0) {
+            return response()->json([
+                'message' => "Masih terdapat {$incompleteCount} lokasi yang belum diperiksa. Silakan selesaikan seluruh checklist sebelum mengakhiri pemeriksaan.",
+            ], 422);
+        }
+
         $checkedCount = $session->items()->where('is_checked', true)->count();
         $totalCount = $session->items()->count();
 

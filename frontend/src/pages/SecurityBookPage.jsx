@@ -135,6 +135,7 @@ const SecurityBookPage = () => {
   const [savingItemId, setSavingItemId] = useState(null);
   const [savedNoticeId, setSavedNoticeId] = useState(null);
   const [itemErrors, setItemErrors] = useState({});
+  const [savingTempDrafts, setSavingTempDrafts] = useState(false);
   const [uploadingPhotoItemId, setUploadingPhotoItemId] = useState(null);
   const [completingSession, setCompletingSession] = useState(false);
 
@@ -423,8 +424,34 @@ const SecurityBookPage = () => {
     setIsChecklistModalOpen(true);
   };
 
-  // Close checklist modal temporarily without discarding saved session
-  const handleCloseChecklistModal = () => {
+  // Save in-progress drafts silently without auto-marking unchecked items as Sudah Diperiksa, then close modal
+  const handleCloseChecklistModal = async () => {
+    if (activeSession && activeSession.status !== 'Selesai') {
+      const items = activeSession.items || [];
+      const dirtyDrafts = items.filter(
+        (it) =>
+          draftDescriptions[it.id] !== undefined &&
+          String(draftDescriptions[it.id]) !== String(it.description ?? '')
+      );
+
+      if (dirtyDrafts.length > 0) {
+        setSavingTempDrafts(true);
+        try {
+          await Promise.all(
+            dirtyDrafts.map((it) =>
+              api.put(`/security-checklists/items/${it.id}`, {
+                description: draftDescriptions[it.id] ?? '',
+              })
+            )
+          );
+        } catch (err) {
+          console.warn('Sebagian draf uraian gagal tersimpan saat tutup sementara:', err);
+        } finally {
+          setSavingTempDrafts(false);
+        }
+      }
+    }
+
     sessionStorage.removeItem(ACTIVE_SESSION_STORAGE_KEY);
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
@@ -434,6 +461,7 @@ const SecurityBookPage = () => {
     setIsChecklistModalOpen(false);
     setActiveSession(null);
     setExpandedItemId(null);
+    setItemErrors({});
     fetchHistorySessions();
   };
 
@@ -485,48 +513,17 @@ const SecurityBookPage = () => {
     }
   };
 
-  // Toggle checkbox for a location item
-  const handleToggleItemCheck = async (item, nextChecked) => {
-    if (!activeSession || activeSession.status === 'Selesai') return;
-
-    const prevItems = activeSession.items || [];
-    const optimisticItems = prevItems.map((it) =>
-      it.id === item.id ? { ...it, is_checked: nextChecked } : it
-    );
-    const optimisticCheckedCount = optimisticItems.filter((it) => it.is_checked).length;
-
-    setActiveSession((prev) => ({
-      ...prev,
-      checked_items: optimisticCheckedCount,
-      items: optimisticItems,
-    }));
-
-    try {
-      const res = await api.put(`/security-checklists/items/${item.id}`, {
-        is_checked: nextChecked,
-        description: draftDescriptions[item.id] ?? item.description ?? '',
-      });
-      setActiveSession((prev) => {
-        if (!prev) return prev;
-        return {
-          ...prev,
-          checked_items: res.data.checked_items,
-          total_items: res.data.total_items,
-          items: prev.items.map((it) => (it.id === item.id ? res.data.item : it)),
-        };
-      });
-    } catch (err) {
-      console.error('Gagal memperbarui status checkbox:', err);
-      setActiveSession((prev) => (prev ? { ...prev, items: prevItems } : prev));
-      alert(err.response?.data?.message || 'Gagal memperbarui status pemeriksaan lokasi.');
-    }
-  };
-
   // Select condition status (Aman / Perlu Perhatian / Insiden) for a location item
   const handleSelectItemCondition = async (item, conditionValue) => {
     if (!activeSession || activeSession.status === 'Selesai') return;
 
     const nextCondition = item.condition_status === conditionValue ? null : conditionValue;
+    const currentDesc = String(draftDescriptions[item.id] ?? item.description ?? '');
+    const needsDesc = nextCondition === 'Perlu Perhatian' || nextCondition === 'Insiden';
+    const losesChecked = Boolean(
+      item.is_checked && (!nextCondition || (needsDesc && !currentDesc.trim()))
+    );
+
     setItemErrors((prev) => {
       if (!prev[item.id]) return prev;
       const next = { ...prev };
@@ -536,50 +533,26 @@ const SecurityBookPage = () => {
 
     const prevItems = activeSession.items || [];
     const optimisticItems = prevItems.map((it) =>
-      it.id === item.id ? { ...it, condition_status: nextCondition } : it
+      it.id === item.id
+        ? {
+            ...it,
+            condition_status: nextCondition,
+            is_checked: losesChecked ? false : it.is_checked,
+          }
+        : it
     );
 
     setActiveSession((prev) => ({
       ...prev,
+      checked_items: optimisticItems.filter((it) => it.is_checked).length,
       items: optimisticItems,
     }));
 
     try {
-      const res = await api.put(`/security-checklists/items/${item.id}`, {
-        condition_status: nextCondition,
-      });
-      setActiveSession((prev) => {
-        if (!prev) return prev;
-        return {
-          ...prev,
-          items: prev.items.map((it) => (it.id === item.id ? res.data.item : it)),
-        };
-      });
-    } catch (err) {
-      console.error('Gagal memperbarui kondisi lokasi:', err);
-      setActiveSession((prev) => (prev ? { ...prev, items: prevItems } : prev));
-      alert(err.response?.data?.message || 'Gagal menyimpan kondisi lokasi.');
-    }
-  };
-
-  // Save description for a location item (auto-checks if condition & uraian are filled on explicit click)
-  const handleSaveDescription = async (item, { silentBlur = false } = {}) => {
-    if (!activeSession || activeSession.status === 'Selesai') return false;
-    const desc = draftDescriptions[item.id] ?? '';
-    const trimmedDesc = desc.trim();
-    const shouldAutoCheck = !silentBlur && Boolean(item.condition_status && trimmedDesc);
-
-    if (silentBlur && desc === (item.description ?? '')) return true;
-    if (!silentBlur && desc === (item.description ?? '') && (!shouldAutoCheck || item.is_checked)) return true;
-
-    setSavingItemId(item.id);
-    try {
-      const payload = { description: desc };
-      if (shouldAutoCheck) {
-        payload.condition_status = item.condition_status;
-        payload.is_checked = true;
+      const payload = { condition_status: nextCondition };
+      if (losesChecked) {
+        payload.is_checked = false;
       }
-
       const res = await api.put(`/security-checklists/items/${item.id}`, payload);
       setActiveSession((prev) => {
         if (!prev) return prev;
@@ -590,20 +563,38 @@ const SecurityBookPage = () => {
           items: prev.items.map((it) => (it.id === item.id ? res.data.item : it)),
         };
       });
-      if (!silentBlur) {
-        setSavedNoticeId(item.id);
-        setTimeout(() => {
-          setSavedNoticeId((curr) => (curr === item.id ? null : curr));
-        }, 2000);
-      }
-      return true;
     } catch (err) {
-      if (!silentBlur) {
-        alert(err.response?.data?.message || 'Gagal menyimpan uraian lokasi.');
-      }
+      console.error('Gagal memperbarui kondisi lokasi:', err);
+      setActiveSession((prev) => (prev ? { ...prev, items: prevItems } : prev));
+      alert(err.response?.data?.message || 'Gagal menyimpan kondisi lokasi.');
+    }
+  };
+
+  // Quietly persist draft description without forcing Sudah Diperiksa status
+  const handleSaveDraftDescription = async (item) => {
+    if (!activeSession || activeSession.status === 'Selesai') return true;
+    const desc = draftDescriptions[item.id] ?? '';
+    if (desc === (item.description ?? '')) return true;
+
+    const needsDesc = item.condition_status === 'Perlu Perhatian' || item.condition_status === 'Insiden';
+    if (item.is_checked && needsDesc && !desc.trim()) {
       return false;
-    } finally {
-      setSavingItemId(null);
+    }
+
+    try {
+      const res = await api.put(`/security-checklists/items/${item.id}`, {
+        description: desc,
+      });
+      setActiveSession((prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          items: prev.items.map((it) => (it.id === item.id ? res.data.item : it)),
+        };
+      });
+      return true;
+    } catch {
+      return false;
     }
   };
 
@@ -655,19 +646,26 @@ const SecurityBookPage = () => {
     }
   };
 
-  // Save current location (requires condition_status & uraian), auto-check location, and optionally open next location
-  const handleSaveLocationItem = async (item, index, { goNext = false } = {}) => {
+  // Save inspection result, validate condition & required description, and automatically mark Sudah Diperiksa
+  const handleSaveInspection = async (item, index, { goNext = false } = {}) => {
     if (!activeSession || activeSession.status === 'Selesai') return false;
-    const desc = String(draftDescriptions[item.id] ?? item.description ?? '');
 
-    if (!item.condition_status || !desc.trim()) {
+    const condition = item.condition_status;
+    const desc = String(draftDescriptions[item.id] ?? item.description ?? '');
+    const requiresDescription = condition === 'Perlu Perhatian' || condition === 'Insiden';
+
+    if (!condition) {
       setItemErrors((prev) => ({
         ...prev,
-        [item.id]: !item.condition_status && !desc.trim()
-          ? 'Pilih Status Kondisi (Aman / Perlu Perhatian / Insiden) dan isi Uraian Pemeriksaan terlebih dahulu.'
-          : !item.condition_status
-          ? 'Pilih Status Kondisi (Aman / Perlu Perhatian / Insiden) terlebih dahulu.'
-          : 'Isi Uraian Pemeriksaan lokasi terlebih dahulu sebelum menyimpan.',
+        [item.id]: 'Pilih kondisi pemeriksaan (Aman, Perlu Perhatian, atau Insiden) terlebih dahulu.',
+      }));
+      return false;
+    }
+
+    if (requiresDescription && !desc.trim()) {
+      setItemErrors((prev) => ({
+        ...prev,
+        [item.id]: `Untuk kondisi ${condition}, uraian pemeriksaan wajib diisi.`,
       }));
       return false;
     }
@@ -682,9 +680,9 @@ const SecurityBookPage = () => {
     setSavingItemId(item.id);
     try {
       const res = await api.put(`/security-checklists/items/${item.id}`, {
-        condition_status: item.condition_status,
+        save_inspection: true,
+        condition_status: condition,
         description: desc,
-        is_checked: true,
       });
 
       const updatedItem = res.data.item;
@@ -701,7 +699,9 @@ const SecurityBookPage = () => {
       setSavedNoticeId(item.id);
       setTimeout(() => {
         setSavedNoticeId((curr) => (curr === item.id ? null : curr));
-      }, 2000);
+      }, 2200);
+
+      fetchHistorySessions(null, { silent: true });
 
       if (goNext) {
         const items = activeSession?.items || [];
@@ -713,22 +713,26 @@ const SecurityBookPage = () => {
       }
       return true;
     } catch (err) {
-      alert(err.response?.data?.message || 'Gagal menyimpan hasil pemeriksaan lokasi.');
+      const msg = err.response?.data?.message || 'Gagal menyimpan pemeriksaan lokasi.';
+      setItemErrors((prev) => ({ ...prev, [item.id]: msg }));
       return false;
     } finally {
       setSavingItemId(null);
     }
   };
 
-  // Complete session and return to Security Book table
+  // Complete session only after all locations have saved inspection results
   const handleCompleteSession = async () => {
     if (!activeSession) return;
-    const uncheckedCount = (activeSession.total_items || 0) - (activeSession.checked_items || 0);
-    if (uncheckedCount > 0) {
-      const confirmProceed = window.confirm(
-        `Masih ada ${uncheckedCount} lokasi yang belum dicentang. Tetap selesaikan sesi pemeriksaan ini sekarang?`
+    const incompleteItems = (activeSession.items || []).filter(
+      (it) => !it.is_checked || !it.condition_status
+    );
+    if (incompleteItems.length > 0) {
+      setExpandedItemId(incompleteItems[0].id);
+      alert(
+        `Masih terdapat ${incompleteItems.length} lokasi yang belum diperiksa. Silakan selesaikan seluruh checklist sebelum mengakhiri pemeriksaan.`
       );
-      if (!confirmProceed) return;
+      return;
     }
 
     setCompletingSession(true);
@@ -856,6 +860,9 @@ const SecurityBookPage = () => {
   const progressTotal = activeSession?.total_items || 0;
   const progressChecked = activeSession?.checked_items || 0;
   const progressPercent = progressTotal > 0 ? Math.round((progressChecked / progressTotal) * 100) : 0;
+  const incompleteLocationsCount = (activeSession?.items || []).filter(
+    (it) => !it.is_checked || !it.condition_status
+  ).length;
   const inProgressRows = sessions.filter((s) => s.status === 'Sedang Berjalan');
 
   const visibleSessionIds = sessions.map((s) => s.id);
@@ -1750,7 +1757,7 @@ const SecurityBookPage = () => {
                       />
                     </div>
                     <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: 8 }}>
-                      Petugas: <strong>{activeSession.officer_name}</strong> • Centang menandakan pemeriksaan selesai dilakukan (bukan berarti kondisi otomatis aman).
+                      Petugas: <strong>{activeSession.officer_name}</strong> • Pilih kondisi lokasi dan klik <strong>Simpan Pemeriksaan</strong> untuk menandai lokasi sebagai <strong>Sudah Diperiksa</strong>.
                     </div>
                   </div>
 
@@ -1790,19 +1797,10 @@ const SecurityBookPage = () => {
                             }}
                           >
                             <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: 1 }}>
-                              <button
-                                type="button"
-                                disabled={isLocked}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleToggleItemCheck(item, !item.is_checked);
-                                }}
-                                title={item.is_checked ? 'Tandai belum diperiksa' : 'Tandai sudah diperiksa'}
+                              <span
+                                aria-hidden="true"
                                 style={{
-                                  background: 'transparent',
-                                  border: 'none',
                                   padding: 2,
-                                  cursor: isLocked ? 'default' : 'pointer',
                                   color: item.is_checked ? '#047857' : '#94a3b8',
                                   display: 'flex',
                                   alignItems: 'center',
@@ -1810,7 +1808,7 @@ const SecurityBookPage = () => {
                                 }}
                               >
                                 {item.is_checked ? <CheckSquare size={20} /> : <Square size={20} />}
-                              </button>
+                              </span>
 
                               <div style={{ minWidth: 0, flex: 1 }}>
                                 <div style={{ fontWeight: 600, fontSize: '0.9375rem', color: item.is_checked ? '#065f46' : '#0f172a' }}>
@@ -1887,7 +1885,7 @@ const SecurityBookPage = () => {
                                 gap: 14,
                               }}
                             >
-                              {/* A. Checkbox */}
+                              {/* A. Auto Status Indicator (managed by system upon Simpan Pemeriksaan) */}
                               <div
                                 style={{
                                   display: 'flex',
@@ -1901,43 +1899,41 @@ const SecurityBookPage = () => {
                                   border: `1px solid ${item.is_checked ? '#bbf7d0' : '#e2e8f0'}`,
                                 }}
                               >
-                                <label
-                                  style={{
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    gap: 8,
-                                    cursor: isLocked ? 'default' : 'pointer',
-                                    fontSize: '0.8125rem',
-                                    fontWeight: 600,
-                                    color: '#0f172a',
-                                  }}
-                                >
-                                  <input
-                                    type="checkbox"
-                                    checked={Boolean(item.is_checked)}
-                                    disabled={isLocked}
-                                    onChange={(e) => handleToggleItemCheck(item, e.target.checked)}
-                                    style={{ width: 17, height: 17, accentColor: '#047857' }}
-                                  />
-                                  <span>Tandai lokasi "{item.location_name}" sudah diperiksa</span>
-                                </label>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.8125rem', fontWeight: 600, color: item.is_checked ? '#065f46' : '#475569' }}>
+                                  {item.is_checked ? (
+                                    <CheckCircle2 size={16} style={{ color: '#047857', flexShrink: 0 }} />
+                                  ) : (
+                                    <Clock size={16} style={{ color: '#64748b', flexShrink: 0 }} />
+                                  )}
+                                  <span>
+                                    {item.is_checked
+                                      ? `Sudah Diperiksa${item.checked_by_name ? ` oleh ${item.checked_by_name}` : ''}`
+                                      : 'Belum Diperiksa — Pilih kondisi lalu klik Simpan Pemeriksaan'}
+                                  </span>
+                                </div>
 
-                                {item.checked_at && (
+                                {item.is_checked && item.checked_at && (
                                   <span style={{ fontSize: '0.75rem', color: '#047857', fontWeight: 500 }}>
                                     Pukul{' '}
                                     {new Date(item.checked_at).toLocaleTimeString('id-ID', {
                                       hour: '2-digit',
                                       minute: '2-digit',
-                                    })}
+                                    })}{' '}
+                                    WIB
                                   </span>
                                 )}
                               </div>
 
                               {/* A2. Checklist Status Kondisi (Aman / Perlu Perhatian / Insiden) */}
                               <div>
-                                <label className="form-label" style={{ display: 'block', marginBottom: 8 }}>
-                                  Status Kondisi ({item.location_name})
-                                </label>
+                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
+                                  <label className="form-label" style={{ marginBottom: 0 }}>
+                                    Status Kondisi ({item.location_name}) <span className="required">*</span>
+                                  </label>
+                                  <span style={{ fontSize: '0.7rem', color: '#64748b' }}>
+                                    Aman (uraian opsional) • Perlu Perhatian / Insiden (uraian wajib)
+                                  </span>
+                                </div>
                                 <div
                                   style={{
                                     display: 'grid',
@@ -1985,11 +1981,16 @@ const SecurityBookPage = () => {
                               <div className="form-group" style={{ marginBottom: 0 }}>
                                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
                                   <label className="form-label" style={{ marginBottom: 0 }}>
-                                    Uraian Pemeriksaan ({item.location_name})
+                                    Uraian Pemeriksaan ({item.location_name}){' '}
+                                    {item.condition_status === 'Perlu Perhatian' || item.condition_status === 'Insiden' ? (
+                                      <span className="required">* (Wajib diisi)</span>
+                                    ) : (
+                                      <span style={{ fontWeight: 400, color: '#64748b' }}>(Opsional jika Aman)</span>
+                                    )}
                                   </label>
                                   {savedNoticeId === item.id && (
                                     <span style={{ fontSize: '0.75rem', color: '#047857', fontWeight: 600 }}>
-                                      {item.is_checked ? 'Tersimpan & sudah tercentang' : 'Uraian tersimpan'}
+                                      Pemeriksaan tersimpan &amp; Sudah Diperiksa
                                     </span>
                                   )}
                                 </div>
@@ -1997,7 +1998,11 @@ const SecurityBookPage = () => {
                                   className="form-textarea"
                                   rows={3}
                                   disabled={isLocked}
-                                  placeholder={`Tuliskan kondisi aktual ${item.location_name} (contoh: Kondisi pintu tertutup / Area aman terkendali / APAR tersedia baik / Terdapat temuan...)`}
+                                  placeholder={
+                                    item.condition_status === 'Perlu Perhatian' || item.condition_status === 'Insiden'
+                                      ? `Wajib tuliskan detail temuan/kejadian pada ${item.location_name}...`
+                                      : `Tuliskan kondisi aktual ${item.location_name} (contoh: Kondisi pintu tertutup / Area aman terkendali / APAR tersedia baik...)`
+                                  }
                                   value={draftDescriptions[item.id] ?? ''}
                                   onChange={(e) => {
                                     const val = e.target.value;
@@ -2014,20 +2019,8 @@ const SecurityBookPage = () => {
                                       });
                                     }
                                   }}
-                                  onBlur={() => handleSaveDescription(item, { silentBlur: true })}
+                                  onBlur={() => handleSaveDraftDescription(item)}
                                 />
-                                {!isLocked && (
-                                  <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 6 }}>
-                                    <button
-                                      type="button"
-                                      onClick={() => handleSaveDescription(item)}
-                                      disabled={savingItemId === item.id}
-                                      className="btn btn-secondary btn-sm"
-                                    >
-                                      <span>{savingItemId === item.id ? 'Menyimpan...' : 'Simpan Uraian'}</span>
-                                    </button>
-                                  </div>
-                                )}
                               </div>
 
                               {/* C. Foto Dokumentasi (Multi-Foto) */}
@@ -2147,34 +2140,26 @@ const SecurityBookPage = () => {
                                   <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                                     <button
                                       type="button"
-                                      onClick={() => handleSaveLocationItem(item, idx, { goNext: false })}
-                                      disabled={savingItemId === item.id}
-                                      className="btn btn-secondary btn-sm"
-                                      style={{
-                                        borderColor: item.condition_status && (draftDescriptions[item.id] ?? item.description ?? '').trim() ? '#047857' : undefined,
-                                        color: item.condition_status && (draftDescriptions[item.id] ?? item.description ?? '').trim() ? '#047857' : undefined,
-                                      }}
-                                    >
-                                      <CheckCircle2 size={14} />
-                                      <span>{savingItemId === item.id ? 'Menyimpan...' : 'Simpan & Centang'}</span>
-                                    </button>
-
-                                    <button
-                                      type="button"
-                                      onClick={() => handleSaveLocationItem(item, idx, { goNext: true })}
+                                      onClick={() => handleSaveInspection(item, idx, { goNext: false })}
                                       disabled={savingItemId === item.id}
                                       className="btn btn-primary btn-sm"
-                                      style={{
-                                        opacity: item.condition_status && (draftDescriptions[item.id] ?? item.description ?? '').trim() ? 1 : 0.72,
-                                      }}
                                     >
-                                      <span>
-                                        {idx + 1 < (activeSession.items?.length || 0)
-                                          ? 'Simpan & Lanjut Lokasi Berikutnya'
-                                          : 'Simpan & Tutup Detail'}
-                                      </span>
-                                      <ArrowRight size={14} />
+                                      <CheckCircle2 size={14} />
+                                      <span>{savingItemId === item.id ? 'Menyimpan...' : 'Simpan Pemeriksaan'}</span>
                                     </button>
+
+                                    {idx + 1 < (activeSession.items?.length || 0) && (
+                                      <button
+                                        type="button"
+                                        onClick={() => handleSaveInspection(item, idx, { goNext: true })}
+                                        disabled={savingItemId === item.id}
+                                        className="btn btn-secondary btn-sm"
+                                        style={{ color: '#047857', borderColor: '#86efac' }}
+                                      >
+                                        <span>Simpan &amp; Lanjut</span>
+                                        <ArrowRight size={14} />
+                                      </button>
+                                    )}
                                   </div>
                                 </div>
                               )}
@@ -2189,6 +2174,26 @@ const SecurityBookPage = () => {
             </div>
 
             {/* Modal Footer */}
+            {activeSession && activeSession.status !== 'Selesai' && incompleteLocationsCount > 0 && (
+              <div
+                style={{
+                  padding: '9px 20px',
+                  background: '#fffbeb',
+                  borderTop: '1px solid #fde68a',
+                  color: '#92400e',
+                  fontSize: '0.78rem',
+                  fontWeight: 500,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                }}
+              >
+                <AlertCircle size={15} style={{ flexShrink: 0, color: '#d97706' }} />
+                <span>
+                  Masih terdapat <strong>{incompleteLocationsCount} lokasi</strong> yang belum diperiksa. Silakan selesaikan seluruh checklist sebelum mengakhiri pemeriksaan.
+                </span>
+              </div>
+            )}
             <div className="modal-footer" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
               {!activeSession ? (
                 <>
@@ -2207,15 +2212,24 @@ const SecurityBookPage = () => {
                 </>
               ) : (
                 <>
-                  <button type="button" onClick={handleCloseChecklistModal} className="btn btn-secondary">
-                    Simpan & Tutup Sementara
+                  <button
+                    type="button"
+                    onClick={handleCloseChecklistModal}
+                    disabled={savingTempDrafts}
+                    className="btn btn-secondary"
+                  >
+                    {savingTempDrafts ? 'Menyimpan...' : 'Simpan & Tutup Sementara'}
                   </button>
                   {activeSession.status !== 'Selesai' && (
                     <button
                       type="button"
                       onClick={handleCompleteSession}
-                      disabled={completingSession}
+                      disabled={completingSession || incompleteLocationsCount > 0}
                       className="btn btn-success"
+                      style={{
+                        opacity: incompleteLocationsCount > 0 ? 0.55 : 1,
+                        cursor: incompleteLocationsCount > 0 ? 'not-allowed' : 'pointer',
+                      }}
                     >
                       <CheckCircle2 size={16} />
                       <span>{completingSession ? 'Menyimpan...' : 'Selesaikan Pemeriksaan'}</span>
@@ -2336,11 +2350,31 @@ const SecurityBookPage = () => {
                             ) : (
                               <Square size={18} style={{ color: '#94a3b8' }} />
                             )}
-                            <span style={{ fontWeight: 600, fontSize: '0.9375rem', color: '#0f172a' }}>
-                              {idx + 1}. {it.location_name}
-                            </span>
+                            <div>
+                              <span style={{ fontWeight: 600, fontSize: '0.9375rem', color: '#0f172a' }}>
+                                {idx + 1}. {it.location_name}
+                              </span>
+                              {it.is_checked && it.checked_at && (
+                                <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: 1 }}>
+                                  Diperiksa {new Date(it.checked_at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })} WIB
+                                  {it.checked_by_name ? ` • ${it.checked_by_name}` : ''}
+                                </div>
+                              )}
+                            </div>
                           </div>
                           <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                            <span
+                              style={{
+                                fontSize: '0.75rem',
+                                fontWeight: 600,
+                                padding: '2px 8px',
+                                borderRadius: 4,
+                                background: it.is_checked ? '#dcfce7' : '#f1f5f9',
+                                color: it.is_checked ? '#166534' : '#475569',
+                              }}
+                            >
+                              {it.is_checked ? 'Sudah Diperiksa' : 'Belum Diperiksa'}
+                            </span>
                             {(() => {
                               const condMeta = getConditionMeta(it.condition_status);
                               if (!condMeta) return null;
@@ -2360,18 +2394,6 @@ const SecurityBookPage = () => {
                                 </span>
                               );
                             })()}
-                            <span
-                              style={{
-                                fontSize: '0.75rem',
-                                fontWeight: 600,
-                                padding: '2px 8px',
-                                borderRadius: 4,
-                                background: it.is_checked ? '#dcfce7' : '#f1f5f9',
-                                color: it.is_checked ? '#166534' : '#475569',
-                              }}
-                            >
-                              {it.is_checked ? 'Sudah Diperiksa' : 'Belum Diperiksa'}
-                            </span>
                           </div>
                         </div>
 

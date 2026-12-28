@@ -18,6 +18,7 @@ class SecurityCheckItem extends Model
         'condition_status',
         'description',
         'checked_at',
+        'checked_by_name',
     ];
 
     protected $casts = [
