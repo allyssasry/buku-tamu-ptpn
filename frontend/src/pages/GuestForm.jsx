@@ -811,68 +811,55 @@ const GuestForm = () => {
               </div>
 
               <SectionCard title="Barang Bawaan, Identitas & Foto Diri">
+                <div>
+                  <label style={{ fontSize: '0.8125rem', fontWeight: 600, color: '#0f172a', display: 'block', marginBottom: 6, paddingLeft: 4 }}>
+                    Barang Bawaan Masuk (Peralatan / Tools) <span style={{ color: '#dc2626' }}>*</span>
+                  </label>
+                  <VendorItemsSelect
+                    value={formData.items_brought_in}
+                    onChange={(val) => handleChange('items_brought_in', val)}
+                    placeholder="-- Pilih Barang Bawaan Masuk (Bisa Lebih dari 1) --"
+                    theme="emerald"
+                  />
+                </div>
+
+                <PillField label="Jenis Identitas yang Dititipkan ke Security" required>
+                  <select
+                    style={pillControlStyle}
+                    onFocus={handleFocusStyle}
+                    onBlur={handleBlurStyle}
+                    value={formData.identity_type}
+                    onChange={(e) => handleChange('identity_type', e.target.value)}
+                    required
+                  >
+                    <option value="KTP">KTP (Kartu Tanda Penduduk)</option>
+                    <option value="SIM">SIM (Surat Izin Mengemudi)</option>
+                    <option value="ID Card">ID Card Vendor / Pegawai</option>
+                    <option value="Passport">Passport</option>
+                    <option value="Lainnya">Lainnya</option>
+                  </select>
+                </PillField>
+
+                <CameraCapture
+                  label="Foto Diri / Wajah Teknisi / Petugas Vendor (Opsional)"
+                  required={false}
+                  value={formData.guest_photo}
+                  onChange={(photo) => handleChange('guest_photo', photo)}
+                  placeholderText="Ambil foto wajah teknisi/petugas vendor atau upload foto (opsional, boleh dikosongkan)"
+                />
+
                 <div
                   style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 340px), 1fr))',
-                    gap: 20,
-                    alignItems: 'start',
+                    background: '#fefce8',
+                    border: '1px solid #fde68a',
+                    borderRadius: 16,
+                    padding: '12px 14px',
+                    fontSize: '0.78rem',
+                    color: '#854d0e',
+                    lineHeight: 1.45,
                   }}
                 >
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-                    <div>
-                      <label style={{ fontSize: '0.8125rem', fontWeight: 600, color: '#0f172a', display: 'block', marginBottom: 6, paddingLeft: 4 }}>
-                        Barang Bawaan Masuk (Peralatan / Tools) <span style={{ color: '#dc2626' }}>*</span>
-                      </label>
-                      <VendorItemsSelect
-                        value={formData.items_brought_in}
-                        onChange={(val) => handleChange('items_brought_in', val)}
-                        placeholder="-- Pilih Barang Bawaan Masuk (Bisa Lebih dari 1) --"
-                        theme="emerald"
-                      />
-                    </div>
-
-                    <PillField label="Jenis Identitas yang Dititipkan ke Security" required>
-                      <select
-                        style={pillControlStyle}
-                        onFocus={handleFocusStyle}
-                        onBlur={handleBlurStyle}
-                        value={formData.identity_type}
-                        onChange={(e) => handleChange('identity_type', e.target.value)}
-                        required
-                      >
-                        <option value="KTP">KTP (Kartu Tanda Penduduk)</option>
-                        <option value="SIM">SIM (Surat Izin Mengemudi)</option>
-                        <option value="ID Card">ID Card Vendor / Pegawai</option>
-                        <option value="Passport">Passport</option>
-                        <option value="Lainnya">Lainnya</option>
-                      </select>
-                    </PillField>
-
-                    <div
-                      style={{
-                        background: '#fefce8',
-                        border: '1px solid #fde68a',
-                        borderRadius: 16,
-                        padding: '12px 14px',
-                        fontSize: '0.78rem',
-                        color: '#854d0e',
-                        lineHeight: 1.45,
-                      }}
-                    >
-                      Kartu akses vendor (001 - 050) &amp; pemeriksaan barang masuk dilakukan oleh petugas Security di Lantai 11.
-                    </div>
-                  </div>
-
-                  <div>
-                    <CameraCapture
-                      label="Foto Diri / Wajah Teknisi / Petugas Vendor (Opsional)"
-                      required={false}
-                      value={formData.guest_photo}
-                      onChange={(photo) => handleChange('guest_photo', photo)}
-                      placeholderText="Ambil foto wajah teknisi/petugas vendor atau upload foto (opsional, boleh dikosongkan)"
-                    />
-                  </div>
+                  Kartu akses vendor (001 - 050) &amp; pemeriksaan barang masuk dilakukan oleh petugas Security di Lantai 11.
                 </div>
               </SectionCard>
             </>
@@ -1001,62 +988,49 @@ const GuestForm = () => {
               </div>
 
               <SectionCard title="Identitas & Foto Diri Tamu">
+                <PillField label="Jenis Identitas yang Dititipkan ke Security" required>
+                  <select
+                    style={pillControlStyle}
+                    onFocus={handleFocusStyle}
+                    onBlur={handleBlurStyle}
+                    value={formData.identity_type}
+                    onChange={(e) => handleChange('identity_type', e.target.value)}
+                    required
+                  >
+                    <option value="KTP">KTP (Kartu Tanda Penduduk)</option>
+                    <option value="SIM">SIM (Surat Izin Mengemudi)</option>
+                    <option value="ID Card">ID Card Pegawai / Mitra</option>
+                    <option value="Passport">Passport</option>
+                    <option value="Lainnya">Lainnya</option>
+                  </select>
+                </PillField>
+
+                <CameraCapture
+                  label="Foto Diri / Wajah Tamu (Opsional)"
+                  required={false}
+                  value={formData.guest_photo}
+                  onChange={(photo) => handleChange('guest_photo', photo)}
+                  placeholderText="Ambil foto wajah tamu atau upload foto (opsional, boleh dikosongkan)"
+                />
+
                 <div
                   style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 340px), 1fr))',
-                    gap: 20,
-                    alignItems: 'start',
+                    background: '#f0fdf4',
+                    border: '1px solid #bbf7d0',
+                    borderRadius: 16,
+                    padding: '12px 14px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 10,
+                    fontSize: '0.78rem',
+                    color: '#166534',
+                    lineHeight: 1.45,
                   }}
                 >
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-                    <PillField label="Jenis Identitas yang Dititipkan ke Security" required>
-                      <select
-                        style={pillControlStyle}
-                        onFocus={handleFocusStyle}
-                        onBlur={handleBlurStyle}
-                        value={formData.identity_type}
-                        onChange={(e) => handleChange('identity_type', e.target.value)}
-                        required
-                      >
-                        <option value="KTP">KTP (Kartu Tanda Penduduk)</option>
-                        <option value="SIM">SIM (Surat Izin Mengemudi)</option>
-                        <option value="ID Card">ID Card Pegawai / Mitra</option>
-                        <option value="Passport">Passport</option>
-                        <option value="Lainnya">Lainnya</option>
-                      </select>
-                    </PillField>
-
-                    <div
-                      style={{
-                        background: '#f0fdf4',
-                        border: '1px solid #bbf7d0',
-                        borderRadius: 16,
-                        padding: '12px 14px',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 10,
-                        fontSize: '0.78rem',
-                        color: '#166534',
-                        lineHeight: 1.45,
-                      }}
-                    >
-                      <CreditCard size={18} color="#047857" style={{ flexShrink: 0 }} />
-                      <span>
-                        Nomor kartu akses (001 - 050) &amp; penentuan lantai tujuan diverifikasi oleh petugas Security di Lantai 11.
-                      </span>
-                    </div>
-                  </div>
-
-                  <div>
-                    <CameraCapture
-                      label="Foto Diri / Wajah Tamu (Opsional)"
-                      required={false}
-                      value={formData.guest_photo}
-                      onChange={(photo) => handleChange('guest_photo', photo)}
-                      placeholderText="Ambil foto wajah tamu atau upload foto (opsional, boleh dikosongkan)"
-                    />
-                  </div>
+                  <CreditCard size={18} color="#047857" style={{ flexShrink: 0 }} />
+                  <span>
+                    Nomor kartu akses (001 - 050) &amp; penentuan lantai tujuan diverifikasi oleh petugas Security di Lantai 11.
+                  </span>
                 </div>
               </SectionCard>
             </>
