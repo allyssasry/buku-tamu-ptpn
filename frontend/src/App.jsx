@@ -36,7 +36,7 @@ class ErrorBoundary extends React.Component {
   render() {
     if (this.state.hasError) {
       return (
-        <div style={{ padding: 40, fontFamily: 'sans-serif', background: '#fef2f2', minHeight: '100vh', color: '#991b1b' }}>
+        <div style={{ padding: 40, fontFamily: 'var(--font-main)', background: '#fef2f2', minHeight: '100vh', color: '#991b1b' }}>
           <h2 style={{ fontSize: '1.25rem', fontWeight: 700, marginBottom: 12 }}>Terjadi Kesalahan di Frontend</h2>
           <pre style={{ background: '#fff', padding: 16, borderRadius: 8, border: '1px solid #fecaca', whiteSpace: 'pre-wrap', fontSize: '0.875rem' }}>
             {this.state.error?.toString()}
@@ -57,7 +57,7 @@ const RootRedirect = () => {
   const { user, loading } = useAuth();
   if (loading) {
     return (
-      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#f8fafc', color: '#64748b', fontFamily: 'sans-serif' }}>
+      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#f8fafc', color: '#64748b', fontFamily: 'var(--font-main)' }}>
         <div style={{ textAlign: 'center' }}>
           <div style={{ width: 36, height: 36, border: '3px solid #cbd5e1', borderTopColor: '#047857', borderRadius: '50%', animation: 'spin 0.8s linear infinite', margin: '0 auto 12px' }}></div>
           <p style={{ fontSize: '0.875rem', fontWeight: 500 }}>Memuat sistem buku tamu...</p>

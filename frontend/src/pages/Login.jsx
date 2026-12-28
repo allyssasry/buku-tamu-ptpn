@@ -51,8 +51,8 @@ const Login = () => {
     borderRadius: 9999,
     background: '#f1f5f9',
     border: '1.5px solid #e2e8f0',
-    padding: '11px 16px 11px 42px',
-    fontSize: '0.875rem',
+    padding: '10px 16px 10px 42px',
+    fontSize: '0.84rem',
     fontWeight: 500,
     color: '#0f172a',
     outline: 'none',
@@ -97,10 +97,10 @@ const Login = () => {
           }}>
             <Shield size={26} />
           </div>
-          <h1 style={{ fontSize: '1.5rem', fontWeight: 700, color: '#0f172a', letterSpacing: '-0.02em' }}>
+          <h1 style={{ fontSize: '1.35rem', fontWeight: 700, color: '#0f172a', letterSpacing: '-0.015em' }}>
             Buku Tamu Gedung Holding
           </h1>
-          <p style={{ fontSize: '0.8125rem', color: '#64748b', marginTop: 4 }}>
+          <p style={{ fontSize: '0.78rem', color: '#64748b', marginTop: 4 }}>
             Sistem Informasi Kunjungan & Keamanan Gedung
           </p>
         </div>
@@ -113,7 +113,7 @@ const Login = () => {
           padding: '28px 26px',
           boxShadow: '0 4px 16px rgba(15, 23, 42, 0.04)',
         }}>
-          <h2 style={{ fontSize: '1.0625rem', fontWeight: 700, marginBottom: 20, color: '#0f172a' }}>
+          <h2 style={{ fontSize: '1rem', fontWeight: 600, marginBottom: 20, color: '#0f172a' }}>
             Masuk ke Portal Monitoring
           </h2>
 
@@ -155,7 +155,7 @@ const Login = () => {
 
           <form onSubmit={handleLogin}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 16 }}>
-              <label style={{ fontSize: '0.8125rem', fontWeight: 600, color: '#0f172a', paddingLeft: 4 }}>
+              <label style={{ fontSize: '0.78rem', fontWeight: 600, color: '#0f172a', paddingLeft: 4 }}>
                 Email Akun
               </label>
               <div style={{ position: 'relative' }}>
@@ -174,7 +174,7 @@ const Login = () => {
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 22 }}>
-              <label style={{ fontSize: '0.8125rem', fontWeight: 600, color: '#0f172a', paddingLeft: 4 }}>
+              <label style={{ fontSize: '0.78rem', fontWeight: 600, color: '#0f172a', paddingLeft: 4 }}>
                 Kata Sandi
               </label>
               <div style={{ position: 'relative' }}>
@@ -203,10 +203,10 @@ const Login = () => {
                 gap: 8,
                 border: 'none',
                 borderRadius: 9999,
-                padding: '13px 24px',
+                padding: '12px 24px',
                 background: '#047857',
                 color: '#ffffff',
-                fontSize: '0.9375rem',
+                fontSize: '0.875rem',
                 fontWeight: 600,
                 cursor: loading ? 'wait' : 'pointer',
                 boxShadow: '0 4px 14px rgba(4, 120, 87, 0.22)',

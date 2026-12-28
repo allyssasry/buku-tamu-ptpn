@@ -26,8 +26,8 @@ const pillControlStyle = {
   borderRadius: 9999,
   background: '#f1f5f9',
   border: '1.5px solid #e2e8f0',
-  padding: '11px 16px',
-  fontSize: '0.875rem',
+  padding: '10px 16px',
+  fontSize: '0.84rem',
   fontWeight: 500,
   color: '#0f172a',
   outline: 'none',
@@ -47,7 +47,7 @@ const PillField = ({ label, required = false, children }) => (
   <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
     <label
       style={{
-        fontSize: '0.8125rem',
+        fontSize: '0.78rem',
         fontWeight: 600,
         color: '#0f172a',
         paddingLeft: 4,
@@ -70,14 +70,14 @@ const SectionCard = ({ title, children, style = {} }) => (
       padding: '22px 24px',
       display: 'flex',
       flexDirection: 'column',
-      gap: 16,
+      gap: 15,
       ...style,
     }}
   >
     <h2
       style={{
-        fontSize: '1.0625rem',
-        fontWeight: 700,
+        fontSize: '1rem',
+        fontWeight: 600,
         color: '#0f172a',
         margin: 0,
         letterSpacing: '-0.01em',
@@ -405,10 +405,10 @@ const GuestForm = () => {
               <Shield size={22} />
             </div>
             <div>
-              <h1 style={{ fontSize: '1.35rem', fontWeight: 700, color: '#0f172a', margin: 0, letterSpacing: '-0.02em' }}>
+              <h1 style={{ fontSize: '1.25rem', fontWeight: 700, color: '#0f172a', margin: 0, letterSpacing: '-0.015em' }}>
                 Buku Tamu Gedung Holding
               </h1>
-              <p style={{ fontSize: '0.8125rem', color: '#64748b', margin: '2px 0 0 0' }}>
+              <p style={{ fontSize: '0.78rem', color: '#64748b', margin: '2px 0 0 0' }}>
                 Registrasi Tamu Umum, Anak Magang, dan Vendor / Kontraktor
               </p>
             </div>
@@ -470,8 +470,8 @@ const GuestForm = () => {
                       borderRadius: 9999,
                       padding: '8px 10px',
                       cursor: 'pointer',
-                      fontSize: '0.8125rem',
-                      fontWeight: isActive ? 700 : 500,
+                      fontSize: '0.78rem',
+                      fontWeight: isActive ? 600 : 500,
                       color: isActive ? '#047857' : '#475569',
                       transition: 'color 0.2s ease',
                       whiteSpace: 'nowrap',
@@ -1045,8 +1045,8 @@ const GuestForm = () => {
                 style={{ width: 18, height: 18, marginTop: 2, accentColor: '#047857', cursor: 'pointer', flexShrink: 0 }}
                 required
               />
-              <span>
-                <strong style={{ color: '#0f172a' }}>Persetujuan Data Kunjungan:</strong> Saya menyetujui penggunaan data kunjungan ini untuk keperluan administrasi dan keamanan di lingkungan gedung holding.
+              <span style={{ fontSize: '0.78rem' }}>
+                <strong style={{ color: '#0f172a', fontWeight: 600 }}>Persetujuan Data Kunjungan:</strong> Saya menyetujui penggunaan data kunjungan ini untuk keperluan administrasi dan keamanan di lingkungan gedung holding.
               </span>
             </label>
 
@@ -1060,10 +1060,10 @@ const GuestForm = () => {
                 gap: 8,
                 border: 'none',
                 borderRadius: 9999,
-                padding: '13px 28px',
+                padding: '12px 26px',
                 background: '#047857',
                 color: '#ffffff',
-                fontSize: '0.9375rem',
+                fontSize: '0.875rem',
                 fontWeight: 600,
                 cursor: loading ? 'wait' : 'pointer',
                 boxShadow: '0 4px 14px rgba(4, 120, 87, 0.22)',
