@@ -15,6 +15,7 @@ class SecurityCheckItem extends Model
         'location_name',
         'sort_order',
         'is_checked',
+        'condition_status',
         'description',
         'checked_at',
     ];

@@ -98,9 +98,14 @@ class SecurityChecklistController extends Controller
                     $table->string('location_name');
                     $table->unsignedInteger('sort_order')->default(0);
                     $table->boolean('is_checked')->default(false);
+                    $table->string('condition_status', 40)->nullable();
                     $table->text('description')->nullable();
                     $table->timestamp('checked_at')->nullable();
                     $table->timestamps();
+                });
+            } elseif (!Schema::hasColumn('security_check_items', 'condition_status')) {
+                Schema::table('security_check_items', function ($table) {
+                    $table->string('condition_status', 40)->nullable()->after('is_checked');
                 });
             }
 
@@ -188,6 +193,7 @@ class SecurityChecklistController extends Controller
                     'location_name' => $item->location_name,
                     'sort_order' => (int) $item->sort_order,
                     'is_checked' => (bool) $item->is_checked,
+                    'condition_status' => $item->condition_status ?: null,
                     'description' => $item->description ?? '',
                     'checked_at' => $item->checked_at,
                     'photos' => $item->photos->map(function (SecurityCheckPhoto $p) use ($baseUrl) {
@@ -456,6 +462,7 @@ class SecurityChecklistController extends Controller
                     'location_name' => $entry['location_name'],
                     'sort_order' => $idx + 1,
                     'is_checked' => false,
+                    'condition_status' => null,
                     'description' => null,
                     'checked_at' => null,
                 ]);
@@ -518,6 +525,7 @@ class SecurityChecklistController extends Controller
 
         $validated = $request->validate([
             'is_checked' => 'sometimes|boolean',
+            'condition_status' => 'nullable|string|in:Aman,Perlu Perhatian,Insiden',
             'description' => 'nullable|string',
         ]);
 
@@ -526,6 +534,11 @@ class SecurityChecklistController extends Controller
             $checked = (bool) $validated['is_checked'];
             $updateData['is_checked'] = $checked;
             $updateData['checked_at'] = $checked ? Carbon::now() : null;
+        }
+        if (array_key_exists('condition_status', $validated)) {
+            $updateData['condition_status'] = !empty($validated['condition_status'])
+                ? $validated['condition_status']
+                : null;
         }
         if (array_key_exists('description', $validated)) {
             $updateData['description'] = $validated['description'];
@@ -556,6 +569,7 @@ class SecurityChecklistController extends Controller
                 'location_name' => $item->location_name,
                 'sort_order' => (int) $item->sort_order,
                 'is_checked' => (bool) $item->is_checked,
+                'condition_status' => $item->condition_status ?: null,
                 'description' => $item->description ?? '',
                 'checked_at' => $item->checked_at,
                 'photos' => $item->photos->map(function (SecurityCheckPhoto $p) use ($baseUrl) {

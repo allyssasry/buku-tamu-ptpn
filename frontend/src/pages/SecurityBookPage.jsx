@@ -34,6 +34,42 @@ import {
 
 const ACTIVE_SESSION_STORAGE_KEY = 'active_security_checklist_id';
 
+const CONDITION_OPTIONS = [
+  {
+    value: 'Aman',
+    label: 'Aman',
+    idleBg: '#f8fafc',
+    idleBorder: '#e2e8f0',
+    activeBg: '#ecfdf5',
+    activeBorder: '#047857',
+    badgeBg: '#dcfce7',
+    color: '#047857',
+  },
+  {
+    value: 'Perlu Perhatian',
+    label: 'Perlu Perhatian',
+    idleBg: '#f8fafc',
+    idleBorder: '#e2e8f0',
+    activeBg: '#fffbeb',
+    activeBorder: '#d97706',
+    badgeBg: '#fef3c7',
+    color: '#b45309',
+  },
+  {
+    value: 'Insiden',
+    label: 'Insiden',
+    idleBg: '#f8fafc',
+    idleBorder: '#e2e8f0',
+    activeBg: '#fef2f2',
+    activeBorder: '#dc2626',
+    badgeBg: '#fee2e2',
+    color: '#b91c1c',
+  },
+];
+
+const getConditionMeta = (condition) =>
+  CONDITION_OPTIONS.find((opt) => opt.value === condition) || null;
+
 const formatAutoDateTime = (dateValue) => {
   const dt = dateValue instanceof Date ? dateValue : new Date(dateValue);
   if (Number.isNaN(dt.getTime())) return '-';
@@ -482,6 +518,39 @@ const SecurityBookPage = () => {
       console.error('Gagal memperbarui status checkbox:', err);
       setActiveSession((prev) => (prev ? { ...prev, items: prevItems } : prev));
       alert(err.response?.data?.message || 'Gagal memperbarui status pemeriksaan lokasi.');
+    }
+  };
+
+  // Select condition status (Aman / Perlu Perhatian / Insiden) for a location item
+  const handleSelectItemCondition = async (item, conditionValue) => {
+    if (!activeSession || activeSession.status === 'Selesai') return;
+
+    const nextCondition = item.condition_status === conditionValue ? null : conditionValue;
+    const prevItems = activeSession.items || [];
+    const optimisticItems = prevItems.map((it) =>
+      it.id === item.id ? { ...it, condition_status: nextCondition } : it
+    );
+
+    setActiveSession((prev) => ({
+      ...prev,
+      items: optimisticItems,
+    }));
+
+    try {
+      const res = await api.put(`/security-checklists/items/${item.id}`, {
+        condition_status: nextCondition,
+      });
+      setActiveSession((prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          items: prev.items.map((it) => (it.id === item.id ? res.data.item : it)),
+        };
+      });
+    } catch (err) {
+      console.error('Gagal memperbarui kondisi lokasi:', err);
+      setActiveSession((prev) => (prev ? { ...prev, items: prevItems } : prev));
+      alert(err.response?.data?.message || 'Gagal menyimpan kondisi lokasi.');
     }
   };
 
@@ -1685,6 +1754,26 @@ const SecurityBookPage = () => {
                                     {item.is_checked ? 'Sudah Diperiksa' : 'Belum Diperiksa'}
                                   </span>
 
+                                  {(() => {
+                                    const condMeta = getConditionMeta(item.condition_status);
+                                    if (!condMeta) return null;
+                                    return (
+                                      <span
+                                        style={{
+                                          fontSize: '0.6875rem',
+                                          fontWeight: 700,
+                                          padding: '1px 8px',
+                                          borderRadius: 4,
+                                          background: condMeta.badgeBg,
+                                          color: condMeta.color,
+                                          border: `1px solid ${condMeta.activeBorder}`,
+                                        }}
+                                      >
+                                        {condMeta.label}
+                                      </span>
+                                    );
+                                  })()}
+
                                   {hasDesc && (
                                     <span style={{ fontSize: '0.6875rem', color: '#475569', display: 'inline-flex', alignItems: 'center', gap: 3 }}>
                                       <FileText size={12} />
@@ -1766,6 +1855,54 @@ const SecurityBookPage = () => {
                                     })}
                                   </span>
                                 )}
+                              </div>
+
+                              {/* A2. Checklist Status Kondisi (Aman / Perlu Perhatian / Insiden) */}
+                              <div>
+                                <label className="form-label" style={{ display: 'block', marginBottom: 8 }}>
+                                  Status Kondisi ({item.location_name})
+                                </label>
+                                <div
+                                  style={{
+                                    display: 'grid',
+                                    gridTemplateColumns: 'repeat(auto-fit, minmax(145px, 1fr))',
+                                    gap: 8,
+                                  }}
+                                >
+                                  {CONDITION_OPTIONS.map((opt) => {
+                                    const selected = item.condition_status === opt.value;
+                                    return (
+                                      <button
+                                        key={opt.value}
+                                        type="button"
+                                        disabled={isLocked}
+                                        onClick={() => handleSelectItemCondition(item, opt.value)}
+                                        style={{
+                                          display: 'flex',
+                                          alignItems: 'center',
+                                          gap: 8,
+                                          padding: '9px 12px',
+                                          borderRadius: 8,
+                                          border: `1.5px solid ${selected ? opt.activeBorder : opt.idleBorder}`,
+                                          background: selected ? opt.activeBg : opt.idleBg,
+                                          color: selected ? opt.color : '#475569',
+                                          fontWeight: selected ? 700 : 500,
+                                          fontSize: '0.8125rem',
+                                          cursor: isLocked ? 'default' : 'pointer',
+                                          transition: 'all 0.15s ease',
+                                          textAlign: 'left',
+                                        }}
+                                      >
+                                        {selected ? (
+                                          <CheckSquare size={17} style={{ color: opt.color, flexShrink: 0 }} />
+                                        ) : (
+                                          <Square size={17} style={{ color: '#94a3b8', flexShrink: 0 }} />
+                                        )}
+                                        <span>{opt.label}</span>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
                               </div>
 
                               {/* B. Uraian */}
@@ -2078,18 +2215,39 @@ const SecurityBookPage = () => {
                               {idx + 1}. {it.location_name}
                             </span>
                           </div>
-                          <span
-                            style={{
-                              fontSize: '0.75rem',
-                              fontWeight: 600,
-                              padding: '2px 8px',
-                              borderRadius: 4,
-                              background: it.is_checked ? '#dcfce7' : '#f1f5f9',
-                              color: it.is_checked ? '#166534' : '#475569',
-                            }}
-                          >
-                            {it.is_checked ? 'Sudah Diperiksa' : 'Belum Diperiksa'}
-                          </span>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                            {(() => {
+                              const condMeta = getConditionMeta(it.condition_status);
+                              if (!condMeta) return null;
+                              return (
+                                <span
+                                  style={{
+                                    fontSize: '0.75rem',
+                                    fontWeight: 700,
+                                    padding: '2px 8px',
+                                    borderRadius: 4,
+                                    background: condMeta.badgeBg,
+                                    color: condMeta.color,
+                                    border: `1px solid ${condMeta.activeBorder}`,
+                                  }}
+                                >
+                                  {condMeta.label}
+                                </span>
+                              );
+                            })()}
+                            <span
+                              style={{
+                                fontSize: '0.75rem',
+                                fontWeight: 600,
+                                padding: '2px 8px',
+                                borderRadius: 4,
+                                background: it.is_checked ? '#dcfce7' : '#f1f5f9',
+                                color: it.is_checked ? '#166534' : '#475569',
+                              }}
+                            >
+                              {it.is_checked ? 'Sudah Diperiksa' : 'Belum Diperiksa'}
+                            </span>
+                          </div>
                         </div>
 
                         <div
