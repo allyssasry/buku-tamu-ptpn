@@ -367,7 +367,10 @@ const GuestForm = () => {
   return (
     <div
       style={{
-        minHeight: '100vh',
+        height: '100dvh',
+        overflowY: 'scroll',
+        overflowX: 'hidden',
+        scrollbarGutter: 'stable',
         backgroundColor: '#eef2f6',
         padding: 'clamp(18px, 3vw, 32px) 16px',
       }}
@@ -382,6 +385,7 @@ const GuestForm = () => {
             flexWrap: 'wrap',
             gap: 14,
             marginBottom: 20,
+            minHeight: 52,
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
@@ -410,7 +414,7 @@ const GuestForm = () => {
             </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', maxWidth: '100%' }}>
             {/* Sliding Pill Switcher */}
             <div
               role="tablist"
@@ -422,9 +426,9 @@ const GuestForm = () => {
                 background: '#e2e8f0',
                 borderRadius: 9999,
                 padding: 4,
-                width: '100%',
-                minWidth: 'min(100%, 340px)',
-                maxWidth: 380,
+                width: 360,
+                maxWidth: '100%',
+                flexShrink: 0,
                 boxSizing: 'border-box',
               }}
             >
