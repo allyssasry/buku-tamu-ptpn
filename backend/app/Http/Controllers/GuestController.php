@@ -289,7 +289,7 @@ class GuestController extends Controller
             'name' => 'required|string|max:255',
             'institution' => $isMagang ? 'nullable|string|max:255' : 'required|string|max:255',
             'purpose' => $isMagang ? 'nullable|string' : 'required|string',
-            'meeting_with' => $isMagang ? 'nullable|string|max:255' : 'required|string|max:255',
+            'meeting_with' => ($isMagang || $isVendor) ? 'nullable|string|max:255' : 'required|string|max:255',
             'destination_division' => 'required|string|max:255',
             'destination_floor' => 'nullable|string|max:255',
             'identity_type' => $isMagang ? 'nullable|string' : 'required|string|in:KTP,SIM,ID Card,ID Pegawai,Passport,Lainnya',

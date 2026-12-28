@@ -230,8 +230,8 @@ const GuestForm = () => {
         isMagang
           ? 'Nama lengkap siswa/mahasiswa wajib diisi.'
           : isVendor
-          ? 'Nama lengkap teknisi / petugas vendor wajib diisi.'
-          : 'Nama lengkap wajib diisi.'
+            ? 'Nama lengkap teknisi / petugas vendor wajib diisi.'
+            : 'Nama lengkap wajib diisi.'
       );
     }
 
@@ -246,7 +246,6 @@ const GuestForm = () => {
       if (!formData.institution.trim()) return setError('Nama vendor / perusahaan wajib diisi.');
       if (!formData.phone.trim()) return setError('Nomor HP / WhatsApp teknisi/vendor wajib diisi.');
       if (!/^\d+$/.test(formData.phone.trim())) return setError('Nomor HP / WhatsApp hanya boleh berisi angka.');
-      if (!formData.meeting_with.trim()) return setError('Bertemu dengan (PIC / Pengawas Lapangan) wajib diisi.');
       if (!formData.destination_division.trim()) return setError('Direksi / Divisi / Unit tujuan wajib dipilih.');
       if (!formData.purpose.trim()) return setError('Uraian pekerjaan teknis wajib diisi.');
       if (!formData.work_order_number.trim()) return setError('Nomor Surat Rekomendasi / Izin Kerja / Surat Tugas wajib diisi.');
@@ -274,6 +273,15 @@ const GuestForm = () => {
         meeting_with: formData.meeting_with.trim() || `Pembimbing ${formData.destination_division}`,
         destination_floor: 'Lantai Penempatan',
         identity_type: 'ID Card',
+        identity_number: null,
+        card_number: null,
+      };
+    } else if (isVendor) {
+      payload = {
+        ...formData,
+        notes: null,
+        meeting_with: '-',
+        destination_floor: '-',
         identity_number: null,
         card_number: null,
       };
@@ -666,19 +674,6 @@ const GuestForm = () => {
                 </SectionCard>
 
                 <SectionCard title="Informasi Pekerjaan & Surat Izin Kerja">
-                  <PillField label="Bertemu Dengan (PIC / Pengawas Lapangan)" required>
-                    <input
-                      type="text"
-                      style={pillControlStyle}
-                      onFocus={handleFocusStyle}
-                      onBlur={handleBlurStyle}
-                      placeholder="Nama staff atau penanggung jawab"
-                      value={formData.meeting_with}
-                      onChange={(e) => handleChange('meeting_with', e.target.value)}
-                      required
-                    />
-                  </PillField>
-
                   <PillField label="Direksi / Divisi / Unit Tujuan" required>
                     <select
                       style={pillControlStyle}
