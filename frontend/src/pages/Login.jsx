@@ -46,33 +46,58 @@ const Login = () => {
     setError('');
   };
 
+  const pillInputStyle = {
+    width: '100%',
+    borderRadius: 9999,
+    background: '#f1f5f9',
+    border: '1.5px solid #e2e8f0',
+    padding: '11px 16px 11px 42px',
+    fontSize: '0.875rem',
+    fontWeight: 500,
+    color: '#0f172a',
+    outline: 'none',
+    transition: 'background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease',
+  };
+
+  const handleFocusStyle = (e) => {
+    e.target.style.background = '#ffffff';
+    e.target.style.borderColor = '#047857';
+    e.target.style.boxShadow = '0 0 0 3px rgba(4, 120, 87, 0.1)';
+  };
+
+  const handleBlurStyle = (e) => {
+    e.target.style.background = '#f1f5f9';
+    e.target.style.borderColor = '#e2e8f0';
+    e.target.style.boxShadow = 'none';
+  };
+
   return (
     <div style={{
       minHeight: '100vh',
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'center',
-      padding: '24px',
-      backgroundColor: '#f8fafc',
+      padding: '24px 16px',
+      backgroundColor: '#eef2f6',
     }}>
       <div style={{ width: '100%', maxWidth: 440 }}>
         {/* Branding header */}
-        <div style={{ textAlign: 'center', marginBottom: 28 }}>
+        <div style={{ textAlign: 'center', marginBottom: 24 }}>
           <div style={{
-            width: 52,
-            height: 52,
-            borderRadius: 12,
+            width: 50,
+            height: 50,
+            borderRadius: 14,
             backgroundColor: '#047857',
             display: 'inline-flex',
             alignItems: 'center',
             justifyContent: 'center',
             color: '#ffffff',
-            boxShadow: '0 2px 4px rgba(0,0,0,0.08)',
+            boxShadow: '0 2px 6px rgba(4, 120, 87, 0.2)',
             marginBottom: 14,
           }}>
-            <Shield size={28} />
+            <Shield size={26} />
           </div>
-          <h1 style={{ fontSize: '1.5rem', fontWeight: 700, color: '#0f172a', letterSpacing: '-0.01em' }}>
+          <h1 style={{ fontSize: '1.5rem', fontWeight: 700, color: '#0f172a', letterSpacing: '-0.02em' }}>
             Buku Tamu Gedung Holding
           </h1>
           <p style={{ fontSize: '0.8125rem', color: '#64748b', marginTop: 4 }}>
@@ -81,8 +106,14 @@ const Login = () => {
         </div>
 
         {/* Login Box */}
-        <div className="glass-card" style={{ padding: '36px 32px', boxShadow: '0 10px 25px -5px rgba(0,0,0,0.06), 0 8px 10px -6px rgba(0,0,0,0.04)' }}>
-          <h2 style={{ fontSize: '1.125rem', fontWeight: 600, marginBottom: 20, color: '#0f172a' }}>
+        <div style={{
+          background: '#ffffff',
+          borderRadius: 20,
+          border: '1px solid #e2e8f0',
+          padding: '28px 26px',
+          boxShadow: '0 4px 16px rgba(15, 23, 42, 0.04)',
+        }}>
+          <h2 style={{ fontSize: '1.0625rem', fontWeight: 700, marginBottom: 20, color: '#0f172a' }}>
             Masuk ke Portal Monitoring
           </h2>
 
@@ -94,7 +125,7 @@ const Login = () => {
               padding: '12px 14px',
               background: '#fffbeb',
               border: '1px solid #fde68a',
-              borderRadius: 'var(--radius-md)',
+              borderRadius: 14,
               color: '#b45309',
               fontSize: '0.8125rem',
               marginBottom: 18,
@@ -112,7 +143,7 @@ const Login = () => {
               padding: '12px 14px',
               background: '#fef2f2',
               border: '1px solid #fecaca',
-              borderRadius: 'var(--radius-md)',
+              borderRadius: 14,
               color: '#b91c1c',
               fontSize: '0.8125rem',
               marginBottom: 20,
@@ -123,14 +154,17 @@ const Login = () => {
           )}
 
           <form onSubmit={handleLogin}>
-            <div className="form-group">
-              <label className="form-label">Email Akun</label>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 16 }}>
+              <label style={{ fontSize: '0.8125rem', fontWeight: 600, color: '#0f172a', paddingLeft: 4 }}>
+                Email Akun
+              </label>
               <div style={{ position: 'relative' }}>
-                <Mail size={16} style={{ position: 'absolute', left: 14, top: 13, color: '#94a3b8' }} />
+                <Mail size={16} style={{ position: 'absolute', left: 16, top: '50%', transform: 'translateY(-50%)', color: '#64748b', pointerEvents: 'none' }} />
                 <input
                   type="email"
-                  className="form-input"
-                  style={{ paddingLeft: 40 }}
+                  style={pillInputStyle}
+                  onFocus={handleFocusStyle}
+                  onBlur={handleBlurStyle}
                   placeholder="adminptpn@gmail.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -139,14 +173,17 @@ const Login = () => {
               </div>
             </div>
 
-            <div className="form-group" style={{ marginBottom: 24 }}>
-              <label className="form-label">Kata Sandi</label>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 22 }}>
+              <label style={{ fontSize: '0.8125rem', fontWeight: 600, color: '#0f172a', paddingLeft: 4 }}>
+                Kata Sandi
+              </label>
               <div style={{ position: 'relative' }}>
-                <Lock size={16} style={{ position: 'absolute', left: 14, top: 13, color: '#94a3b8' }} />
+                <Lock size={16} style={{ position: 'absolute', left: 16, top: '50%', transform: 'translateY(-50%)', color: '#64748b', pointerEvents: 'none' }} />
                 <input
                   type="password"
-                  className="form-input"
-                  style={{ paddingLeft: 40 }}
+                  style={pillInputStyle}
+                  onFocus={handleFocusStyle}
+                  onBlur={handleBlurStyle}
                   placeholder="••••••••"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -157,8 +194,23 @@ const Login = () => {
 
             <button
               type="submit"
-              className="btn btn-primary btn-lg"
-              style={{ width: '100%', marginBottom: 16 }}
+              style={{
+                width: '100%',
+                marginBottom: 16,
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 8,
+                border: 'none',
+                borderRadius: 9999,
+                padding: '13px 24px',
+                background: '#047857',
+                color: '#ffffff',
+                fontSize: '0.9375rem',
+                fontWeight: 600,
+                cursor: loading ? 'wait' : 'pointer',
+                boxShadow: '0 4px 14px rgba(4, 120, 87, 0.22)',
+              }}
               disabled={loading}
             >
               <span>{loading ? 'Memverifikasi...' : 'Masuk Sekarang'}</span>
@@ -167,7 +219,7 @@ const Login = () => {
           </form>
 
           {/* Quick Demo Role Switcher */}
-          <div style={{ borderTop: '1px solid #e2e8f0', paddingTop: 20, marginTop: 10 }}>
+          <div style={{ borderTop: '1px solid #e2e8f0', paddingTop: 18, marginTop: 8 }}>
             <div style={{ fontSize: '0.75rem', color: '#64748b', marginBottom: 10, textAlign: 'center', fontWeight: 600 }}>
               AKSES CEPAT DEMO ROLE:
             </div>
@@ -176,7 +228,7 @@ const Login = () => {
                 type="button"
                 className="btn btn-secondary btn-sm"
                 onClick={() => setDemoCredentials('adminptpn@gmail.com', 'adminptpn')}
-                style={{ fontSize: '0.8rem', padding: '8px 12px' }}
+                style={{ fontSize: '0.8rem', padding: '9px 14px', borderRadius: 9999 }}
               >
                 Super Admin
               </button>
@@ -184,7 +236,7 @@ const Login = () => {
                 type="button"
                 className="btn btn-secondary btn-sm"
                 onClick={() => setDemoCredentials('securityptpn@gmail.com', 'securityptpn')}
-                style={{ fontSize: '0.8rem', padding: '8px 12px' }}
+                style={{ fontSize: '0.8rem', padding: '9px 14px', borderRadius: 9999 }}
               >
                 Security Officer
               </button>
@@ -194,14 +246,14 @@ const Login = () => {
 
         {/* Public Kiosk Form Shortcut */}
         {(import.meta.env.VITE_GUEST_URL || (import.meta.env.VITE_APP_MODE || 'all') === 'all') && (
-          <div style={{ textAlign: 'center', marginTop: 24 }}>
+          <div style={{ textAlign: 'center', marginTop: 20 }}>
             {import.meta.env.VITE_GUEST_URL ? (
               <a
                 href={import.meta.env.VITE_GUEST_URL}
                 target="_blank"
                 rel="noreferrer"
                 className="btn btn-outline"
-                style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '10px 20px', borderRadius: 'var(--radius-full)' }}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '10px 22px', borderRadius: 9999, background: '#ffffff' }}
               >
                 <QrCode size={16} />
                 <span>Kiosk Mandiri: Isi Buku Tamu di Lobby</span>
@@ -210,7 +262,7 @@ const Login = () => {
               <Link
                 to="/guest-form"
                 className="btn btn-outline"
-                style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '10px 20px', borderRadius: 'var(--radius-full)' }}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '10px 22px', borderRadius: 9999, background: '#ffffff' }}
               >
                 <QrCode size={16} />
                 <span>Kiosk Mandiri: Isi Buku Tamu di Lobby</span>
