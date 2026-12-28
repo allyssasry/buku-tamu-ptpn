@@ -134,6 +134,7 @@ const SecurityBookPage = () => {
   const [draftDescriptions, setDraftDescriptions] = useState({});
   const [savingItemId, setSavingItemId] = useState(null);
   const [savedNoticeId, setSavedNoticeId] = useState(null);
+  const [itemErrors, setItemErrors] = useState({});
   const [uploadingPhotoItemId, setUploadingPhotoItemId] = useState(null);
   const [completingSession, setCompletingSession] = useState(false);
 
@@ -526,6 +527,13 @@ const SecurityBookPage = () => {
     if (!activeSession || activeSession.status === 'Selesai') return;
 
     const nextCondition = item.condition_status === conditionValue ? null : conditionValue;
+    setItemErrors((prev) => {
+      if (!prev[item.id]) return prev;
+      const next = { ...prev };
+      delete next[item.id];
+      return next;
+    });
+
     const prevItems = activeSession.items || [];
     const optimisticItems = prevItems.map((it) =>
       it.id === item.id ? { ...it, condition_status: nextCondition } : it
@@ -554,31 +562,45 @@ const SecurityBookPage = () => {
     }
   };
 
-  // Save description for a location item
-  const handleSaveDescription = async (item) => {
+  // Save description for a location item (auto-checks if condition & uraian are filled on explicit click)
+  const handleSaveDescription = async (item, { silentBlur = false } = {}) => {
     if (!activeSession || activeSession.status === 'Selesai') return false;
     const desc = draftDescriptions[item.id] ?? '';
-    if (desc === (item.description ?? '')) return true;
+    const trimmedDesc = desc.trim();
+    const shouldAutoCheck = !silentBlur && Boolean(item.condition_status && trimmedDesc);
+
+    if (silentBlur && desc === (item.description ?? '')) return true;
+    if (!silentBlur && desc === (item.description ?? '') && (!shouldAutoCheck || item.is_checked)) return true;
 
     setSavingItemId(item.id);
     try {
-      const res = await api.put(`/security-checklists/items/${item.id}`, {
-        description: desc,
-      });
+      const payload = { description: desc };
+      if (shouldAutoCheck) {
+        payload.condition_status = item.condition_status;
+        payload.is_checked = true;
+      }
+
+      const res = await api.put(`/security-checklists/items/${item.id}`, payload);
       setActiveSession((prev) => {
         if (!prev) return prev;
         return {
           ...prev,
+          checked_items: res.data.checked_items ?? prev.checked_items,
+          total_items: res.data.total_items ?? prev.total_items,
           items: prev.items.map((it) => (it.id === item.id ? res.data.item : it)),
         };
       });
-      setSavedNoticeId(item.id);
-      setTimeout(() => {
-        setSavedNoticeId((curr) => (curr === item.id ? null : curr));
-      }, 1800);
+      if (!silentBlur) {
+        setSavedNoticeId(item.id);
+        setTimeout(() => {
+          setSavedNoticeId((curr) => (curr === item.id ? null : curr));
+        }, 2000);
+      }
       return true;
     } catch (err) {
-      alert(err.response?.data?.message || 'Gagal menyimpan uraian lokasi.');
+      if (!silentBlur) {
+        alert(err.response?.data?.message || 'Gagal menyimpan uraian lokasi.');
+      }
       return false;
     } finally {
       setSavingItemId(null);
@@ -633,14 +655,68 @@ const SecurityBookPage = () => {
     }
   };
 
-  // Save current location and open next location
-  const handleSaveAndNext = async (item, index) => {
-    await handleSaveDescription(item);
-    const items = activeSession?.items || [];
-    if (index + 1 < items.length) {
-      setExpandedItemId(items[index + 1].id);
-    } else {
-      setExpandedItemId(null);
+  // Save current location (requires condition_status & uraian), auto-check location, and optionally open next location
+  const handleSaveLocationItem = async (item, index, { goNext = false } = {}) => {
+    if (!activeSession || activeSession.status === 'Selesai') return false;
+    const desc = String(draftDescriptions[item.id] ?? item.description ?? '');
+
+    if (!item.condition_status || !desc.trim()) {
+      setItemErrors((prev) => ({
+        ...prev,
+        [item.id]: !item.condition_status && !desc.trim()
+          ? 'Pilih Status Kondisi (Aman / Perlu Perhatian / Insiden) dan isi Uraian Pemeriksaan terlebih dahulu.'
+          : !item.condition_status
+          ? 'Pilih Status Kondisi (Aman / Perlu Perhatian / Insiden) terlebih dahulu.'
+          : 'Isi Uraian Pemeriksaan lokasi terlebih dahulu sebelum menyimpan.',
+      }));
+      return false;
+    }
+
+    setItemErrors((prev) => {
+      if (!prev[item.id]) return prev;
+      const next = { ...prev };
+      delete next[item.id];
+      return next;
+    });
+
+    setSavingItemId(item.id);
+    try {
+      const res = await api.put(`/security-checklists/items/${item.id}`, {
+        condition_status: item.condition_status,
+        description: desc,
+        is_checked: true,
+      });
+
+      const updatedItem = res.data.item;
+      setActiveSession((prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          checked_items: res.data.checked_items,
+          total_items: res.data.total_items,
+          items: prev.items.map((it) => (it.id === item.id ? updatedItem : it)),
+        };
+      });
+
+      setSavedNoticeId(item.id);
+      setTimeout(() => {
+        setSavedNoticeId((curr) => (curr === item.id ? null : curr));
+      }, 2000);
+
+      if (goNext) {
+        const items = activeSession?.items || [];
+        if (index + 1 < items.length) {
+          setExpandedItemId(items[index + 1].id);
+        } else {
+          setExpandedItemId(null);
+        }
+      }
+      return true;
+    } catch (err) {
+      alert(err.response?.data?.message || 'Gagal menyimpan hasil pemeriksaan lokasi.');
+      return false;
+    } finally {
+      setSavingItemId(null);
     }
   };
 
@@ -1913,7 +1989,7 @@ const SecurityBookPage = () => {
                                   </label>
                                   {savedNoticeId === item.id && (
                                     <span style={{ fontSize: '0.75rem', color: '#047857', fontWeight: 600 }}>
-                                      Uraian tersimpan
+                                      {item.is_checked ? 'Tersimpan & sudah tercentang' : 'Uraian tersimpan'}
                                     </span>
                                   )}
                                 </div>
@@ -1923,13 +1999,22 @@ const SecurityBookPage = () => {
                                   disabled={isLocked}
                                   placeholder={`Tuliskan kondisi aktual ${item.location_name} (contoh: Kondisi pintu tertutup / Area aman terkendali / APAR tersedia baik / Terdapat temuan...)`}
                                   value={draftDescriptions[item.id] ?? ''}
-                                  onChange={(e) =>
+                                  onChange={(e) => {
+                                    const val = e.target.value;
                                     setDraftDescriptions((prev) => ({
                                       ...prev,
-                                      [item.id]: e.target.value,
-                                    }))
-                                  }
-                                  onBlur={() => handleSaveDescription(item)}
+                                      [item.id]: val,
+                                    }));
+                                    if (val.trim()) {
+                                      setItemErrors((prev) => {
+                                        if (!prev[item.id]) return prev;
+                                        const next = { ...prev };
+                                        delete next[item.id];
+                                        return next;
+                                      });
+                                    }
+                                  }}
+                                  onBlur={() => handleSaveDescription(item, { silentBlur: true })}
                                 />
                                 {!isLocked && (
                                   <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 6 }}>
@@ -2038,19 +2123,59 @@ const SecurityBookPage = () => {
                               </div>
 
                               {!isLocked && (
-                                <div style={{ display: 'flex', justifyContent: 'flex-end', borderTop: '1px solid #f1f5f9', paddingTop: 10 }}>
-                                  <button
-                                    type="button"
-                                    onClick={() => handleSaveAndNext(item, idx)}
-                                    className="btn btn-primary btn-sm"
-                                  >
-                                    <span>
-                                      {idx + 1 < (activeSession.items?.length || 0)
-                                        ? 'Simpan & Lanjut Lokasi Berikutnya'
-                                        : 'Simpan & Tutup Detail'}
-                                    </span>
-                                    <ArrowRight size={14} />
-                                  </button>
+                                <div style={{ borderTop: '1px solid #f1f5f9', paddingTop: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                                  {itemErrors[item.id] && (
+                                    <div
+                                      style={{
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        gap: 8,
+                                        padding: '8px 12px',
+                                        borderRadius: 8,
+                                        background: '#fef2f2',
+                                        border: '1px solid #fecaca',
+                                        color: '#b91c1c',
+                                        fontSize: '0.78rem',
+                                        fontWeight: 500,
+                                      }}
+                                    >
+                                      <AlertCircle size={15} style={{ flexShrink: 0 }} />
+                                      <span>{itemErrors[item.id]}</span>
+                                    </div>
+                                  )}
+
+                                  <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleSaveLocationItem(item, idx, { goNext: false })}
+                                      disabled={savingItemId === item.id}
+                                      className="btn btn-secondary btn-sm"
+                                      style={{
+                                        borderColor: item.condition_status && (draftDescriptions[item.id] ?? item.description ?? '').trim() ? '#047857' : undefined,
+                                        color: item.condition_status && (draftDescriptions[item.id] ?? item.description ?? '').trim() ? '#047857' : undefined,
+                                      }}
+                                    >
+                                      <CheckCircle2 size={14} />
+                                      <span>{savingItemId === item.id ? 'Menyimpan...' : 'Simpan & Centang'}</span>
+                                    </button>
+
+                                    <button
+                                      type="button"
+                                      onClick={() => handleSaveLocationItem(item, idx, { goNext: true })}
+                                      disabled={savingItemId === item.id}
+                                      className="btn btn-primary btn-sm"
+                                      style={{
+                                        opacity: item.condition_status && (draftDescriptions[item.id] ?? item.description ?? '').trim() ? 1 : 0.72,
+                                      }}
+                                    >
+                                      <span>
+                                        {idx + 1 < (activeSession.items?.length || 0)
+                                          ? 'Simpan & Lanjut Lokasi Berikutnya'
+                                          : 'Simpan & Tutup Detail'}
+                                      </span>
+                                      <ArrowRight size={14} />
+                                    </button>
+                                  </div>
                                 </div>
                               )}
                             </div>
