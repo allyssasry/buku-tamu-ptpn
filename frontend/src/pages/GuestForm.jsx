@@ -4,6 +4,7 @@ import api from '../api/client';
 import { notifyLiveDataChange } from '../hooks/useAutoRefresh';
 import CameraCapture from '../components/CameraCapture';
 import VendorItemsSelect from '../components/VendorItemsSelect';
+import SearchableSelect from '../components/SearchableSelect';
 import { dataUriToBlobInfo } from '../utils/documentHelper';
 import {
   Shield,
@@ -550,21 +551,12 @@ const GuestForm = () => {
                 </PillField>
 
                 <PillField label="Divisi / Unit Penempatan Magang" required>
-                  <select
-                    style={pillControlStyle}
-                    onFocus={handleFocusStyle}
-                    onBlur={handleBlurStyle}
+                  <SearchableSelect
+                    options={divisionOptions}
                     value={formData.destination_division}
-                    onChange={(e) => handleChange('destination_division', e.target.value)}
-                    required
-                  >
-                    <option value="">-- Pilih Divisi / Unit Penempatan --</option>
-                    {divisionOptions.map((div, i) => (
-                      <option key={i} value={div}>
-                        {div}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(val) => handleChange('destination_division', val)}
+                    placeholder="-- Pilih atau ketik Divisi / Unit Penempatan --"
+                  />
                 </PillField>
               </div>
 
@@ -675,21 +667,12 @@ const GuestForm = () => {
 
                 <SectionCard title="Informasi Pekerjaan & Surat Izin Kerja">
                   <PillField label="Direksi / Divisi / Unit Tujuan" required>
-                    <select
-                      style={pillControlStyle}
-                      onFocus={handleFocusStyle}
-                      onBlur={handleBlurStyle}
+                    <SearchableSelect
+                      options={divisionOptions}
                       value={formData.destination_division}
-                      onChange={(e) => handleChange('destination_division', e.target.value)}
-                      required
-                    >
-                      <option value="">-- Pilih Direksi / Divisi / Unit --</option>
-                      {divisionOptions.map((div, i) => (
-                        <option key={i} value={div}>
-                          {div}
-                        </option>
-                      ))}
-                    </select>
+                      onChange={(val) => handleChange('destination_division', val)}
+                      placeholder="-- Pilih atau ketik Direksi / Divisi / Unit --"
+                    />
                   </PillField>
 
                   <PillField label="No. Surat Rekomendasi / Izin Kerja / Surat Tugas" required>
@@ -950,21 +933,12 @@ const GuestForm = () => {
                   </PillField>
 
                   <PillField label="Direksi / Divisi / Unit Tujuan" required>
-                    <select
-                      style={pillControlStyle}
-                      onFocus={handleFocusStyle}
-                      onBlur={handleBlurStyle}
+                    <SearchableSelect
+                      options={divisionOptions}
                       value={formData.destination_division}
-                      onChange={(e) => handleChange('destination_division', e.target.value)}
-                      required
-                    >
-                      <option value="">-- Pilih Direksi / Divisi / Unit --</option>
-                      {divisionOptions.map((div, i) => (
-                        <option key={i} value={div}>
-                          {div}
-                        </option>
-                      ))}
-                    </select>
+                      onChange={(val) => handleChange('destination_division', val)}
+                      placeholder="-- Pilih atau ketik Direksi / Divisi / Unit --"
+                    />
                   </PillField>
 
                   <PillField label="Keperluan Kunjungan" required>
