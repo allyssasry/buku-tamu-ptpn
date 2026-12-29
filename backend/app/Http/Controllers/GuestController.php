@@ -355,7 +355,7 @@ class GuestController extends Controller
             'items_brought_out' => $request->items_brought_out,
             'meeting_with' => $request->filled('meeting_with') ? $request->meeting_with : ($isMagang ? 'Pembimbing Divisi' : '-'),
             'destination_division' => $request->destination_division,
-            'destination_floor' => $request->filled('destination_floor') ? $request->destination_floor : ($isMagang ? 'Lantai Penempatan' : '-'),
+            'destination_floor' => $request->filled('destination_floor') ? $request->destination_floor : '-',
             'identity_type' => $request->filled('identity_type') ? $request->identity_type : ($isMagang ? 'ID Card' : 'KTP'),
             'identity_number' => $request->filled('identity_number') ? trim($request->identity_number) : null,
             'identity_photo' => $identityPhotoPath,

@@ -342,9 +342,11 @@ const GuestList = () => {
     const isMagang = guest.category === 'magang';
     const isVendor = guest.category === 'vendor';
     const labelUser = isMagang ? 'Anak Magang' : (isVendor ? 'Vendor' : 'Tamu');
-    const defaultFloor = guest.destination_floor && guest.destination_floor !== '-'
-      ? guest.destination_floor
-      : (isMagang ? 'Lantai Penempatan' : 'Lantai 11');
+    const rawFloor = String(guest.destination_floor || '').trim();
+    const defaultFloor =
+      rawFloor && rawFloor !== '-' && rawFloor !== 'Belum Ditentukan' && rawFloor !== 'Lantai Penempatan'
+        ? rawFloor
+        : 'Lantai 11';
     const initialCard = guest.card_number || '';
     const defaultIdType = guest.identity_type || (isMagang ? 'ID Card' : 'KTP');
     const defaultIdNumber = guest.identity_number && guest.identity_number !== '-' ? guest.identity_number : '';

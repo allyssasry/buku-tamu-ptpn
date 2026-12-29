@@ -243,7 +243,7 @@ const AdminDashboard = () => {
     .slice(0, 4)
     .map((f) => ({
       rawFloor: f.floor,
-      name: f.floor === 'Belum Ditentukan' ? 'Menunggu Lt.' : f.floor.replace('Lantai Penempatan', 'Penempatan'),
+      name: (f.floor === 'Belum Ditentukan' || f.floor === 'Lantai Penempatan') ? 'Menunggu Lt.' : f.floor,
       count: Number(f.count || 0),
     }));
 

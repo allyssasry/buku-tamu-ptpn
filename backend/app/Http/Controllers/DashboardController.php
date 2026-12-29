@@ -286,8 +286,9 @@ class DashboardController extends Controller
             $st = $row->status ?: 'Menunggu Verifikasi';
             $bucket['by_status'][$st] = ($bucket['by_status'][$st] ?? 0) + 1;
 
-            $fl = (!empty($row->destination_floor) && $row->destination_floor !== '-')
-                ? $row->destination_floor
+            $rawFl = trim((string) ($row->destination_floor ?? ''));
+            $fl = ($rawFl !== '' && $rawFl !== '-' && $rawFl !== 'Lantai Penempatan' && $rawFl !== 'Belum Ditentukan')
+                ? $rawFl
                 : 'Belum Ditentukan';
             $bucket['floors'][$fl] = ($bucket['floors'][$fl] ?? 0) + 1;
             $bucket['divisions'][$mappedDiv] = ($bucket['divisions'][$mappedDiv] ?? 0) + 1;
@@ -333,7 +334,9 @@ class DashboardController extends Controller
 
             $addToBucket($summaryBuckets['all'], $row, $mapped);
 
-            $rawFloorKey = $row->destination_floor ?? '';
+            $rawFloorClean = trim((string) ($row->destination_floor ?? ''));
+            $isUnassignedFloor = ($rawFloorClean === '' || $rawFloorClean === '-' || $rawFloorClean === 'Lantai Penempatan' || $rawFloorClean === 'Belum Ditentukan');
+            $rawFloorKey = $isUnassignedFloor ? 'Belum Ditentukan' : $rawFloorClean;
             $rawFloorTotals[$rawFloorKey] = ($rawFloorTotals[$rawFloorKey] ?? 0) + 1;
 
             $submittedDt = $row->submitted_at ? Carbon::parse($row->submitted_at) : null;
@@ -399,8 +402,8 @@ class DashboardController extends Controller
                 }
             }
 
-            if (!empty($row->destination_floor) && $row->destination_floor !== '-') {
-                $fl = $row->destination_floor;
+            if (!$isUnassignedFloor) {
+                $fl = $rawFloorClean;
                 if (!isset($floorCountsByDiv[$mapped])) {
                     $floorCountsByDiv[$mapped] = [];
                 }
@@ -1225,11 +1228,13 @@ class DashboardController extends Controller
                 $targetFloor = $request->input('floor', 'Lantai 11');
                 $q = Guest::select($guestColumns);
                 $pLabel = $applyGuestPeriod($q);
-                if ($targetFloor === 'Belum Ditentukan' || $targetFloor === 'Menunggu Lt.') {
+                if ($targetFloor === 'Belum Ditentukan' || $targetFloor === 'Menunggu Lt.' || $targetFloor === 'Lantai Penempatan') {
                     $q->where(function ($sub) {
                         $sub->whereNull('destination_floor')
                             ->orWhere('destination_floor', '')
-                            ->orWhere('destination_floor', '-');
+                            ->orWhere('destination_floor', '-')
+                            ->orWhere('destination_floor', 'Belum Ditentukan')
+                            ->orWhere('destination_floor', 'Lantai Penempatan');
                     });
                 } else {
                     $q->where(function ($sub) use ($targetFloor) {

@@ -208,9 +208,11 @@ const SecurityDashboard = () => {
     setDepositIdentityNumber(guest.identity_number && guest.identity_number !== '-' ? guest.identity_number : '');
     setDepositNotes('Disimpan di loker security.');
     setVerifyGuestNotes(guest.notes || '');
-    const defaultFloor = guest.destination_floor && guest.destination_floor !== '-'
-      ? guest.destination_floor
-      : (isMagang ? 'Lantai Penempatan' : 'Lantai 11');
+    const rawFloor = String(guest.destination_floor || '').trim();
+    const defaultFloor =
+      rawFloor && rawFloor !== '-' && rawFloor !== 'Belum Ditentukan' && rawFloor !== 'Lantai Penempatan'
+        ? rawFloor
+        : 'Lantai 11';
     setDestinationFloor(defaultFloor);
     setVerifyCardNumber(guest.card_number || '');
   };
@@ -373,7 +375,7 @@ const SecurityDashboard = () => {
     .slice(0, 4)
     .map((f) => ({
       rawFloor: f.floor,
-      name: f.floor === 'Belum Ditentukan' ? 'Menunggu Lt.' : f.floor.replace('Lantai Penempatan', 'Penempatan'),
+      name: (f.floor === 'Belum Ditentukan' || f.floor === 'Lantai Penempatan') ? 'Menunggu Lt.' : f.floor,
       count: Number(f.count || 0),
     }));
 
@@ -1214,7 +1216,6 @@ const SecurityDashboard = () => {
                   <option value="Lantai 11">Lantai 11</option>
                   <option value="Lantai 15">Lantai 15</option>
                   <option value="Lantai 16">Lantai 16</option>
-                  <option value="Lantai Penempatan">Lantai Penempatan (Khusus Magang)</option>
                 </select>
               </div>
 

@@ -272,7 +272,7 @@ const GuestForm = () => {
         institution: formData.institution.trim() || 'Siswa / Mahasiswa Magang',
         purpose: formData.purpose.trim() || 'Kegiatan Magang / PKL',
         meeting_with: formData.meeting_with.trim() || `Pembimbing ${formData.destination_division}`,
-        destination_floor: 'Lantai Penempatan',
+        destination_floor: '-',
         identity_type: 'ID Card',
         identity_number: null,
         card_number: null,
