@@ -31,7 +31,7 @@ const Login = () => {
       }
     } catch (err) {
       if (!err.response) {
-        setError('Tidak dapat terhubung ke server backend (port 8000 mati). Silakan jalankan "php artisan serve" di terminal backend.');
+        setError('Tidak dapat terhubung ke server backend. Periksa koneksi internet Anda atau coba beberapa saat lagi.');
       } else {
         setError(err.response?.data?.message || 'Login gagal. Periksa kembali email dan password.');
       }
@@ -165,7 +165,7 @@ const Login = () => {
                   style={pillInputStyle}
                   onFocus={handleFocusStyle}
                   onBlur={handleBlurStyle}
-                  placeholder="adminptpn@gmail.com"
+                  placeholder="email@perusahaan.co.id"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required
@@ -218,30 +218,32 @@ const Login = () => {
             </button>
           </form>
 
-          {/* Quick Demo Role Switcher */}
-          <div style={{ borderTop: '1px solid #e2e8f0', paddingTop: 18, marginTop: 8 }}>
-            <div style={{ fontSize: '0.75rem', color: '#64748b', marginBottom: 10, textAlign: 'center', fontWeight: 600 }}>
-              AKSES CEPAT DEMO ROLE:
+          {/* Quick Demo Role Switcher (only shown in dev or when VITE_ENABLE_DEMO=true) */}
+          {(import.meta.env.DEV || import.meta.env.VITE_ENABLE_DEMO === 'true') && (
+            <div style={{ borderTop: '1px solid #e2e8f0', paddingTop: 18, marginTop: 8 }}>
+              <div style={{ fontSize: '0.75rem', color: '#64748b', marginBottom: 10, textAlign: 'center', fontWeight: 600 }}>
+                AKSES CEPAT DEMO ROLE:
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 140px), 1fr))', gap: 10 }}>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => setDemoCredentials('adminptpn@gmail.com', 'adminptpn')}
+                  style={{ fontSize: '0.8rem', padding: '9px 14px', borderRadius: 9999 }}
+                >
+                  Super Admin
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => setDemoCredentials('securityptpn@gmail.com', 'securityptpn')}
+                  style={{ fontSize: '0.8rem', padding: '9px 14px', borderRadius: 9999 }}
+                >
+                  Security Officer
+                </button>
+              </div>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 140px), 1fr))', gap: 10 }}>
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={() => setDemoCredentials('adminptpn@gmail.com', 'adminptpn')}
-                style={{ fontSize: '0.8rem', padding: '9px 14px', borderRadius: 9999 }}
-              >
-                Super Admin
-              </button>
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={() => setDemoCredentials('securityptpn@gmail.com', 'securityptpn')}
-                style={{ fontSize: '0.8rem', padding: '9px 14px', borderRadius: 9999 }}
-              >
-                Security Officer
-              </button>
-            </div>
-          </div>
+          )}
         </div>
 
         {/* Public Kiosk Form Shortcut */}

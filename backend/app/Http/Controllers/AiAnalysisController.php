@@ -75,30 +75,83 @@ class AiAnalysisController extends Controller
             ];
         })->sortBy('date')->values();
 
-        // 2. Fetch exact Security Data from PostgreSQL
+        // 2. Fetch combined Security Data (legacy security_logs + new Security Book checklist items)
         $securityLogs = SecurityLog::with('area')->whereBetween('checked_at', [$startDate, $endDate])->get();
-        $totalSecurityChecks = $securityLogs->count();
+
+        $allActiveAreas = Area::where('active', true)->get();
+        $activeById = [];
+        $activeByFloorName = [];
+        $activeByName = [];
+        foreach ($allActiveAreas as $aa) {
+            $activeById[(int) $aa->id] = $aa;
+            $flKey = strtolower(trim((string) ($aa->floor ?? '')));
+            $nmKey = strtolower(trim((string) ($aa->name ?? '')));
+            if ($nmKey !== '') {
+                $activeByFloorName["{$flKey}|{$nmKey}"] = $aa->id;
+                if (!isset($activeByName[$nmKey])) {
+                    $activeByName[$nmKey] = $aa->id;
+                }
+            }
+        }
+
+        $checklistItems = collect();
+        if (\Illuminate\Support\Facades\Schema::hasTable('security_check_items')) {
+            $checklistItems = DB::table('security_check_items as ci')
+                ->join('security_check_sessions as cs', 'cs.id', '=', 'ci.session_id')
+                ->where('ci.is_checked', 1)
+                ->whereBetween('ci.checked_at', [$startDate, $endDate])
+                ->select(['ci.area_id', 'ci.location_name', 'ci.condition_status', 'ci.description', 'cs.floor as session_floor'])
+                ->get();
+        }
+
+        $combinedSecurityChecks = collect();
+        foreach ($securityLogs as $sl) {
+            $combinedSecurityChecks->push([
+                'area_id' => $sl->area_id,
+                'area_name' => $sl->area?->name ?? 'Unknown',
+                'status' => $sl->status ?: 'Aman',
+                'description' => $sl->description,
+            ]);
+        }
+        foreach ($checklistItems as $ci) {
+            $resolvedId = (!empty($ci->area_id) && isset($activeById[(int) $ci->area_id]))
+                ? (int) $ci->area_id
+                : ($activeByFloorName[strtolower(trim((string) ($ci->session_floor ?? ''))) . '|' . strtolower(trim((string) ($ci->location_name ?? '')))]
+                    ?? ($activeByName[strtolower(trim((string) ($ci->location_name ?? '')))] ?? $ci->area_id));
+            $combinedSecurityChecks->push([
+                'area_id' => $resolvedId,
+                'area_name' => $ci->location_name ?: 'Unknown',
+                'status' => $ci->condition_status ?: 'Aman',
+                'description' => $ci->description,
+            ]);
+        }
+
+        $totalSecurityChecks = $combinedSecurityChecks->count();
 
         // Security status counts
-        $statusAman = $securityLogs->where('status', 'Aman')->count();
-        $statusPerluPerhatian = $securityLogs->where('status', 'Perlu Perhatian')->count();
-        $statusInsiden = $securityLogs->where('status', 'Insiden')->count();
+        $statusAman = $combinedSecurityChecks->where('status', 'Aman')->count();
+        $statusPerluPerhatian = $combinedSecurityChecks->where('status', 'Perlu Perhatian')->count();
+        $statusInsiden = $combinedSecurityChecks->where('status', 'Insiden')->count();
 
         // Area paling sering diperiksa
-        $areaCheckCounts = $securityLogs->groupBy(fn($l) => $l->area?->name ?? 'Unknown')->map->count()->sortDesc();
+        $areaCheckCounts = $combinedSecurityChecks->groupBy('area_name')->map->count()->sortDesc();
         $topCheckedArea = $areaCheckCounts->keys()->first() ?? 'Tidak ada';
         $topCheckedAreaCount = $areaCheckCounts->first() ?? 0;
 
         // Area belum diperiksa
-        $allActiveAreas = Area::where('active', true)->get();
-        $inspectedAreaIds = $securityLogs->pluck('area_id')->unique()->toArray();
+        $inspectedAreaIds = $combinedSecurityChecks->pluck('area_id')->filter()->unique()->toArray();
         $uninspectedAreas = $allActiveAreas->filter(fn($a) => !in_array($a->id, $inspectedAreaIds))->values();
 
         // Security condition summary text
         $incidentSummary = '';
         if ($statusInsiden > 0) {
-            $incidentLogs = $securityLogs->where('status', 'Insiden')->pluck('description')->take(2)->join('; ');
-            $incidentSummary = "Tercatat {$statusInsiden} insiden dalam periode ini ({$incidentSummary}{$incidentLogs}).";
+            $incidentLogs = $combinedSecurityChecks
+                ->where('status', 'Insiden')
+                ->pluck('description')
+                ->filter()
+                ->take(2)
+                ->join('; ');
+            $incidentSummary = "Tercatat {$statusInsiden} insiden dalam periode ini" . ($incidentLogs ? " ({$incidentLogs})." : '.');
         } else {
             $incidentSummary = "Tidak ada insiden kritis tercatat. Seluruh area dalam ambang batas toleransi operasional.";
         }

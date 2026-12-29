@@ -135,18 +135,25 @@ class ReportController extends Controller
         $query = SecurityLog::with(['security', 'area.building']);
 
         $period = $request->input('period', 'today');
+        $rangeStart = null;
+        $rangeEnd = null;
         if ($period === 'today') {
+            $rangeStart = Carbon::today();
+            $rangeEnd = Carbon::now()->endOfDay();
             $query->whereDate('checked_at', Carbon::today());
         } elseif ($period === 'this_week') {
-            $query->where('checked_at', '>=', Carbon::now()->startOfWeek());
+            $rangeStart = Carbon::now()->startOfWeek();
+            $rangeEnd = Carbon::now()->endOfDay();
+            $query->where('checked_at', '>=', $rangeStart);
         } elseif ($period === 'this_month') {
-            $query->where('checked_at', '>=', Carbon::now()->startOfMonth());
+            $rangeStart = Carbon::now()->startOfMonth();
+            $rangeEnd = Carbon::now()->endOfDay();
+            $query->where('checked_at', '>=', $rangeStart);
         } elseif ($period === 'custom') {
             if ($request->filled('start_date') && $request->filled('end_date')) {
-                $query->whereBetween('checked_at', [
-                    Carbon::parse($request->start_date)->startOfDay(),
-                    Carbon::parse($request->end_date)->endOfDay(),
-                ]);
+                $rangeStart = Carbon::parse($request->start_date)->startOfDay();
+                $rangeEnd = Carbon::parse($request->end_date)->endOfDay();
+                $query->whereBetween('checked_at', [$rangeStart, $rangeEnd]);
             }
         }
 
@@ -162,25 +169,178 @@ class ReportController extends Controller
             $query->where('status', $request->status);
         }
 
-        $logs = (clone $query)->orderByDesc('checked_at')->get();
+        $scheme = ($request->isSecure() || $request->header('x-forwarded-proto') === 'https' || str_contains($request->getHttpHost(), 'vercel.app')) ? 'https' : $request->getScheme();
+        $baseUrl = $scheme . '://' . $request->getHttpHost() . '/api';
+
+        $legacyLogs = (clone $query)->orderByDesc('checked_at')->get()->map(function ($l) use ($baseUrl) {
+            return [
+                'id' => $l->id,
+                'source' => 'legacy',
+                'security_id' => $l->security_id,
+                'area_id' => $l->area_id,
+                'status' => $l->status,
+                'description' => $l->description,
+                'notes' => $l->notes,
+                'checked_at' => $l->checked_at?->toIso8601String() ?? (string) $l->checked_at,
+                'photo_url' => !empty($l->photo) ? "$baseUrl/security-logs/{$l->id}/photo" : null,
+                'security' => $l->security ? [
+                    'id' => $l->security->id,
+                    'name' => $l->security->name,
+                ] : null,
+                'area' => $l->area ? [
+                    'id' => $l->area->id,
+                    'name' => $l->area->name,
+                    'floor' => $l->area->floor,
+                    'building_id' => $l->area->building_id,
+                    'building' => $l->area->building ? [
+                        'id' => $l->area->building->id,
+                        'name' => $l->area->building->name,
+                    ] : null,
+                ] : null,
+            ];
+        });
+
+        // Merge Security Book Daily Checklist items (security_check_items)
+        $allAreas = Area::with('building')->where('active', true)->get();
+        $activeByFloorName = [];
+        $activeByName = [];
+        $activeById = [];
+        foreach ($allAreas as $aa) {
+            $activeById[(int) $aa->id] = $aa;
+            $flKey = strtolower(trim((string) ($aa->floor ?? '')));
+            $nmKey = strtolower(trim((string) ($aa->name ?? '')));
+            if ($nmKey !== '') {
+                $activeByFloorName["{$flKey}|{$nmKey}"] = $aa->id;
+                if (!isset($activeByName[$nmKey])) {
+                    $activeByName[$nmKey] = $aa->id;
+                }
+            }
+        }
+
+        $checklistLogs = collect();
+        if (\Illuminate\Support\Facades\Schema::hasTable('security_check_items')) {
+            $chkQuery = DB::table('security_check_items as ci')
+                ->join('security_check_sessions as cs', 'cs.id', '=', 'ci.session_id')
+                ->leftJoin('areas as a', 'a.id', '=', 'ci.area_id')
+                ->leftJoin('buildings as b', 'b.id', '=', 'cs.building_id')
+                ->where('ci.is_checked', 1)
+                ->select([
+                    'ci.id',
+                    'ci.area_id',
+                    'ci.location_name',
+                    'ci.condition_status',
+                    'ci.description',
+                    'ci.checked_at',
+                    'ci.checked_by_name',
+                    'cs.id as session_id',
+                    'cs.security_id',
+                    'cs.officer_name',
+                    'cs.floor as session_floor',
+                    'cs.shift as session_shift',
+                    'cs.building_id',
+                    'cs.building_name',
+                    'a.floor as area_floor',
+                    'b.name as joined_building_name',
+                ]);
+
+            if ($period === 'today') {
+                $chkQuery->whereDate('ci.checked_at', Carbon::today());
+            } elseif ($rangeStart && $rangeEnd) {
+                $chkQuery->whereBetween('ci.checked_at', [$rangeStart, $rangeEnd]);
+            }
+
+            if ($request->filled('security_id') && $request->security_id !== 'all') {
+                $chkQuery->where('cs.security_id', $request->security_id);
+            }
+
+            if ($request->filled('area_id') && $request->area_id !== 'all') {
+                $chkQuery->where('ci.area_id', $request->area_id);
+            }
+
+            if ($request->filled('status') && $request->status !== 'all') {
+                $statusVal = $request->status;
+                if ($statusVal === 'Aman') {
+                    $chkQuery->where(function ($q) {
+                        $q->where('ci.condition_status', 'Aman')
+                          ->orWhereNull('ci.condition_status')
+                          ->orWhere('ci.condition_status', '');
+                    });
+                } else {
+                    $chkQuery->where('ci.condition_status', $statusVal);
+                }
+            }
+
+            $chkRows = $chkQuery->orderByDesc('ci.checked_at')->get();
+
+            // Fetch first photo per item in 1 batch query
+            $itemIds = $chkRows->pluck('id')->all();
+            $photoByItemId = [];
+            if (!empty($itemIds) && \Illuminate\Support\Facades\Schema::hasTable('security_check_photos')) {
+                $photoRows = DB::table('security_check_photos')
+                    ->whereIn('check_item_id', $itemIds)
+                    ->orderBy('id')
+                    ->select(['id', 'check_item_id'])
+                    ->get();
+                foreach ($photoRows as $pr) {
+                    if (!isset($photoByItemId[$pr->check_item_id])) {
+                        $photoByItemId[$pr->check_item_id] = $pr->id;
+                    }
+                }
+            }
+
+            $checklistLogs = $chkRows->map(function ($r) use ($baseUrl, $photoByItemId, $activeById, $activeByFloorName, $activeByName) {
+                $floorName = $r->session_floor ?: $r->area_floor ?: '-';
+                $resolvedAreaId = (!empty($r->area_id) && isset($activeById[(int) $r->area_id]))
+                    ? (int) $r->area_id
+                    : ($activeByFloorName[strtolower(trim((string) $floorName)) . '|' . strtolower(trim((string) $r->location_name))]
+                        ?? ($activeByName[strtolower(trim((string) $r->location_name))] ?? $r->area_id));
+
+                $photoId = $photoByItemId[$r->id] ?? null;
+                $condStatus = $r->condition_status ?: 'Aman';
+                $buildingLabel = $r->building_name ?: ($r->joined_building_name ?: 'Agro Plaza');
+                $officerLabel = $r->checked_by_name ?: ($r->officer_name ?: 'Security Officer');
+
+                return [
+                    'id' => 'chk-' . $r->id,
+                    'source' => 'checklist',
+                    'security_id' => $r->security_id,
+                    'area_id' => $resolvedAreaId,
+                    'status' => $condStatus,
+                    'description' => $r->description ?: "Checklist {$r->location_name} selesai diperiksa ({$condStatus}).",
+                    'notes' => "Checklist #{$r->session_id}" . ($r->session_shift ? " • {$r->session_shift}" : ''),
+                    'checked_at' => $r->checked_at ? Carbon::parse($r->checked_at)->toIso8601String() : null,
+                    'photo_url' => $photoId ? "$baseUrl/security-checklists/photos/{$photoId}" : null,
+                    'security' => [
+                        'id' => $r->security_id,
+                        'name' => $officerLabel,
+                    ],
+                    'area' => [
+                        'id' => $resolvedAreaId,
+                        'name' => $r->location_name,
+                        'floor' => $floorName,
+                        'building_id' => $r->building_id,
+                        'building' => [
+                            'id' => $r->building_id,
+                            'name' => $buildingLabel,
+                        ],
+                    ],
+                ];
+            });
+        }
+
+        $logs = $checklistLogs
+            ->concat($legacyLogs)
+            ->sortByDesc('checked_at')
+            ->values();
 
         $totalChecks = $logs->count();
         $amanCount = $logs->where('status', 'Aman')->count();
         $perluPerhatianCount = $logs->where('status', 'Perlu Perhatian')->count();
         $insidenCount = $logs->where('status', 'Insiden')->count();
 
-        // Areas inspected vs uninspected in selected period
-        $allAreas = Area::with('building')->where('active', true)->get();
-        $inspectedAreaIds = $logs->pluck('area_id')->unique()->toArray();
-
-        $inspectedAreas = $allAreas->filter(fn($a) => in_array($a->id, $inspectedAreaIds))->values();
-        $uninspectedAreas = $allAreas->filter(fn($a) => !in_array($a->id, $inspectedAreaIds))->values();
-
-        $logs->transform(function ($l) {
-            $l->photo_url = FileStorageService::formatUrl($l->photo);
-            unset($l->photo);
-            return $l;
-        });
+        $inspectedAreaIds = $logs->pluck('area_id')->filter()->unique()->values()->all();
+        $inspectedAreas = $allAreas->filter(fn ($a) => in_array($a->id, $inspectedAreaIds))->values();
+        $uninspectedAreas = $allAreas->filter(fn ($a) => !in_array($a->id, $inspectedAreaIds))->values();
 
         return response()->json([
             'summary' => [

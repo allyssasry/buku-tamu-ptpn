@@ -18,7 +18,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 // Public Endpoints
-Route::post('/login', [AuthController::class, 'login']);
+Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
 Route::post('/guests', [GuestController::class, 'store']); // Public guest registration form
 Route::get('/areas', [AreaController::class, 'index']); // Public so guest form can load available floors
 Route::get('/floors', [FloorController::class, 'index']); // Public list of building floors

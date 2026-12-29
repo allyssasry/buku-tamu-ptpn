@@ -53,6 +53,7 @@ const ReportsPage = () => {
         end_date: period === 'custom' ? endDate : undefined,
         status: statusFilter !== 'all' ? statusFilter : undefined,
         category: categoryFilter !== 'all' ? categoryFilter : undefined,
+        _ts: Date.now(),
       };
 
       if (activeTab === 'guests') {
@@ -151,6 +152,7 @@ const ReportsPage = () => {
       'ID Log': l.id,
       'Tanggal & Jam': new Date(l.checked_at).toLocaleString('id-ID'),
       'Petugas Security': l.security?.name || '-',
+      'Gedung': l.area?.building?.name || 'Agro Plaza',
       'Area': l.area?.name || '-',
       'Lantai': l.area?.floor || '-',
       'Status Kondisi': l.status,
@@ -488,6 +490,21 @@ const ReportsPage = () => {
                           }}>
                             <GraduationCap size={12} />
                             <span>Magang</span>
+                          </span>
+                        ) : g.category === 'vendor' ? (
+                          <span style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 3,
+                            padding: '2px 7px',
+                            borderRadius: 5,
+                            fontSize: '0.75rem',
+                            fontWeight: 700,
+                            background: '#fefce8',
+                            color: '#b45309',
+                            border: '1px solid #fde68a'
+                          }}>
+                            <span>Vendor</span>
                           </span>
                         ) : (
                           <span style={{
