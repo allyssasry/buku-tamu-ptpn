@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import api from '../api/client';
+import { clearAllFastCache } from '../utils/fastCache';
 
 const AuthContext = createContext(null);
 
@@ -15,6 +16,7 @@ const clearAuthStorage = () => {
   sessionStorage.removeItem('user');
   sessionStorage.removeItem('session_last_active');
   sessionStorage.removeItem('session_login_at');
+  clearAllFastCache();
   // Also purge any legacy persistent localStorage credentials
   localStorage.removeItem('token');
   localStorage.removeItem('user');
@@ -59,7 +61,7 @@ export const AuthProvider = ({ children }) => {
     }
     return sessionStorage.getItem('token');
   });
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => Boolean(token && !user));
 
   const expireSession = useCallback(async () => {
     const hadToken = Boolean(sessionStorage.getItem('token'));
@@ -100,9 +102,11 @@ export const AuthProvider = ({ children }) => {
           sessionStorage.setItem('user', JSON.stringify(res.data.user));
           sessionStorage.setItem('session_last_active', String(Date.now()));
         } catch (err) {
-          clearAuthStorage();
-          setUser(null);
-          setToken(null);
+          if (err.response?.status === 401 || !sessionStorage.getItem('user')) {
+            clearAuthStorage();
+            setUser(null);
+            setToken(null);
+          }
         }
       }
       setLoading(false);

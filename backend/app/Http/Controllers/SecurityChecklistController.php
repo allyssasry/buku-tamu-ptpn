@@ -70,7 +70,20 @@ class SecurityChecklistController extends Controller
         self::$schemaChecked = true;
 
         try {
-            if (!Schema::hasTable('security_check_sessions')) {
+            // Fast path: if latest schema columns exist, tables and seed data are already present.
+            $itemColumns = Schema::getColumnListing('security_check_items');
+            if (
+                !empty($itemColumns) &&
+                in_array('condition_status', $itemColumns, true) &&
+                in_array('checked_by_name', $itemColumns, true) &&
+                Schema::hasTable('security_check_sessions') &&
+                Schema::hasTable('security_check_photos')
+            ) {
+                return;
+            }
+
+            $sessionsTableExisted = Schema::hasTable('security_check_sessions');
+            if (!$sessionsTableExisted) {
                 Schema::create('security_check_sessions', function ($table) {
                     $table->id();
                     $table->foreignId('building_id')->nullable()->constrained('buildings')->nullOnDelete();
@@ -127,32 +140,34 @@ class SecurityChecklistController extends Controller
                 });
             }
 
-            // Ensure Agro Plaza building exists and has initial floor checkpoints only if none are seeded yet
-            $agro = Building::where('name', 'Agro Plaza')->first();
-            if (!$agro) {
-                $agro = Building::create([
-                    'name' => 'Agro Plaza',
-                    'code' => 'AGRO',
-                    'address' => 'Gedung Agro Plaza, Setiabudi, Jakarta Selatan',
-                    'description' => 'Gedung perkantoran Agro Plaza',
-                    'active' => true,
-                ]);
-            }
+            if (!$sessionsTableExisted) {
+                // Ensure Agro Plaza building exists and has initial floor checkpoints only on fresh install
+                $agro = Building::where('name', 'Agro Plaza')->first();
+                if (!$agro) {
+                    $agro = Building::create([
+                        'name' => 'Agro Plaza',
+                        'code' => 'AGRO',
+                        'address' => 'Gedung Agro Plaza, Setiabudi, Jakarta Selatan',
+                        'description' => 'Gedung perkantoran Agro Plaza',
+                        'active' => true,
+                    ]);
+                }
 
-            $existingAgroFloorCount = Area::where('building_id', $agro->id)
-                ->whereIn('floor', array_keys(self::FLOOR_CHECKLIST_TEMPLATES))
-                ->count();
+                $existingAgroFloorCount = Area::where('building_id', $agro->id)
+                    ->whereIn('floor', array_keys(self::FLOOR_CHECKLIST_TEMPLATES))
+                    ->count();
 
-            if ($existingAgroFloorCount === 0) {
-                foreach (self::FLOOR_CHECKLIST_TEMPLATES as $floor => $locations) {
-                    foreach ($locations as $locName) {
-                        Area::create([
-                            'building_id' => $agro->id,
-                            'name' => $locName,
-                            'floor' => $floor,
-                            'description' => "Titik pemeriksaan Security Book - {$floor}",
-                            'active' => true,
-                        ]);
+                if ($existingAgroFloorCount === 0) {
+                    foreach (self::FLOOR_CHECKLIST_TEMPLATES as $floor => $locations) {
+                        foreach ($locations as $locName) {
+                            Area::create([
+                                'building_id' => $agro->id,
+                                'name' => $locName,
+                                'floor' => $floor,
+                                'description' => "Titik pemeriksaan Security Book - {$floor}",
+                                'active' => true,
+                            ]);
+                        }
                     }
                 }
             }
@@ -226,12 +241,6 @@ class SecurityChecklistController extends Controller
     {
         self::ensureChecklistSchema();
 
-        try {
-            FloorController::ensureFloorSchema();
-        } catch (\Throwable $e) {
-            // Ignore if schema check fails on read-only fallback
-        }
-
         $buildings = Building::where('active', true)
             ->orderByRaw("CASE WHEN name = 'Agro Plaza' THEN 0 ELSE 1 END")
             ->orderBy('name')
@@ -241,10 +250,11 @@ class SecurityChecklistController extends Controller
 
         $activeFloors = collect();
         try {
-            if (Schema::hasTable('floors')) {
-                $activeFloors = Floor::where('active', true)
-                    ->get(['id', 'building_id', 'name']);
+            if (!Schema::hasTable('floors')) {
+                FloorController::ensureFloorSchema();
             }
+            $activeFloors = Floor::where('active', true)
+                ->get(['id', 'building_id', 'name']);
         } catch (\Throwable $e) {
             $activeFloors = collect();
         }

@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useAutoRefresh, notifyLiveDataChange } from '../hooks/useAutoRefresh';
+import { readFastCache, writeFastCache } from '../utils/fastCache';
 import StatusBadge from '../components/StatusBadge';
 import CameraCapture from '../components/CameraCapture';
 import ConfirmationDialog from '../components/ConfirmationDialog';
@@ -98,19 +99,45 @@ const SecurityBookPage = () => {
     return tabParam === 'legacy' ? 'legacy' : 'sessions';
   });
 
-  // Master data & template
-  const [buildings, setBuildings] = useState([]);
-  const [floors, setFloors] = useState(['Lantai 11', 'Lantai 15']);
-  const [floorsByBuilding, setFloorsByBuilding] = useState({});
-  const [allFloors, setAllFloors] = useState(['Lantai 11', 'Lantai 15']);
-  const [masterFloors, setMasterFloors] = useState([]);
+  // Master data & template (hydrated from fastCache for instant render)
+  const [initialTemplateCache] = useState(() => readFastCache('security_book_template'));
+  const [initialSessionsCache] = useState(() =>
+    searchParams.get('tab') === 'legacy' ? null : readFastCache('security_book_sessions_p1')
+  );
+  const initialSilentHistoryRef = useRef(Boolean(initialSessionsCache));
+
+  const [buildings, setBuildings] = useState(() => initialTemplateCache?.buildings || []);
+  const [floors, setFloors] = useState(
+    () => (initialTemplateCache?.floors?.length ? initialTemplateCache.floors : ['Lantai 11', 'Lantai 15'])
+  );
+  const [floorsByBuilding, setFloorsByBuilding] = useState(
+    () => initialTemplateCache?.floors_by_building || {}
+  );
+  const [allFloors, setAllFloors] = useState(
+    () =>
+      initialTemplateCache?.all_floors?.length
+        ? initialTemplateCache.all_floors
+        : initialTemplateCache?.floors?.length
+        ? initialTemplateCache.floors
+        : ['Lantai 11', 'Lantai 15']
+  );
+  const [masterFloors] = useState([]);
   const [areas, setAreas] = useState([]);
 
   // History sessions table state (main Security Book landing view)
-  const [sessions, setSessions] = useState([]);
-  const [loadingHistory, setLoadingHistory] = useState(true);
+  const [sessions, setSessions] = useState(() => initialSessionsCache?.sessions || []);
+  const [loadingHistory, setLoadingHistory] = useState(() => !initialSessionsCache);
   const [histPage, setHistPage] = useState(1);
-  const [histPagination, setHistPagination] = useState({ current_page: 1, last_page: 1, total: 0, from: 0, to: 0 });
+  const [histPagination, setHistPagination] = useState(
+    () =>
+      initialSessionsCache?.pagination || {
+        current_page: 1,
+        last_page: 1,
+        total: 0,
+        from: 0,
+        to: 0,
+      }
+  );
   const [histSearch, setHistSearch] = useState('');
   const [histBuilding, setHistBuilding] = useState('all');
   const [histFloor, setHistFloor] = useState('all');
@@ -159,38 +186,43 @@ const SecurityBookPage = () => {
 
   const fetchTemplateAndAreas = useCallback(async () => {
     try {
-      const [tplRes, areasRes, floorsRes] = await Promise.all([
-        api.get('/security-checklists/template'),
-        api.get('/areas', { params: { active_only: true } }),
-        api.get('/floors', { params: { active_only: true } }).catch(() => ({ data: [] })),
-      ]);
-
-      const bList = tplRes.data?.buildings || [];
+      const tplRes = await api.get('/security-checklists/template');
+      const tplData = tplRes.data || {};
+      const bList = tplData.buildings || [];
       setBuildings(bList);
-      if (tplRes.data?.floors?.length) {
-        setFloors(tplRes.data.floors);
+      if (tplData.floors?.length) {
+        setFloors(tplData.floors);
       }
-      if (tplRes.data?.floors_by_building) {
-        setFloorsByBuilding(tplRes.data.floors_by_building);
+      if (tplData.floors_by_building) {
+        setFloorsByBuilding(tplData.floors_by_building);
       }
-      if (tplRes.data?.all_floors?.length) {
-        setAllFloors(tplRes.data.all_floors);
-      } else if (tplRes.data?.floors?.length) {
-        setAllFloors(tplRes.data.floors);
+      if (tplData.all_floors?.length) {
+        setAllFloors(tplData.all_floors);
+      } else if (tplData.floors?.length) {
+        setAllFloors(tplData.floors);
       }
-      setMasterFloors(Array.isArray(floorsRes?.data) ? floorsRes.data : []);
 
       const defaultId =
-        tplRes.data?.default_building_id ||
+        tplData.default_building_id ||
         bList.find((b) => b.name?.toLowerCase().includes('agro plaza'))?.id ||
         bList[0]?.id ||
         '';
       setSelectedBuildingId((prev) => prev || String(defaultId));
-      setAreas(areasRes.data || []);
+      writeFastCache('security_book_template', tplData);
     } catch (err) {
       console.error('Gagal memuat template Security Book:', err);
     }
   }, []);
+
+  const fetchLegacyAreas = useCallback(async () => {
+    if (areas.length > 0) return;
+    try {
+      const areasRes = await api.get('/areas', { params: { active_only: true } });
+      setAreas(areasRes.data || []);
+    } catch (err) {
+      console.error('Gagal memuat master area legacy:', err);
+    }
+  }, [areas.length]);
 
   const getFloorsForBuilding = useCallback(
     (buildingId) => {
@@ -276,14 +308,28 @@ const SecurityBookPage = () => {
       const res = await api.get('/security-checklists', { params });
       const payload = res.data || {};
       const rows = payload.data || [];
-      setSessions(rows);
-      setHistPagination({
+      const nextHistPagination = {
         current_page: payload.current_page || 1,
         last_page: payload.last_page || 1,
         total: payload.total || rows.length,
         from: payload.from || 0,
         to: payload.to || rows.length,
-      });
+      };
+      setSessions(rows);
+      setHistPagination(nextHistPagination);
+      if (
+        targetPage === 1 &&
+        histBuilding === 'all' &&
+        histFloor === 'all' &&
+        histStatus === 'all' &&
+        !histDate &&
+        !histSearch
+      ) {
+        writeFastCache('security_book_sessions_p1', {
+          sessions: rows,
+          pagination: nextHistPagination,
+        });
+      }
       if (!silent) {
         setSelectedSessionIds([]);
       }
@@ -372,11 +418,17 @@ const SecurityBookPage = () => {
 
   useEffect(() => {
     if (activeTab === 'sessions') {
-      fetchHistorySessions();
+      if (initialSilentHistoryRef.current) {
+        initialSilentHistoryRef.current = false;
+        fetchHistorySessions(null, { silent: true });
+      } else {
+        fetchHistorySessions();
+      }
     } else if (activeTab === 'legacy') {
+      fetchLegacyAreas();
       fetchLegacyLogs();
     }
-  }, [activeTab, fetchHistorySessions, fetchLegacyLogs]);
+  }, [activeTab, fetchHistorySessions, fetchLegacyAreas, fetchLegacyLogs]);
 
   useAutoRefresh(
     () => {

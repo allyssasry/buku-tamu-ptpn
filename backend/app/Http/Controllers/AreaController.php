@@ -17,10 +17,12 @@ class AreaController extends Controller
     {
         SecurityChecklistController::ensureChecklistSchema();
 
-        // Auto-heal: Hubungkan area yang belum memiliki building_id ke gedung Graha Nusa Tiga
-        $defaultBuildingId = \App\Models\Building::where('name', 'like', '%Graha Nusa Tiga%')->value('id') 
-            ?: (\App\Models\Building::first()?->id ?: 1);
-        Area::whereNull('building_id')->update(['building_id' => $defaultBuildingId]);
+        // Auto-heal hanya jika masih ada area tanpa building_id
+        if (Area::whereNull('building_id')->exists()) {
+            $defaultBuildingId = \App\Models\Building::where('name', 'like', '%Graha Nusa Tiga%')->value('id') 
+                ?: (\App\Models\Building::first()?->id ?: 1);
+            Area::whereNull('building_id')->update(['building_id' => $defaultBuildingId]);
+        }
 
         $query = Area::with('building');
 

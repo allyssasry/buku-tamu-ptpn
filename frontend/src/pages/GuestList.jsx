@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useAutoRefresh, notifyLiveDataChange } from '../hooks/useAutoRefresh';
+import { readFastCache, writeFastCache } from '../utils/fastCache';
 import StatusBadge from '../components/StatusBadge';
 import ImageModal from '../components/ImageModal';
 import ConfirmationDialog from '../components/ConfirmationDialog';
@@ -38,10 +39,30 @@ const GuestList = () => {
   const { isAdmin, isSecurity } = useAuth();
   const canDeleteGuests = isAdmin || isSecurity;
   const [searchParams, setSearchParams] = useSearchParams();
-  const [guests, setGuests] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [initialGuestCache] = useState(() => {
+    const hasFilter =
+      Boolean(searchParams.get('search')) ||
+      (Boolean(searchParams.get('status')) && searchParams.get('status') !== 'all') ||
+      (Boolean(searchParams.get('category')) && searchParams.get('category') !== 'all') ||
+      (Boolean(searchParams.get('floor')) && searchParams.get('floor') !== 'all') ||
+      Boolean(searchParams.get('date')) ||
+      Boolean(searchParams.get('period'));
+    return hasFilter ? null : readFastCache('guests_default_p1');
+  });
+  const initialSilentFetchRef = useRef(Boolean(initialGuestCache));
+  const [guests, setGuests] = useState(() => initialGuestCache?.guests || []);
+  const [loading, setLoading] = useState(() => !initialGuestCache);
   const [errorMessage, setErrorMessage] = useState('');
-  const [pagination, setPagination] = useState({ current_page: 1, last_page: 1, total: 0, from: 0, to: 0 });
+  const [pagination, setPagination] = useState(
+    () =>
+      initialGuestCache?.pagination || {
+        current_page: 1,
+        last_page: 1,
+        total: 0,
+        from: 0,
+        to: 0,
+      }
+  );
 
   // Filters initialized from URL query params (if any)
   const [search, setSearch] = useState(() => searchParams.get('search') || '');
@@ -117,7 +138,9 @@ const GuestList = () => {
     identityNumber: '',
   });
   const [actionLoading, setActionLoading] = useState(false);
-  const [activeCardsData, setActiveCardsData] = useState({ occupied: [], details: {} });
+  const [activeCardsData, setActiveCardsData] = useState(
+    () => readFastCache('active_cards') || { occupied: [], details: {} }
+  );
 
   // Bulk delete selection state (admin only)
   const [selectedGuestIds, setSelectedGuestIds] = useState([]);
@@ -129,7 +152,9 @@ const GuestList = () => {
   const fetchActiveCards = async () => {
     try {
       const res = await api.get('/active-cards');
-      setActiveCardsData(res.data || { occupied: [], details: {} });
+      const nextCards = res.data || { occupied: [], details: {} };
+      setActiveCardsData(nextCards);
+      writeFastCache('active_cards', nextCards);
     } catch (err) {
       console.error('Gagal memuat status kartu aktif:', err);
     }
@@ -186,14 +211,26 @@ const GuestList = () => {
       };
       const res = await api.get('/guests', { params });
       const rows = res.data.data || [];
-      setGuests(rows);
-      setPagination({
+      const nextPagination = {
         current_page: res.data.current_page || 1,
         last_page: res.data.last_page || 1,
         total: res.data.total ?? rows.length,
         from: res.data.from ?? (rows.length > 0 ? 1 : 0),
         to: res.data.to ?? rows.length,
-      });
+      };
+      setGuests(rows);
+      setPagination(nextPagination);
+      if (
+        page === 1 &&
+        !search &&
+        status === 'all' &&
+        category === 'all' &&
+        floor === 'all' &&
+        !date &&
+        !period
+      ) {
+        writeFastCache('guests_default_p1', { guests: rows, pagination: nextPagination });
+      }
     } catch (err) {
       console.error("Gagal memuat daftar tamu:", err);
       if (!silent) {
@@ -208,7 +245,12 @@ const GuestList = () => {
 
   useEffect(() => {
     setSelectedGuestIds([]);
-    fetchGuests(1);
+    if (initialSilentFetchRef.current) {
+      initialSilentFetchRef.current = false;
+      fetchGuests(1, { silent: true });
+    } else {
+      fetchGuests(1);
+    }
   }, [search, status, category, floor, date, period]);
 
   const visibleGuestIds = guests.map((g) => g.id);

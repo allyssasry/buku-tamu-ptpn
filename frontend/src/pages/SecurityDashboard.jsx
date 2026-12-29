@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import api from '../api/client';
 import { useAutoRefresh, notifyLiveDataChange } from '../hooks/useAutoRefresh';
+import { readFastCache, writeFastCache } from '../utils/fastCache';
 import StatusBadge from '../components/StatusBadge';
 import ImageModal from '../components/ImageModal';
 import VendorItemsSelect from '../components/VendorItemsSelect';
@@ -46,8 +47,8 @@ import {
 
 const SecurityDashboard = () => {
   const navigate = useNavigate();
-  const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState(() => readFastCache('dashboard'));
+  const [loading, setLoading] = useState(() => !readFastCache('dashboard'));
   const [errorMessage, setErrorMessage] = useState('');
   const [selectedPhoto, setSelectedPhoto] = useState(null);
   const [photoTitle, setPhotoTitle] = useState('');
@@ -131,6 +132,7 @@ const SecurityDashboard = () => {
         timeout: 45000,
       });
       setData(res.data);
+      writeFastCache('dashboard', res.data);
     } catch (err) {
       console.error("Gagal mengambil data dashboard security:", err);
       if (!silent) {
@@ -148,7 +150,7 @@ const SecurityDashboard = () => {
   };
 
   useEffect(() => {
-    fetchDashboard();
+    fetchDashboard({ silent: Boolean(readFastCache('dashboard')) });
   }, []);
 
   useAutoRefresh(

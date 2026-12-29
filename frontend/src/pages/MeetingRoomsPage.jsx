@@ -1,7 +1,8 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useAutoRefresh } from '../hooks/useAutoRefresh';
+import { readFastCache, writeFastCache } from '../utils/fastCache';
 import {
   DoorOpen,
   Calendar,
@@ -109,30 +110,35 @@ const MeetingRoomsPage = () => {
   const [search, setSearch] = useState('');
   const [viewMode, setViewMode] = useState('cards'); // 'cards' | 'matrix'
 
-  const [loading, setLoading] = useState(true);
+  const [initialMeetingCache] = useState(() => readFastCache('meeting_rooms_today'));
+  const initialSilentFetchRef = useRef(Boolean(initialMeetingCache));
+  const [loading, setLoading] = useState(() => !initialMeetingCache);
   const [refreshing, setRefreshing] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
-  const [scheduleData, setScheduleData] = useState({
-    date: getTodayWibDate(),
-    is_today: true,
-    server_time_wib: '',
-    available_floors: [],
-    summary: {
-      total_rooms: 0,
-      occupied_now: 0,
-      total_bookings: 0,
-      approved_count: 0,
-      pending_count: 0,
-      external_count: 0,
-      internal_count: 0,
-      demo_count: 0,
-      demo_total_count: 0,
-      last_synced_at: null,
-    },
-    rooms: [],
-    bookings: [],
-    webhook_secret_configured: false,
-  });
+  const [scheduleData, setScheduleData] = useState(
+    () =>
+      initialMeetingCache || {
+        date: getTodayWibDate(),
+        is_today: true,
+        server_time_wib: '',
+        available_floors: [],
+        summary: {
+          total_rooms: 0,
+          occupied_now: 0,
+          total_bookings: 0,
+          approved_count: 0,
+          pending_count: 0,
+          external_count: 0,
+          internal_count: 0,
+          demo_count: 0,
+          demo_total_count: 0,
+          last_synced_at: null,
+        },
+        rooms: [],
+        bookings: [],
+        webhook_secret_configured: false,
+      }
+  );
 
   const [isWebhookModalOpen, setIsWebhookModalOpen] = useState(false);
   const [copiedField, setCopiedField] = useState('');
@@ -157,6 +163,14 @@ const MeetingRoomsPage = () => {
 
         setScheduleData(res.data);
         setErrorMsg('');
+        if (
+          selectedFloor === 'all' &&
+          statusFilter === 'all' &&
+          !search.trim() &&
+          selectedDate === getTodayWibDate()
+        ) {
+          writeFastCache('meeting_rooms_today', res.data);
+        }
       } catch (err) {
         console.error('Gagal memuat jadwal ruang rapat:', err);
         setErrorMsg(
@@ -172,7 +186,12 @@ const MeetingRoomsPage = () => {
   );
 
   useEffect(() => {
-    fetchSchedule();
+    if (initialSilentFetchRef.current) {
+      initialSilentFetchRef.current = false;
+      fetchSchedule({ silent: true });
+    } else {
+      fetchSchedule();
+    }
   }, [fetchSchedule]);
 
   useAutoRefresh(() => fetchSchedule({ silent: true }), {

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../api/client';
 import { useAutoRefresh } from '../hooks/useAutoRefresh';
+import { readFastCache, writeFastCache } from '../utils/fastCache';
 import StatusBadge from '../components/StatusBadge';
 import ImageModal from '../components/ImageModal';
 import DashboardPeriodFilter, { parseDashboardFilter } from '../components/DashboardPeriodFilter';
@@ -59,8 +60,8 @@ const DIVISION_TABS = [
 ];
 
 const AdminDashboard = () => {
-  const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState(() => readFastCache('dashboard'));
+  const [loading, setLoading] = useState(() => !readFastCache('dashboard'));
   const [errorMessage, setErrorMessage] = useState('');
   const [selectedPhoto, setSelectedPhoto] = useState(null);
   const [photoTitle, setPhotoTitle] = useState('');
@@ -98,6 +99,7 @@ const AdminDashboard = () => {
         timeout: 45000,
       });
       setData(res.data);
+      writeFastCache('dashboard', res.data);
     } catch (err) {
       console.error('Gagal memuat dashboard admin:', err);
       if (!silent) {
@@ -115,7 +117,7 @@ const AdminDashboard = () => {
   };
 
   useEffect(() => {
-    fetchDashboard();
+    fetchDashboard({ silent: Boolean(readFastCache('dashboard')) });
   }, []);
 
   useAutoRefresh(

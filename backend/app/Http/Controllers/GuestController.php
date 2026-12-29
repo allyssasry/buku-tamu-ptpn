@@ -168,15 +168,6 @@ class GuestController extends Controller
 
     public function index(Request $request)
     {
-        if (!$request->filled('_ts')) {
-            self::ensureVendorColumns();
-            // Auto-heal legacy 'Terverifikasi' status to 'Sedang Berkunjung'
-            Guest::where('status', 'Terverifikasi')->update([
-                'status' => 'Sedang Berkunjung',
-                'check_in_at' => DB::raw('COALESCE(check_in_at, verified_at, NOW())')
-            ]);
-        }
-
         $query = Guest::with(['activeDeposit', 'verifiedBy', 'checkedOutBy'])
             ->select([
                 'id', 'name', 'institution', 'position', 'phone', 'email', 'address', 'notes',
