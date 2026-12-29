@@ -676,7 +676,26 @@ class DashboardController extends Controller
             'today_insiden' => $todayInsiden,
         ];
 
-        $totalActiveAreasCount = DB::table('areas')->where('active', 1)->count();
+        $activeAreas = DB::table('areas')->where('active', 1)->select(['id', 'name', 'floor'])->get();
+        $totalActiveAreasCount = $activeAreas->count();
+        $activeAreaIdSet = [];
+        $activeAreaByFloorName = [];
+        $activeAreaByName = [];
+        foreach ($activeAreas as $aa) {
+            $activeAreaIdSet[(int) $aa->id] = true;
+            $flKey = strtolower(trim((string) ($aa->floor ?? '')));
+            $nmKey = strtolower(trim((string) ($aa->name ?? '')));
+            if ($nmKey !== '') {
+                $activeAreaByFloorName["{$flKey}|{$nmKey}"] = (int) $aa->id;
+                if (!isset($activeAreaByName[$nmKey])) {
+                    $activeAreaByName[$nmKey] = (int) $aa->id;
+                }
+            }
+        }
+        $legacyCheckedAreaIds = array_values(array_filter(
+            $legacyCheckedAreaIds,
+            fn ($aid) => isset($activeAreaIdSet[(int) $aid])
+        ));
 
         $checklistChecksToday = 0;
         $checklistCheckedAreaIds = [];
@@ -691,17 +710,26 @@ class DashboardController extends Controller
             $activeSessionsCount = 0;
         }
         try {
-            $checkedItemsRows = DB::table('security_check_items')
-                ->where('is_checked', 1)
-                ->select(['area_id', 'checked_at'])
+            $checkedItemsRows = DB::table('security_check_items as ci')
+                ->leftJoin('security_check_sessions as cs', 'cs.id', '=', 'ci.session_id')
+                ->where('ci.is_checked', 1)
+                ->select(['ci.area_id', 'ci.location_name', 'ci.checked_at', 'cs.floor as session_floor'])
                 ->get();
             $totalChecklistChecksAll = $checkedItemsRows->count();
             foreach ($checkedItemsRows as $ci) {
                 $ciDt = $ci->checked_at ? Carbon::parse($ci->checked_at) : null;
                 if ($ciDt && $ciDt->isSameDay($todayCarbon)) {
                     $checklistChecksToday++;
-                    if (!empty($ci->area_id)) {
-                        $checklistCheckedAreaIds[] = $ci->area_id;
+                    $resolvedAreaId = null;
+                    if (!empty($ci->area_id) && isset($activeAreaIdSet[(int) $ci->area_id])) {
+                        $resolvedAreaId = (int) $ci->area_id;
+                    } else {
+                        $flKey = strtolower(trim((string) ($ci->session_floor ?? '')));
+                        $nmKey = strtolower(trim((string) ($ci->location_name ?? '')));
+                        $resolvedAreaId = $activeAreaByFloorName["{$flKey}|{$nmKey}"] ?? ($activeAreaByName[$nmKey] ?? null);
+                    }
+                    if ($resolvedAreaId !== null) {
+                        $checklistCheckedAreaIds[] = $resolvedAreaId;
                     }
                 }
                 if ($periodStart === null || ($ciDt && $ciDt->betweenIncluded($periodStart, $periodEnd))) {
@@ -1121,85 +1149,103 @@ class DashboardController extends Controller
                 break;
 
             case 'checked_areas':
+            case 'unchecked_areas':
                 $legacyCheckedIds = SecurityLog::whereDate('checked_at', $today)->pluck('area_id')->toArray();
+                $allActiveAreas = Area::where('active', true)->orderBy('floor')->orderBy('name')->get();
+                $activeByFloorName = [];
+                $activeByName = [];
+                $activeIdSet = [];
+                foreach ($allActiveAreas as $aa) {
+                    $activeIdSet[(int) $aa->id] = true;
+                    $flKey = strtolower(trim((string) ($aa->floor ?? '')));
+                    $nmKey = strtolower(trim((string) ($aa->name ?? '')));
+                    if ($nmKey !== '') {
+                        $activeByFloorName["{$flKey}|{$nmKey}"] = (int) $aa->id;
+                        if (!isset($activeByName[$nmKey])) {
+                            $activeByName[$nmKey] = (int) $aa->id;
+                        }
+                    }
+                }
+
                 $checklistCheckedRows = \Illuminate\Support\Facades\Schema::hasTable('security_check_items')
                     ? DB::table('security_check_items as ci')
                         ->join('security_check_sessions as cs', 'cs.id', '=', 'ci.session_id')
                         ->where('ci.is_checked', 1)
                         ->whereDate('ci.checked_at', $today)
-                        ->whereNotNull('ci.area_id')
-                        ->select(['ci.area_id', 'ci.description', 'ci.checked_at', 'cs.officer_name'])
+                        ->select(['ci.area_id', 'ci.location_name', 'ci.description', 'ci.checked_at', 'cs.floor as session_floor', 'cs.officer_name'])
                         ->orderByDesc('ci.checked_at')
                         ->get()
                     : collect();
-                $checklistAreaMap = $checklistCheckedRows->keyBy('area_id');
-                $checkedAreaIds = array_values(array_unique(array_merge($legacyCheckedIds, $checklistCheckedRows->pluck('area_id')->toArray())));
 
-                $items = Area::where('active', true)
-                    ->whereIn('id', $checkedAreaIds)
-                    ->orderBy('floor')
-                    ->orderBy('name')
-                    ->get()
-                    ->map(function ($area) use ($today, $baseUrl, $checklistAreaMap) {
-                        $latestLog = SecurityLog::with('security:id,name')
-                            ->select([
-                                'id', 'security_id', 'area_id', 'status', 'description', 'notes', 'checked_at',
-                                DB::raw("CASE WHEN photo IS NOT NULL AND photo != '' THEN 1 ELSE 0 END as has_photo")
-                            ])
-                            ->where('area_id', $area->id)
-                            ->whereDate('checked_at', $today)
-                            ->latest('checked_at')
-                            ->first();
-                        $chk = $checklistAreaMap->get($area->id);
+                $checklistAreaMap = [];
+                $resolvedChecklistIds = [];
+                foreach ($checklistCheckedRows as $cr) {
+                    $aid = (!empty($cr->area_id) && isset($activeIdSet[(int) $cr->area_id]))
+                        ? (int) $cr->area_id
+                        : ($activeByFloorName[strtolower(trim((string) ($cr->session_floor ?? ''))) . '|' . strtolower(trim((string) ($cr->location_name ?? '')))]
+                            ?? ($activeByName[strtolower(trim((string) ($cr->location_name ?? '')))] ?? null));
+                    if ($aid !== null) {
+                        $resolvedChecklistIds[] = $aid;
+                        if (!isset($checklistAreaMap[$aid])) {
+                            $checklistAreaMap[$aid] = $cr;
+                        }
+                    }
+                }
+                $checkedAreaIds = array_values(array_unique(array_merge(
+                    array_values(array_filter($legacyCheckedIds, fn ($id) => isset($activeIdSet[(int) $id]))),
+                    $resolvedChecklistIds
+                )));
 
-                        return [
-                            'id' => $area->id,
-                            'name' => $area->name,
-                            'floor' => $area->floor,
-                            'description' => $chk?->description ?? $area->description,
-                            'latest_status' => $latestLog?->status ?? 'Sudah Diperiksa',
-                            'checked_at' => $chk?->checked_at ?? $latestLog?->checked_at,
-                            'security_name' => $chk?->officer_name ?? $latestLog?->security?->name ?? '-',
-                            'notes' => $chk?->description ?? $latestLog?->notes ?? $latestLog?->description,
-                            'photo_url' => $latestLog?->has_photo ? "$baseUrl/security-logs/{$latestLog->id}/photo" : null,
-                        ];
-                    });
-                $title = 'Area Sudah Diperiksa Hari Ini';
-                $subtitle = 'Daftar titik lokasi yang telah diinspeksi oleh petugas security hari ini';
-                $category = 'area_checked';
-                $linkTo = '/security-book';
-                break;
+                if ($type === 'checked_areas') {
+                    $items = $allActiveAreas
+                        ->whereIn('id', $checkedAreaIds)
+                        ->values()
+                        ->map(function ($area) use ($today, $baseUrl, $checklistAreaMap) {
+                            $latestLog = SecurityLog::with('security:id,name')
+                                ->select([
+                                    'id', 'security_id', 'area_id', 'status', 'description', 'notes', 'checked_at',
+                                    DB::raw("CASE WHEN photo IS NOT NULL AND photo != '' THEN 1 ELSE 0 END as has_photo")
+                                ])
+                                ->where('area_id', $area->id)
+                                ->whereDate('checked_at', $today)
+                                ->latest('checked_at')
+                                ->first();
+                            $chk = $checklistAreaMap[$area->id] ?? null;
 
-            case 'unchecked_areas':
-                $legacyCheckedIds = SecurityLog::whereDate('checked_at', $today)->pluck('area_id')->toArray();
-                $checklistCheckedIds = \Illuminate\Support\Facades\Schema::hasTable('security_check_items')
-                    ? DB::table('security_check_items')
-                        ->where('is_checked', 1)
-                        ->whereDate('checked_at', $today)
-                        ->whereNotNull('area_id')
-                        ->pluck('area_id')
-                        ->toArray()
-                    : [];
-                $checkedAreaIds = array_values(array_unique(array_merge($legacyCheckedIds, $checklistCheckedIds)));
-
-                $items = Area::where('active', true)
-                    ->whereNotIn('id', $checkedAreaIds)
-                    ->orderBy('floor')
-                    ->orderBy('name')
-                    ->get()
-                    ->map(function ($area) {
-                        return [
-                            'id' => $area->id,
-                            'name' => $area->name,
-                            'floor' => $area->floor,
-                            'description' => $area->description,
-                            'status' => 'Perlu Patroli Shift Ini',
-                        ];
-                    });
-                $title = 'Area Belum Diperiksa Hari Ini';
-                $subtitle = 'Daftar lokasi gedung yang belum mendapatkan patroli pada hari ini';
-                $category = 'area_unchecked';
-                $linkTo = '/security-book';
+                            return [
+                                'id' => $area->id,
+                                'name' => $area->name,
+                                'floor' => $area->floor,
+                                'description' => $chk?->description ?? $area->description,
+                                'latest_status' => $latestLog?->status ?? 'Sudah Diperiksa',
+                                'checked_at' => $chk?->checked_at ?? $latestLog?->checked_at,
+                                'security_name' => $chk?->officer_name ?? $latestLog?->security?->name ?? '-',
+                                'notes' => $chk?->description ?? $latestLog?->notes ?? $latestLog?->description,
+                                'photo_url' => $latestLog?->has_photo ? "$baseUrl/security-logs/{$latestLog->id}/photo" : null,
+                            ];
+                        });
+                    $title = 'Area Sudah Diperiksa Hari Ini';
+                    $subtitle = 'Daftar titik lokasi yang telah diinspeksi oleh petugas security hari ini';
+                    $category = 'area_checked';
+                    $linkTo = '/security-book';
+                } else {
+                    $items = $allActiveAreas
+                        ->whereNotIn('id', $checkedAreaIds)
+                        ->values()
+                        ->map(function ($area) {
+                            return [
+                                'id' => $area->id,
+                                'name' => $area->name,
+                                'floor' => $area->floor,
+                                'description' => $area->description,
+                                'status' => 'Perlu Patroli Shift Ini',
+                            ];
+                        });
+                    $title = 'Area Belum Diperiksa Hari Ini';
+                    $subtitle = 'Daftar lokasi gedung yang belum mendapatkan patroli pada hari ini';
+                    $category = 'area_unchecked';
+                    $linkTo = '/security-book';
+                }
                 break;
 
             case 'active_sessions':

@@ -277,7 +277,10 @@ const AdminDashboard = () => {
     {
       title: 'Total Pemeriksaan Security',
       value: security_stats?.checks_today || 0,
-      sub: `${security_stats?.checked_areas_count || 0} dari ${security_stats?.total_areas || 0} area hari ini`,
+      sub:
+        Number(security_stats?.checks_today || 0) > Number(security_stats?.checked_areas_count || 0)
+          ? `${security_stats?.checked_areas_count || 0} dari ${security_stats?.total_areas || 0} area unik (${security_stats?.checks_today || 0}x pengecekan)`
+          : `${security_stats?.checked_areas_count || 0} dari ${security_stats?.total_areas || 0} area hari ini`,
       icon: ShieldCheck,
       onClick: () => handleCardClick('checks_today'),
     },

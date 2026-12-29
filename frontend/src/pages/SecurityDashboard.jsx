@@ -487,7 +487,10 @@ const SecurityDashboard = () => {
     {
       title: 'Patroli Area Hari Ini',
       value: security_stats?.checks_today || 0,
-      sub: `${security_stats?.checked_areas_count || 0} dari ${security_stats?.total_areas || 0} area dicek`,
+      sub:
+        Number(security_stats?.checks_today || 0) > Number(security_stats?.checked_areas_count || 0)
+          ? `${security_stats?.checked_areas_count || 0} dari ${security_stats?.total_areas || 0} area unik (${security_stats?.checks_today || 0}x pengecekan)`
+          : `${security_stats?.checked_areas_count || 0} dari ${security_stats?.total_areas || 0} area dicek`,
       icon: ShieldCheck,
       accent: '#059669',
       bg: '#ecfdf5',
