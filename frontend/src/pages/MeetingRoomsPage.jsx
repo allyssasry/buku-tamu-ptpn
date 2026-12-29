@@ -3,6 +3,7 @@ import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useAutoRefresh } from '../hooks/useAutoRefresh';
 import { readFastCache, writeFastCache } from '../utils/fastCache';
+import { getWibDateString } from '../utils/dateTime';
 import {
   DoorOpen,
   Calendar,
@@ -26,19 +27,7 @@ import {
   Trash2,
 } from 'lucide-react';
 
-const getTodayWibDate = () => {
-  try {
-    const parts = new Intl.DateTimeFormat('en-CA', {
-      timeZone: 'Asia/Jakarta',
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-    }).format(new Date());
-    return parts;
-  } catch {
-    return new Date().toISOString().slice(0, 10);
-  }
-};
+const getTodayWibDate = () => getWibDateString();
 
 const formatReadableDate = (isoDate) => {
   if (!isoDate) return '-';

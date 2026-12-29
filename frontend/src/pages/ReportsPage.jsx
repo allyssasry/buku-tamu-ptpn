@@ -5,6 +5,7 @@ import ImageModal from '../components/ImageModal';
 import * as XLSX from 'xlsx';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import { getWibDateString } from '../utils/dateTime';
 import {
   FileSpreadsheet,
   FileText,
@@ -106,7 +107,7 @@ const ReportsPage = () => {
     const ws = XLSX.utils.json_to_sheet(excelRows);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "Rekap Tamu, Magang & Vendor");
-    XLSX.writeFile(wb, `Laporan_Rekap_Kunjungan_${new Date().toISOString().split('T')[0]}.xlsx`);
+    XLSX.writeFile(wb, `Laporan_Rekap_Kunjungan_${getWibDateString()}.xlsx`);
   };
 
   const exportGuestsPDF = () => {
@@ -141,7 +142,7 @@ const ReportsPage = () => {
       headStyles: { fillColor: [37, 99, 235] },
     });
 
-    doc.save(`Laporan_Buku_Tamu_Magang_${new Date().toISOString().split('T')[0]}.pdf`);
+    doc.save(`Laporan_Buku_Tamu_Magang_${getWibDateString()}.pdf`);
   };
 
   const exportSecurityExcel = () => {
@@ -160,7 +161,7 @@ const ReportsPage = () => {
     const ws = XLSX.utils.json_to_sheet(excelRows);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "Rekap Security Book");
-    XLSX.writeFile(wb, `Laporan_Security_Book_${new Date().toISOString().split('T')[0]}.xlsx`);
+    XLSX.writeFile(wb, `Laporan_Security_Book_${getWibDateString()}.xlsx`);
   };
 
   const exportSecurityPDF = () => {
@@ -191,7 +192,7 @@ const ReportsPage = () => {
       headStyles: { fillColor: [5, 150, 105] },
     });
 
-    doc.save(`Laporan_Security_Book_${new Date().toISOString().split('T')[0]}.pdf`);
+    doc.save(`Laporan_Security_Book_${getWibDateString()}.pdf`);
   };
 
   return (

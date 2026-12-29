@@ -53,6 +53,25 @@ class ErrorBoundary extends React.Component {
 
 const APP_MODE = import.meta.env.VITE_APP_MODE || 'all'; // 'all' | 'guest' | 'portal'
 
+const getRoleHome = (role) => {
+  if (role === 'admin') return '/admin/dashboard';
+  if (role === 'security') return '/security/dashboard';
+  if (role === 'pimpinan') return '/pimpinan/dashboard';
+  return APP_MODE === 'portal' ? '/login' : '/guest-form';
+};
+
+const RoleRoute = ({ allowedRoles, children }) => {
+  const { user, loading } = useAuth();
+  if (loading) return null;
+  if (!user) {
+    return <Navigate to="/login" replace />;
+  }
+  if (!allowedRoles.includes(user.role)) {
+    return <Navigate to={getRoleHome(user.role)} replace />;
+  }
+  return children;
+};
+
 const RootRedirect = () => {
   const { user, loading } = useAuth();
   if (loading) {
@@ -103,22 +122,120 @@ function App() {
 
               {/* Protected Application Routes */}
               <Route element={<Layout />}>
-                <Route path="/admin/dashboard" element={<AdminDashboard />} />
-                <Route path="/security/dashboard" element={<SecurityDashboard />} />
-                <Route path="/pimpinan/dashboard" element={<PimpinanDashboard />} />
+                <Route
+                  path="/admin/dashboard"
+                  element={
+                    <RoleRoute allowedRoles={['admin']}>
+                      <AdminDashboard />
+                    </RoleRoute>
+                  }
+                />
+                <Route
+                  path="/security/dashboard"
+                  element={
+                    <RoleRoute allowedRoles={['security']}>
+                      <SecurityDashboard />
+                    </RoleRoute>
+                  }
+                />
+                <Route
+                  path="/pimpinan/dashboard"
+                  element={
+                    <RoleRoute allowedRoles={['pimpinan']}>
+                      <PimpinanDashboard />
+                    </RoleRoute>
+                  }
+                />
 
-                <Route path="/guests" element={<GuestList />} />
-                <Route path="/deposits" element={<IdentityDepositPage />} />
-                <Route path="/security-book" element={<SecurityBookPage />} />
-                <Route path="/meeting-rooms" element={<MeetingRoomsPage />} />
-                <Route path="/reports" element={<ReportsPage />} />
-                <Route path="/ai-analysis" element={<AiAnalysisPage />} />
+                <Route
+                  path="/guests"
+                  element={
+                    <RoleRoute allowedRoles={['admin', 'security', 'pimpinan']}>
+                      <GuestList />
+                    </RoleRoute>
+                  }
+                />
+                <Route
+                  path="/deposits"
+                  element={
+                    <RoleRoute allowedRoles={['admin', 'security', 'pimpinan']}>
+                      <IdentityDepositPage />
+                    </RoleRoute>
+                  }
+                />
+                <Route
+                  path="/security-book"
+                  element={
+                    <RoleRoute allowedRoles={['admin', 'security', 'pimpinan']}>
+                      <SecurityBookPage />
+                    </RoleRoute>
+                  }
+                />
+                <Route
+                  path="/meeting-rooms"
+                  element={
+                    <RoleRoute allowedRoles={['admin', 'security', 'pimpinan']}>
+                      <MeetingRoomsPage />
+                    </RoleRoute>
+                  }
+                />
+                <Route
+                  path="/reports"
+                  element={
+                    <RoleRoute allowedRoles={['admin', 'pimpinan']}>
+                      <ReportsPage />
+                    </RoleRoute>
+                  }
+                />
+                <Route
+                  path="/ai-analysis"
+                  element={
+                    <RoleRoute allowedRoles={['admin', 'pimpinan']}>
+                      <AiAnalysisPage />
+                    </RoleRoute>
+                  }
+                />
 
-                <Route path="/admin/buildings" element={<MasterBuildingsPage />} />
-                <Route path="/admin/floors" element={<MasterFloorsPage />} />
-                <Route path="/admin/areas" element={<MasterAreasPage />} />
-                <Route path="/admin/users" element={<UserManagementPage />} />
-                <Route path="/admin/audit-logs" element={<AuditLogsPage />} />
+                <Route
+                  path="/admin/buildings"
+                  element={
+                    <RoleRoute allowedRoles={['admin']}>
+                      <MasterBuildingsPage />
+                    </RoleRoute>
+                  }
+                />
+                <Route
+                  path="/admin/floors"
+                  element={
+                    <RoleRoute allowedRoles={['admin']}>
+                      <MasterFloorsPage />
+                    </RoleRoute>
+                  }
+                />
+                <Route
+                  path="/admin/areas"
+                  element={
+                    <RoleRoute allowedRoles={['admin']}>
+                      <MasterAreasPage />
+                    </RoleRoute>
+                  }
+                />
+                <Route
+                  path="/admin/users"
+                  element={
+                    <RoleRoute allowedRoles={['admin']}>
+                      <UserManagementPage />
+                    </RoleRoute>
+                  }
+                />
+                <Route
+                  path="/admin/audit-logs"
+                  element={
+                    <RoleRoute allowedRoles={['admin']}>
+                      <AuditLogsPage />
+                    </RoleRoute>
+                  }
+                />
               </Route>
 
               <Route path="*" element={<Navigate to="/" replace />} />

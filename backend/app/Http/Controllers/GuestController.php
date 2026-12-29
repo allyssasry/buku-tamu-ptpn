@@ -457,75 +457,146 @@ class GuestController extends Controller
 
     public function update(Request $request, $id)
     {
-        $guest = Guest::findOrFail($id);
+        $user = $request->user();
+        if (!in_array($user?->role, ['admin', 'security'], true)) {
+            return response()->json([
+                'message' => 'Hanya Admin atau Security yang berwenang memperbarui data tamu.',
+            ], 403);
+        }
 
-        $request->validate([
+        $guest = Guest::findOrFail($id);
+        $effectiveCategory = $request->input('category', $guest->category ?: 'tamu');
+        $isMagang = $effectiveCategory === 'magang';
+        $isVendor = $effectiveCategory === 'vendor';
+
+        $validated = $request->validate([
             'name' => 'sometimes|required|string|max:255',
-            'institution' => 'sometimes|required|string|max:255',
-            'phone' => 'sometimes|required|string|regex:/^[0-9]+$/|max:50',
-            'purpose' => 'sometimes|required|string',
-            'meeting_with' => 'sometimes|required|string|max:255',
-            'destination_division' => 'sometimes|required|string|max:255',
-            'destination_floor' => 'sometimes|required|string|max:255',
-            'identity_type' => 'sometimes|required|string',
-            'identity_number' => 'sometimes|nullable|string|regex:/^[0-9]*$/|max:100',
-            'category' => 'sometimes|nullable|string|in:tamu,magang,vendor',
+            'institution' => $isMagang ? 'sometimes|nullable|string|max:255' : 'sometimes|required|string|max:255',
+            'position' => 'sometimes|nullable|string|max:255',
+            'phone' => $isMagang ? 'sometimes|nullable|string|regex:/^[0-9]*$/|max:50' : 'sometimes|required|string|regex:/^[0-9]+$/|max:50',
+            'email' => 'sometimes|nullable|email|max:255',
+            'address' => 'sometimes|nullable|string',
+            'notes' => 'sometimes|nullable|string',
+            'category' => 'sometimes|required|string|in:tamu,magang,vendor',
             'card_number' => 'sometimes|nullable|string|max:100',
-            'work_order_number' => 'nullable|string|max:255',
-            'items_brought_in' => 'nullable|string',
-            'items_brought_out' => 'nullable|string',
-            'notes' => 'nullable|string',
-            'status' => 'sometimes|required|string',
+            'purpose' => $isMagang ? 'sometimes|nullable|string' : 'sometimes|required|string',
+            'work_order_number' => 'sometimes|nullable|string|max:255',
+            'items_brought_in' => 'sometimes|nullable|string',
+            'items_brought_out' => 'sometimes|nullable|string',
+            'meeting_with' => ($isMagang || $isVendor) ? 'sometimes|nullable|string|max:255' : 'sometimes|required|string|max:255',
+            'destination_division' => 'sometimes|required|string|max:255',
+            'destination_floor' => 'sometimes|nullable|string|max:255',
+            'identity_type' => 'sometimes|nullable|string|in:KTP,SIM,ID Card,ID Pegawai,Passport,Lainnya',
+            'identity_number' => 'sometimes|nullable|string|regex:/^[0-9]*$/|max:100',
+            'status' => 'sometimes|required|string|in:Menunggu Verifikasi,Sedang Berkunjung,Sudah Keluar,Dibatalkan',
         ], [
             'phone.required' => 'Nomor HP / WhatsApp wajib diisi.',
             'phone.regex' => 'Nomor HP / WhatsApp hanya boleh berisi angka.',
             'identity_number.regex' => 'Nomor identitas hanya boleh berisi angka.',
+            'status.in' => 'Status kunjungan tidak valid.',
+            'category.in' => 'Kategori tamu harus tamu, magang, atau vendor.',
         ]);
 
-        $data = $request->only([
+        $data = [];
+        $scalarFields = [
             'name', 'institution', 'position', 'phone', 'email', 'address',
-            'notes', 'category', 'card_number', 'purpose', 'work_order_number',
-            'items_brought_in', 'items_brought_out', 'meeting_with', 'destination_division',
-            'destination_floor', 'identity_type', 'identity_number', 'status'
-        ]);
+            'notes', 'category', 'purpose', 'work_order_number',
+            'items_brought_in', 'items_brought_out', 'meeting_with',
+            'destination_division', 'destination_floor', 'identity_type',
+            'identity_number', 'status',
+        ];
 
-        if ($request->has('card_number') && $request->filled('card_number')) {
-            $cardNumber = trim($request->card_number);
-            $cat = $request->input('category', $guest->category);
-            $inUse = Guest::where('card_number', $cardNumber)
-                ->where('category', $cat)
-                ->where('status', '!=', 'Sudah Keluar')
-                ->where('id', '!=', $id)
-                ->first();
+        foreach ($scalarFields as $field) {
+            if (array_key_exists($field, $validated)) {
+                $val = $validated[$field];
+                if ($field === 'destination_floor') {
+                    $data[$field] = filled($val) ? trim((string) $val) : '-';
+                } elseif ($field === 'identity_number') {
+                    $data[$field] = filled($val) ? trim((string) $val) : null;
+                } elseif ($field === 'institution' && $isMagang && !filled($val)) {
+                    $data[$field] = 'Siswa / Mahasiswa Magang';
+                } elseif ($field === 'purpose' && $isMagang && !filled($val)) {
+                    $data[$field] = 'Kegiatan Magang / PKL';
+                } elseif ($field === 'meeting_with' && !filled($val)) {
+                    $data[$field] = $isMagang ? 'Pembimbing Divisi' : '-';
+                } else {
+                    $data[$field] = is_string($val) ? trim($val) : $val;
+                }
+            }
+        }
 
-            if ($inUse) {
-                $cardLabel = $cat === 'magang' ? 'Kartu Magang' : ($cat === 'vendor' ? 'Kartu Vendor' : 'Kartu Tamu');
-                return response()->json([
-                    'message' => "Nomor {$cardLabel} {$cardNumber} sedang digunakan oleh {$inUse->name} ({$inUse->institution}) dan belum dikembalikan."
-                ], 422);
+        if (array_key_exists('card_number', $validated)) {
+            $cardNumber = filled($validated['card_number']) ? trim((string) $validated['card_number']) : null;
+            if ($cardNumber) {
+                if (is_numeric($cardNumber) && (int) $cardNumber >= 1 && (int) $cardNumber <= 50) {
+                    $cardNumber = str_pad((int) $cardNumber, 3, '0', STR_PAD_LEFT);
+                }
+                $inUse = Guest::where('card_number', $cardNumber)
+                    ->where('category', $effectiveCategory)
+                    ->whereNotIn('status', ['Sudah Keluar', 'Dibatalkan'])
+                    ->where('id', '!=', $id)
+                    ->first();
+
+                if ($inUse) {
+                    $cardLabel = $isMagang ? 'Kartu Magang' : ($isVendor ? 'Kartu Vendor' : 'Kartu Tamu');
+                    return response()->json([
+                        'message' => "Nomor {$cardLabel} {$cardNumber} sedang digunakan oleh {$inUse->name} ({$inUse->institution}) dan belum dikembalikan.",
+                    ], 422);
+                }
             }
             $data['card_number'] = $cardNumber;
         }
 
         if ($request->hasFile('identity_photo') || $request->filled('identity_photo')) {
             $newPhoto = FileStorageService::storePhoto($request->file('identity_photo') ?? $request->input('identity_photo'), 'identities');
-            if ($newPhoto) $data['identity_photo'] = $newPhoto;
+            if ($newPhoto) {
+                $data['identity_photo'] = $newPhoto;
+            }
         }
 
         if ($request->hasFile('guest_photo') || $request->filled('guest_photo')) {
             $newGuestPhoto = FileStorageService::storePhoto($request->file('guest_photo') ?? $request->input('guest_photo'), 'guests');
-            if ($newGuestPhoto) $data['guest_photo'] = $newGuestPhoto;
+            if ($newGuestPhoto) {
+                $data['guest_photo'] = $newGuestPhoto;
+            }
         }
 
         if ($request->hasFile('work_order_document') || $request->filled('work_order_document')) {
             $newDoc = FileStorageService::storeDocument($request->file('work_order_document') ?? $request->input('work_order_document'), 'documents');
-            if ($newDoc) $data['work_order_document'] = $newDoc;
+            if ($newDoc) {
+                $data['work_order_document'] = $newDoc;
+            }
+        }
+
+        $now = Carbon::now();
+        if (isset($data['status']) && $data['status'] !== $guest->status) {
+            if ($data['status'] === 'Sedang Berkunjung') {
+                $data['verified_at'] = $guest->verified_at ?? $now;
+                $data['verified_by'] = $guest->verified_by ?? $user->id;
+                $data['check_in_at'] = $guest->check_in_at ?? $now;
+            } elseif ($data['status'] === 'Sudah Keluar') {
+                $data['check_out_at'] = $guest->check_out_at ?? $now;
+                $data['checked_out_by'] = $guest->checked_out_by ?? $user->id;
+                $activeDeposit = $guest->activeDeposit;
+                if ($activeDeposit) {
+                    $activeDeposit->update([
+                        'status' => 'Sudah Dikembalikan',
+                        'returned_at' => $now,
+                        'returned_by' => $user->id,
+                    ]);
+                }
+            }
         }
 
         $guest->update($data);
+        $guest->load(['activeDeposit', 'verifiedBy', 'checkedOutBy']);
+        $guest->identity_photo_url = FileStorageService::formatUrl($guest->identity_photo);
+        $guest->guest_photo_url = FileStorageService::formatUrl($guest->guest_photo);
+        $guest->work_order_document_url = FileStorageService::formatUrl($guest->work_order_document);
+        unset($guest->identity_photo, $guest->guest_photo, $guest->work_order_document);
 
         AuditLog::log(
-            $request->user()?->id,
+            $user->id,
             'UPDATE_GUEST',
             'GUEST',
             "Pembaruan data tamu ID {$guest->id} ({$guest->name})."

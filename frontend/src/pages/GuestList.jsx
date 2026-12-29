@@ -4,6 +4,7 @@ import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useAutoRefresh, notifyLiveDataChange } from '../hooks/useAutoRefresh';
 import { readFastCache, writeFastCache, removeFastCache } from '../utils/fastCache';
+import { getWibDateString } from '../utils/dateTime';
 import StatusBadge from '../components/StatusBadge';
 import ImageModal from '../components/ImageModal';
 import ConfirmationDialog from '../components/ConfirmationDialog';
@@ -554,7 +555,7 @@ const GuestList = () => {
               setSearch('');
               setStatus('all');
               setFloor('all');
-              setDate(new Date().toISOString().split('T')[0]);
+              setDate(getWibDateString());
             }}
             className="btn btn-secondary btn-sm"
           >

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import api from '../api/client';
 import jsPDF from 'jspdf';
+import { getWibDateDaysAgo, getWibDateString } from '../utils/dateTime';
 import {
   TrendingUp,
   Users,
@@ -21,12 +22,8 @@ import {
 } from 'recharts';
 
 const AiAnalysisPage = () => {
-  const [startDate, setStartDate] = useState(() => {
-    const d = new Date();
-    d.setDate(d.getDate() - 7);
-    return d.toISOString().split('T')[0];
-  });
-  const [endDate, setEndDate] = useState(() => new Date().toISOString().split('T')[0]);
+  const [startDate, setStartDate] = useState(() => getWibDateDaysAgo(7));
+  const [endDate, setEndDate] = useState(() => getWibDateString());
 
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState(null);
