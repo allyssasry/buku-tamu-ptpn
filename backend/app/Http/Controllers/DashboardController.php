@@ -623,23 +623,60 @@ class DashboardController extends Controller
             ],
         ];
 
-        // 2. Security Metrics (lightweight, zero information_schema calls, zero base64 blobs)
-        $secSummary = DB::table('security_logs')->selectRaw("
-            COUNT(*) as total_checks,
-            COALESCE(SUM(CASE WHEN DATE(checked_at) = ? THEN 1 ELSE 0 END), 0) as checks_today,
-            COALESCE(SUM(CASE WHEN status = 'Aman' THEN 1 ELSE 0 END), 0) as total_aman,
-            COALESCE(SUM(CASE WHEN status = 'Perlu Perhatian' THEN 1 ELSE 0 END), 0) as total_perlu_perhatian,
-            COALESCE(SUM(CASE WHEN status = 'Insiden' THEN 1 ELSE 0 END), 0) as total_insiden,
-            COALESCE(SUM(CASE WHEN DATE(checked_at) = ? AND status = 'Aman' THEN 1 ELSE 0 END), 0) as today_aman,
-            COALESCE(SUM(CASE WHEN DATE(checked_at) = ? AND status = 'Perlu Perhatian' THEN 1 ELSE 0 END), 0) as today_perlu_perhatian,
-            COALESCE(SUM(CASE WHEN DATE(checked_at) = ? AND status = 'Insiden' THEN 1 ELSE 0 END), 0) as today_insiden
-        ", [$today, $today, $today, $today])->first();
+        // 2. Security Metrics (single lightweight scan for counts + single JOIN query for latest 5)
+        $allSecLogs = DB::table('security_logs')
+            ->select(['area_id', 'status', 'checked_at'])
+            ->get();
+
+        $totalChecksLegacy = $allSecLogs->count();
+        $checksTodayLegacy = 0;
+        $totalAman = 0;
+        $totalPerluPerhatian = 0;
+        $totalInsiden = 0;
+        $todayAman = 0;
+        $todayPerluPerhatian = 0;
+        $todayInsiden = 0;
+        $periodLegacyChecks = 0;
+        $legacyCheckedAreaIds = [];
+
+        foreach ($allSecLogs as $sl) {
+            $slDt = $sl->checked_at ? Carbon::parse($sl->checked_at) : null;
+            $isTodayLog = $slDt && $slDt->isSameDay($todayCarbon);
+
+            if ($sl->status === 'Aman') $totalAman++;
+            elseif ($sl->status === 'Perlu Perhatian') $totalPerluPerhatian++;
+            elseif ($sl->status === 'Insiden') $totalInsiden++;
+
+            if ($isTodayLog) {
+                $checksTodayLegacy++;
+                if (!empty($sl->area_id)) {
+                    $legacyCheckedAreaIds[] = $sl->area_id;
+                }
+                if ($sl->status === 'Aman') $todayAman++;
+                elseif ($sl->status === 'Perlu Perhatian') $todayPerluPerhatian++;
+                elseif ($sl->status === 'Insiden') $todayInsiden++;
+            }
+
+            if ($periodStart !== null && $periodEnd !== null && $slDt && $slDt->betweenIncluded($periodStart, $periodEnd)) {
+                $periodLegacyChecks++;
+            }
+        }
+        if ($periodStart === null) {
+            $periodLegacyChecks = $totalChecksLegacy;
+        }
+
+        $secSummary = (object) [
+            'total_checks' => $totalChecksLegacy,
+            'checks_today' => $checksTodayLegacy,
+            'total_aman' => $totalAman,
+            'total_perlu_perhatian' => $totalPerluPerhatian,
+            'total_insiden' => $totalInsiden,
+            'today_aman' => $todayAman,
+            'today_perlu_perhatian' => $todayPerluPerhatian,
+            'today_insiden' => $todayInsiden,
+        ];
 
         $totalActiveAreasCount = DB::table('areas')->where('active', 1)->count();
-        $legacyCheckedAreaIds = DB::table('security_logs')
-            ->whereDate('checked_at', $today)
-            ->pluck('area_id')
-            ->toArray();
 
         $checklistChecksToday = 0;
         $checklistCheckedAreaIds = [];
@@ -675,15 +712,8 @@ class DashboardController extends Controller
             $totalChecklistChecksAll = 0;
         }
 
-        if ($periodStart !== null && $periodEnd !== null) {
-            $periodLegacyChecks = DB::table('security_logs')
-                ->whereBetween('checked_at', [$periodStart->toDateTimeString(), $periodEnd->toDateTimeString()])
-                ->count();
-        } else {
-            $periodLegacyChecks = (int) ($secSummary->total_checks ?? 0);
-        }
         $periodChecksCount = (int) $periodLegacyChecks + (int) $periodChecklistChecks;
-        $totalChecksAll = (int) ($secSummary->total_checks ?? 0) + (int) $totalChecklistChecksAll;
+        $totalChecksAll = (int) $totalChecksLegacy + (int) $totalChecklistChecksAll;
 
         $checkedAreasCount = count(array_unique(array_merge($legacyCheckedAreaIds, $checklistCheckedAreaIds)));
         $uncheckedAreasCount = max(0, $totalActiveAreasCount - $checkedAreasCount);
@@ -709,18 +739,49 @@ class DashboardController extends Controller
                 return $g;
             });
 
-        // Recent security checks (explicit columns, NO base64 photo column!)
-        $recentSecurityLogs = SecurityLog::with(['security:id,name', 'area:id,name,floor,building_id', 'area.building:id,name'])
+        // Recent security checks (single LEFT JOIN query, NO base64 photo column!)
+        $recentSecurityLogs = DB::table('security_logs as sl')
+            ->leftJoin('users as u', 'sl.security_id', '=', 'u.id')
+            ->leftJoin('areas as a', 'sl.area_id', '=', 'a.id')
+            ->leftJoin('buildings as b', 'a.building_id', '=', 'b.id')
             ->select([
-                'id', 'security_id', 'area_id', 'status', 'description', 'notes', 'checked_at',
-                DB::raw("CASE WHEN photo IS NOT NULL AND photo != '' THEN 1 ELSE 0 END as has_photo"),
+                'sl.id', 'sl.security_id', 'sl.area_id', 'sl.status', 'sl.description', 'sl.notes', 'sl.checked_at',
+                DB::raw("CASE WHEN sl.photo IS NOT NULL AND sl.photo != '' THEN 1 ELSE 0 END as has_photo"),
+                'u.name as security_name',
+                'a.name as area_name',
+                'a.floor as area_floor',
+                'a.building_id as area_building_id',
+                'b.name as building_name',
             ])
-            ->latest('checked_at')
-            ->take(5)
+            ->orderByDesc('sl.checked_at')
+            ->limit(5)
             ->get()
             ->map(function ($l) use ($baseUrl) {
-                $l->photo_url = $l->has_photo ? "$baseUrl/security-logs/{$l->id}/photo" : null;
-                return $l;
+                return [
+                    'id' => $l->id,
+                    'security_id' => $l->security_id,
+                    'area_id' => $l->area_id,
+                    'status' => $l->status,
+                    'description' => $l->description,
+                    'notes' => $l->notes,
+                    'checked_at' => $l->checked_at,
+                    'has_photo' => (bool) $l->has_photo,
+                    'photo_url' => $l->has_photo ? "$baseUrl/security-logs/{$l->id}/photo" : null,
+                    'security' => $l->security_name ? [
+                        'id' => $l->security_id,
+                        'name' => $l->security_name,
+                    ] : null,
+                    'area' => $l->area_name ? [
+                        'id' => $l->area_id,
+                        'name' => $l->area_name,
+                        'floor' => $l->area_floor,
+                        'building_id' => $l->area_building_id,
+                        'building' => $l->building_name ? [
+                            'id' => $l->area_building_id,
+                            'name' => $l->building_name,
+                        ] : null,
+                    ] : null,
+                ];
             });
 
         return response()->json([
@@ -798,7 +859,7 @@ class DashboardController extends Controller
             ],
             'recent_guests' => $recentGuests,
             'recent_security_logs' => $recentSecurityLogs,
-        ]);
+        ])->header('Cache-Control', 'no-store, no-cache, must-revalidate');
     }
 
     public function drilldown(Request $request)

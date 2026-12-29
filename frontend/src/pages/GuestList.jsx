@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useAutoRefresh, notifyLiveDataChange } from '../hooks/useAutoRefresh';
-import { readFastCache, writeFastCache } from '../utils/fastCache';
+import { readFastCache, writeFastCache, removeFastCache } from '../utils/fastCache';
 import StatusBadge from '../components/StatusBadge';
 import ImageModal from '../components/ImageModal';
 import ConfirmationDialog from '../components/ConfirmationDialog';
@@ -207,7 +207,7 @@ const GuestList = () => {
         floor: floor !== 'all' ? floor : undefined,
         date: date || undefined,
         period: period || undefined,
-        ...(silent ? { _ts: Date.now() } : {}),
+        _ts: Date.now(),
       };
       const res = await api.get('/guests', { params });
       const rows = res.data.data || [];
@@ -296,7 +296,12 @@ const GuestList = () => {
 
       setIsBulkDeleteOpen(false);
       setSelectedGuestIds([]);
-      await Promise.all([fetchGuests(nextPage), fetchActiveCards()]);
+      setGuests((prev) => prev.filter((g) => !selectedGuestIds.includes(g.id)));
+      removeFastCache('guests_default_p1');
+      removeFastCache('dashboard');
+      removeFastCache('active_cards');
+      fetchGuests(nextPage, { silent: true });
+      fetchActiveCards();
       notifyLiveDataChange('guests');
 
       setFeedbackNotice({
@@ -323,7 +328,7 @@ const GuestList = () => {
         fetchActiveCards(),
       ]),
     {
-      intervalMs: 3000,
+      intervalMs: 2500,
       enabled: !actionConfirm.isOpen && !selectedGuest && !photoModal.isOpen && !isBulkDeleteOpen && !bulkDeleting,
     }
   );
@@ -472,6 +477,27 @@ const GuestList = () => {
         await api.delete(`/guests/${guest.id}`);
       }
 
+      if (type === 'delete') {
+        setGuests((prev) => prev.filter((g) => g.id !== guest.id));
+      } else {
+        const nextStatus = type === 'checkout' ? 'Sudah Keluar' : 'Sedang Berkunjung';
+        setGuests((prev) =>
+          prev.map((g) =>
+            g.id === guest.id
+              ? {
+                  ...g,
+                  status: nextStatus,
+                  card_number: cardNumber || g.card_number,
+                  destination_floor: destinationFloor || g.destination_floor,
+                  items_brought_out: itemsBroughtOut || g.items_brought_out,
+                }
+              : g
+          )
+        );
+      }
+      removeFastCache('guests_default_p1');
+      removeFastCache('dashboard');
+      removeFastCache('active_cards');
       setActionConfirm({
         isOpen: false,
         type: '',
@@ -485,13 +511,14 @@ const GuestList = () => {
         identityNumber: '',
       });
       if (selectedGuest && selectedGuest.id === guest.id) {
-        handleViewDetail(guest.id);
+        if (type === 'delete') setSelectedGuest(null);
+        else handleViewDetail(guest.id);
       }
       const nextPage =
         type === 'delete' && guests.length <= 1 && pagination.current_page > 1
           ? pagination.current_page - 1
           : pagination.current_page;
-      fetchGuests(nextPage);
+      fetchGuests(nextPage, { silent: true });
       fetchActiveCards();
       notifyLiveDataChange('guests');
     } catch (err) {

@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useAutoRefresh, notifyLiveDataChange } from '../hooks/useAutoRefresh';
-import { readFastCache, writeFastCache } from '../utils/fastCache';
+import { readFastCache, writeFastCache, removeFastCache } from '../utils/fastCache';
 import StatusBadge from '../components/StatusBadge';
 import CameraCapture from '../components/CameraCapture';
 import ConfirmationDialog from '../components/ConfirmationDialog';
@@ -304,6 +304,7 @@ const SecurityBookPage = () => {
         status: histStatus !== 'all' ? histStatus : undefined,
         date: histDate || undefined,
         search: histSearch || undefined,
+        _ts: Date.now(),
       };
       const res = await api.get('/security-checklists', { params });
       const payload = res.data || {};
@@ -439,7 +440,7 @@ const SecurityBookPage = () => {
       }
     },
     {
-      intervalMs: 12000,
+      intervalMs: 3000,
       enabled:
         !isChecklistModalOpen &&
         !detailModal.isOpen &&
@@ -518,7 +519,9 @@ const SecurityBookPage = () => {
     setActiveSession(null);
     setExpandedItemId(null);
     setItemErrors({});
-    fetchHistorySessions();
+    removeFastCache('security_book_sessions_p1');
+    removeFastCache('dashboard');
+    fetchHistorySessions(null, { silent: true });
   };
 
   // Start new empty checklist session
@@ -560,7 +563,10 @@ const SecurityBookPage = () => {
       }, { replace: true });
 
       setExpandedItemId(newSession.items?.[0]?.id || null);
-      fetchHistorySessions();
+      setSessions((prev) => [newSession, ...prev.filter((s) => s.id !== newSession.id)].slice(0, 10));
+      removeFastCache('security_book_sessions_p1');
+      removeFastCache('dashboard');
+      fetchHistorySessions(null, { silent: true });
       notifyLiveDataChange('security-book');
     } catch (err) {
       setChecklistError(err.response?.data?.message || 'Gagal memulai sesi pemeriksaan.');
@@ -757,7 +763,10 @@ const SecurityBookPage = () => {
         setSavedNoticeId((curr) => (curr === item.id ? null : curr));
       }, 2200);
 
+      removeFastCache('security_book_sessions_p1');
+      removeFastCache('dashboard');
       fetchHistorySessions(null, { silent: true });
+      notifyLiveDataChange('security-book');
 
       if (goNext) {
         const items = activeSession?.items || [];
@@ -800,10 +809,16 @@ const SecurityBookPage = () => {
         next.delete('session');
         return next;
       }, { replace: true });
+      const completedId = activeSession.id;
       setIsChecklistModalOpen(false);
       setActiveSession(null);
       setExpandedItemId(null);
-      fetchHistorySessions();
+      setSessions((prev) =>
+        prev.map((s) => (s.id === completedId ? { ...s, status: 'Selesai' } : s))
+      );
+      removeFastCache('security_book_sessions_p1');
+      removeFastCache('dashboard');
+      fetchHistorySessions(null, { silent: true });
       notifyLiveDataChange('security-book');
     } catch (err) {
       alert(err.response?.data?.message || 'Gagal menyelesaikan sesi pemeriksaan.');
@@ -864,11 +879,14 @@ const SecurityBookPage = () => {
         text: res.data?.message || `${idsToDelete.length} sesi pemeriksaan berhasil dihapus.`,
       });
 
+      setSessions((prev) => prev.filter((s) => !deletedSet.has(String(s.id))));
+      removeFastCache('security_book_sessions_p1');
+      removeFastCache('dashboard');
       const remainingOnPage = sessions.length - idsToDelete.length;
       if (remainingOnPage <= 0 && histPage > 1) {
         setHistPage((p) => Math.max(1, p - 1));
       } else {
-        fetchHistorySessions();
+        fetchHistorySessions(null, { silent: true });
       }
       notifyLiveDataChange('security-book');
     } catch (err) {

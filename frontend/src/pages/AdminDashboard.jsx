@@ -95,7 +95,7 @@ const AdminDashboard = () => {
         setErrorMessage('');
       }
       const res = await api.get('/dashboard', {
-        params: silent ? { _ts: Date.now() } : undefined,
+        params: { _ts: Date.now() },
         timeout: 45000,
       });
       setData(res.data);
@@ -123,7 +123,7 @@ const AdminDashboard = () => {
   useAutoRefresh(
     () => fetchDashboard({ silent: true }),
     {
-      intervalMs: 5000,
+      intervalMs: 2500,
       enabled: !drilldownModal.isOpen && !divisionModalOpen && !selectedPhoto,
     }
   );

@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import api from '../api/client';
 import { useAutoRefresh, notifyLiveDataChange } from '../hooks/useAutoRefresh';
-import { readFastCache, writeFastCache } from '../utils/fastCache';
+import { readFastCache, writeFastCache, removeFastCache } from '../utils/fastCache';
 import StatusBadge from '../components/StatusBadge';
 import ImageModal from '../components/ImageModal';
 import VendorItemsSelect from '../components/VendorItemsSelect';
@@ -128,7 +128,7 @@ const SecurityDashboard = () => {
         setErrorMessage('');
       }
       const res = await api.get('/dashboard', {
-        params: silent ? { _ts: Date.now() } : undefined,
+        params: { _ts: Date.now() },
         timeout: 45000,
       });
       setData(res.data);
@@ -156,7 +156,7 @@ const SecurityDashboard = () => {
   useAutoRefresh(
     () => fetchDashboard({ silent: true }),
     {
-      intervalMs: 5000,
+      intervalMs: 2500,
       enabled: !verifyingGuest && !checkingOutGuest && !selectedPhoto && !drilldownModal.isOpen,
     }
   );
@@ -224,17 +224,49 @@ const SecurityDashboard = () => {
       return;
     }
     setActionLoading(true);
+    const targetGuest = verifyingGuest;
+    const assignedFloor = destinationFloor || undefined;
+    const assignedCard = String(verifyCardNumber).trim();
     try {
-      await api.post(`/guests/${verifyingGuest.id}/verify`, {
+      await api.post(`/guests/${targetGuest.id}/verify`, {
         status: 'Sedang Berkunjung',
         deposit_id: depositChecked,
         identity_type: depositIdentityType || undefined,
         notes: verifyGuestNotes || undefined,
-        destination_floor: destinationFloor || undefined,
-        card_number: String(verifyCardNumber).trim(),
+        destination_floor: assignedFloor,
+        card_number: assignedCard,
       });
+      setData((prev) => {
+        if (!prev?.recent_guests) return prev;
+        const nextStatusCounts = { ...(prev.guest_stats?.by_status || {}) };
+        if (targetGuest.status === 'Menunggu Verifikasi') {
+          nextStatusCounts['Menunggu Verifikasi'] = Math.max(0, (nextStatusCounts['Menunggu Verifikasi'] || 1) - 1);
+          nextStatusCounts['Sedang Berkunjung'] = (nextStatusCounts['Sedang Berkunjung'] || 0) + 1;
+        }
+        return {
+          ...prev,
+          guest_stats: {
+            ...prev.guest_stats,
+            currently_in: (prev.guest_stats?.currently_in || 0) + (targetGuest.status === 'Sedang Berkunjung' ? 0 : 1),
+            by_status: nextStatusCounts,
+          },
+          recent_guests: prev.recent_guests.map((g) =>
+            g.id === targetGuest.id
+              ? {
+                  ...g,
+                  status: 'Sedang Berkunjung',
+                  destination_floor: assignedFloor || g.destination_floor,
+                  card_number: assignedCard,
+                }
+              : g
+          ),
+        };
+      });
+      removeFastCache('dashboard');
+      removeFastCache('guests_default_p1');
+      removeFastCache('active_cards');
       setVerifyingGuest(null);
-      fetchDashboard();
+      fetchDashboard({ silent: true });
       notifyLiveDataChange('guests');
     } catch (err) {
       alert(err.response?.data?.message || 'Gagal memverifikasi tamu.');
@@ -255,12 +287,41 @@ const SecurityDashboard = () => {
       return;
     }
     setActionLoading(true);
+    const targetGuest = checkingOutGuest;
     try {
-      await api.post(`/guests/${checkingOutGuest.id}/checkout`, {
+      await api.post(`/guests/${targetGuest.id}/checkout`, {
         items_brought_out: checkoutItemsBroughtOut || undefined,
       });
+      setData((prev) => {
+        if (!prev?.recent_guests) return prev;
+        const nextStatusCounts = { ...(prev.guest_stats?.by_status || {}) };
+        if (targetGuest.status === 'Sedang Berkunjung') {
+          nextStatusCounts['Sedang Berkunjung'] = Math.max(0, (nextStatusCounts['Sedang Berkunjung'] || 1) - 1);
+          nextStatusCounts['Sudah Keluar'] = (nextStatusCounts['Sudah Keluar'] || 0) + 1;
+        }
+        return {
+          ...prev,
+          guest_stats: {
+            ...prev.guest_stats,
+            currently_in: Math.max(0, (prev.guest_stats?.currently_in || 1) - 1),
+            by_status: nextStatusCounts,
+          },
+          recent_guests: prev.recent_guests.map((g) =>
+            g.id === targetGuest.id
+              ? {
+                  ...g,
+                  status: 'Sudah Keluar',
+                  items_brought_out: checkoutItemsBroughtOut || g.items_brought_out,
+                }
+              : g
+          ),
+        };
+      });
+      removeFastCache('dashboard');
+      removeFastCache('guests_default_p1');
+      removeFastCache('active_cards');
       setCheckingOutGuest(null);
-      fetchDashboard();
+      fetchDashboard({ silent: true });
       notifyLiveDataChange('guests');
     } catch (err) {
       alert(err.response?.data?.message || 'Gagal memproses check-out tamu.');

@@ -55,9 +55,13 @@ export const useAutoRefresh = (
   useEffect(() => {
     if (!enabled) return undefined;
 
+    let queued = false;
     const trigger = async (force = false) => {
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
-      if (inFlightRef.current) return;
+      if (inFlightRef.current) {
+        if (force) queued = true;
+        return;
+      }
 
       const now = Date.now();
       if (!force && now - lastRunRef.current < minFocusGapMs) return;
@@ -68,6 +72,10 @@ export const useAutoRefresh = (
         await callbackRef.current?.();
       } finally {
         inFlightRef.current = false;
+        if (queued) {
+          queued = false;
+          trigger(true);
+        }
       }
     };
 
