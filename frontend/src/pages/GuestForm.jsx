@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import api from '../api/client';
 import { notifyLiveDataChange } from '../hooks/useAutoRefresh';
 import CameraCapture from '../components/CameraCapture';
@@ -13,6 +13,7 @@ import {
   Wrench,
   AlertCircle,
   ArrowLeft,
+  ChevronRight,
   Send,
   Upload,
   Eye,
@@ -91,6 +92,11 @@ const SectionCard = ({ title, children, style = {} }) => (
 
 const GuestForm = () => {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const initialCatParam = searchParams.get('category');
+  const hasValidInitialParam = ['tamu', 'magang', 'vendor'].includes(initialCatParam);
+
+  const [hasChosenCategory, setHasChosenCategory] = useState(hasValidInitialParam);
 
   // Form State
   const [formData, setFormData] = useState({
@@ -101,7 +107,7 @@ const GuestForm = () => {
     email: '',
     address: '',
     notes: '',
-    category: 'tamu', // 'tamu' | 'magang' | 'vendor'
+    category: hasValidInitialParam ? initialCatParam : 'tamu', // 'tamu' | 'magang' | 'vendor'
     card_number: '',
     purpose: '',
     work_order_number: '',
@@ -358,11 +364,205 @@ const GuestForm = () => {
   const isVendor = formData.category === 'vendor';
 
   const categoryTabs = [
-    { key: 'tamu', label: 'Tamu Umum', icon: User },
-    { key: 'magang', label: 'Anak Magang', icon: GraduationCap },
-    { key: 'vendor', label: 'Vendor', icon: Wrench },
+    { key: 'tamu', label: 'Tamu Umum', icon: User, desc: 'Kunjungan dinas, rapat, atau tamu instansi' },
+    { key: 'magang', label: 'Anak Magang', icon: GraduationCap, desc: 'Siswa / mahasiswa program magang & PKL' },
+    { key: 'vendor', label: 'Vendor', icon: Wrench, desc: 'Teknisi, kontraktor, dan pekerjaan lapangan' },
   ];
   const activeIndex = Math.max(0, categoryTabs.findIndex((t) => t.key === formData.category));
+
+  const handleChooseInitialCategory = (catKey) => {
+    setError('');
+    handleChange('category', catKey);
+    setHasChosenCategory(true);
+  };
+
+  if (!hasChosenCategory) {
+    return (
+      <div
+        style={{
+          minHeight: '100dvh',
+          backgroundColor: '#eef2f6',
+          padding: 'clamp(18px, 3vw, 32px) 16px',
+          display: 'flex',
+          flexDirection: 'column',
+        }}
+      >
+        <div style={{ maxWidth: 1020, width: '100%', margin: '0 auto', flex: 1, display: 'flex', flexDirection: 'column' }}>
+          {/* Header Bar */}
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: 14,
+              marginBottom: 28,
+              minHeight: 52,
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
+              <div
+                style={{
+                  width: 44,
+                  height: 44,
+                  borderRadius: 14,
+                  background: '#047857',
+                  color: '#ffffff',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                }}
+              >
+                <Shield size={22} />
+              </div>
+              <div>
+                <h1 style={{ fontSize: '1.25rem', fontWeight: 700, color: '#0f172a', margin: 0, letterSpacing: '-0.015em' }}>
+                  Buku Tamu Gedung Holding
+                </h1>
+                <p style={{ fontSize: '0.78rem', color: '#64748b', margin: '2px 0 0 0' }}>
+                  Sistem Informasi Kunjungan &amp; Keamanan Gedung
+                </p>
+              </div>
+            </div>
+
+            {(import.meta.env.VITE_APP_MODE || 'all') !== 'guest' && (
+              <button
+                type="button"
+                onClick={() => navigate('/login')}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  background: '#ffffff',
+                  border: '1px solid #cbd5e1',
+                  borderRadius: 9999,
+                  padding: '8px 14px',
+                  fontSize: '0.78rem',
+                  fontWeight: 600,
+                  color: '#334155',
+                  cursor: 'pointer',
+                }}
+              >
+                <ArrowLeft size={13} />
+                <span>Portal Petugas</span>
+              </button>
+            )}
+          </div>
+
+          {/* Centered Category Chooser Card matching wireframe */}
+          <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', paddingBottom: 32 }}>
+            <div
+              style={{
+                width: '100%',
+                maxWidth: 680,
+                background: '#ffffff',
+                borderRadius: 24,
+                border: '1px solid #e2e8f0',
+                boxShadow: '0 8px 28px rgba(15, 23, 42, 0.05)',
+                padding: 'clamp(28px, 5vw, 44px) clamp(20px, 5vw, 48px)',
+                textAlign: 'center',
+              }}
+            >
+              <h2
+                style={{
+                  fontSize: 'clamp(1.125rem, 2.5vw, 1.35rem)',
+                  fontWeight: 700,
+                  color: '#0f172a',
+                  margin: '0 0 6px 0',
+                  letterSpacing: '-0.015em',
+                }}
+              >
+                Pilih Kategori Kunjungan
+              </h2>
+              <p
+                style={{
+                  fontSize: '0.84rem',
+                  color: '#64748b',
+                  margin: '0 0 28px 0',
+                }}
+              >
+                Silakan pilih kategori kunjungan untuk melanjutkan pengisian formulir
+              </p>
+
+              <div
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 16,
+                  maxWidth: 440,
+                  margin: '0 auto',
+                }}
+              >
+                {categoryTabs.map((tab) => {
+                  const IconComp = tab.icon;
+                  return (
+                    <button
+                      key={tab.key}
+                      type="button"
+                      onClick={() => handleChooseInitialCategory(tab.key)}
+                      style={{
+                        width: '100%',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 14,
+                        padding: '15px 22px',
+                        borderRadius: 9999,
+                        background: '#f1f5f9',
+                        border: '1.5px solid #e2e8f0',
+                        color: '#0f172a',
+                        cursor: 'pointer',
+                        transition: 'all 0.16s ease',
+                        textAlign: 'left',
+                      }}
+                      onMouseEnter={(e) => {
+                        e.currentTarget.style.background = '#ecfdf5';
+                        e.currentTarget.style.borderColor = '#047857';
+                        e.currentTarget.style.color = '#047857';
+                        e.currentTarget.style.transform = 'translateY(-1px)';
+                        e.currentTarget.style.boxShadow = '0 4px 12px rgba(4, 120, 87, 0.12)';
+                      }}
+                      onMouseLeave={(e) => {
+                        e.currentTarget.style.background = '#f1f5f9';
+                        e.currentTarget.style.borderColor = '#e2e8f0';
+                        e.currentTarget.style.color = '#0f172a';
+                        e.currentTarget.style.transform = 'none';
+                        e.currentTarget.style.boxShadow = 'none';
+                      }}
+                    >
+                      <span style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
+                        <span
+                          style={{
+                            width: 34,
+                            height: 34,
+                            borderRadius: '50%',
+                            background: '#ffffff',
+                            border: '1px solid #cbd5e1',
+                            color: '#047857',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            flexShrink: 0,
+                          }}
+                        >
+                          <IconComp size={16} />
+                        </span>
+                        <span style={{ fontSize: '0.95rem', fontWeight: 600 }}>
+                          {tab.label}
+                        </span>
+                      </span>
+                      <ChevronRight size={18} style={{ color: '#94a3b8', flexShrink: 0 }} />
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -415,6 +615,30 @@ const GuestForm = () => {
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', maxWidth: '100%' }}>
+            <button
+              type="button"
+              onClick={() => {
+                setError('');
+                setHasChosenCategory(false);
+              }}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                background: '#ffffff',
+                border: '1px solid #cbd5e1',
+                borderRadius: 9999,
+                padding: '8px 14px',
+                fontSize: '0.78rem',
+                fontWeight: 600,
+                color: '#334155',
+                cursor: 'pointer',
+              }}
+            >
+              <ArrowLeft size={13} />
+              <span>Ganti Kategori</span>
+            </button>
+
             {/* Sliding Pill Switcher */}
             <div
               role="tablist"
