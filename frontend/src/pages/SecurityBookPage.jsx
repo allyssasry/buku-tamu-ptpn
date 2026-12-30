@@ -9,6 +9,7 @@ import CameraCapture from '../components/CameraCapture';
 import ConfirmationDialog from '../components/ConfirmationDialog';
 import ImageModal from '../components/ImageModal';
 import SearchableSelect from '../components/SearchableSelect';
+import CustomSelect from '../components/CustomSelect';
 import {
   ShieldCheck,
   PlusCircle,
@@ -1129,11 +1130,9 @@ const SecurityBookPage = () => {
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))', gap: 12 }}>
               <div>
                 <label className="form-label">Gedung</label>
-                <select
-                  className="form-select"
+                <CustomSelect
                   value={histBuilding}
-                  onChange={(e) => {
-                    const nextBuilding = e.target.value;
+                  onChange={(nextBuilding) => {
                     setHistBuilding(nextBuilding);
                     if (nextBuilding !== 'all' && histFloor !== 'all') {
                       const allowedFloors = getFloorsForBuilding(nextBuilding);
@@ -1143,45 +1142,42 @@ const SecurityBookPage = () => {
                     }
                     setHistPage(1);
                   }}
-                >
-                  <option value="all">Semua Gedung</option>
-                  {buildings.map((b) => (
-                    <option key={b.id} value={b.id}>{b.name}</option>
-                  ))}
-                </select>
+                  options={[
+                    { value: 'all', label: 'Semua Gedung' },
+                    ...buildings.map((b) => ({ value: b.id, label: b.name })),
+                  ]}
+                />
               </div>
 
               <div>
                 <label className="form-label">Lantai</label>
-                <select
-                  className="form-select"
+                <CustomSelect
                   value={histFloor}
-                  onChange={(e) => {
-                    setHistFloor(e.target.value);
+                  onChange={(val) => {
+                    setHistFloor(val);
                     setHistPage(1);
                   }}
-                >
-                  <option value="all">Semua Lantai</option>
-                  {historyFloorOptions.map((fl) => (
-                    <option key={fl} value={fl}>{fl}</option>
-                  ))}
-                </select>
+                  options={[
+                    { value: 'all', label: 'Semua Lantai' },
+                    ...historyFloorOptions.map((fl) => ({ value: fl, label: fl })),
+                  ]}
+                />
               </div>
 
               <div>
                 <label className="form-label">Status</label>
-                <select
-                  className="form-select"
+                <CustomSelect
                   value={histStatus}
-                  onChange={(e) => {
-                    setHistStatus(e.target.value);
+                  onChange={(val) => {
+                    setHistStatus(val);
                     setHistPage(1);
                   }}
-                >
-                  <option value="all">Semua Status</option>
-                  <option value="Sedang Berjalan">Sedang Berjalan</option>
-                  <option value="Selesai">Selesai</option>
-                </select>
+                  options={[
+                    { value: 'all', label: 'Semua Status' },
+                    { value: 'Sedang Berjalan', label: 'Sedang Berjalan' },
+                    { value: 'Selesai', label: 'Selesai' },
+                  ]}
+                />
               </div>
 
               <div>
@@ -1511,39 +1507,43 @@ const SecurityBookPage = () => {
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))', gap: 12 }}>
               <div>
                 <label className="form-label">Gedung</label>
-                <select
-                  className="form-select"
+                <CustomSelect
                   value={buildingFilter}
-                  onChange={(e) => {
-                    setBuildingFilter(e.target.value);
+                  onChange={(val) => {
+                    setBuildingFilter(val);
                     setAreaFilter('all');
                   }}
-                >
-                  <option value="all">Semua Gedung</option>
-                  {buildings.map((b) => (
-                    <option key={b.id} value={b.id}>{b.name}</option>
-                  ))}
-                </select>
+                  options={[
+                    { value: 'all', label: 'Semua Gedung' },
+                    ...buildings.map((b) => ({ value: b.id, label: b.name })),
+                  ]}
+                />
               </div>
 
               <div>
                 <label className="form-label">Area Kerja</label>
-                <select className="form-select" value={areaFilter} onChange={(e) => setAreaFilter(e.target.value)}>
-                  <option value="all">Semua Area Kerja</option>
-                  {filteredLegacyAreas.map((a) => (
-                    <option key={a.id} value={a.id}>{a.name} ({a.floor})</option>
-                  ))}
-                </select>
+                <CustomSelect
+                  value={areaFilter}
+                  onChange={(val) => setAreaFilter(val)}
+                  options={[
+                    { value: 'all', label: 'Semua Area Kerja' },
+                    ...filteredLegacyAreas.map((a) => ({ value: a.id, label: `${a.name} (${a.floor})` })),
+                  ]}
+                />
               </div>
 
               <div>
                 <label className="form-label">Status</label>
-                <select className="form-select" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
-                  <option value="all">Semua Status</option>
-                  <option value="Aman">Aman</option>
-                  <option value="Perlu Perhatian">Perlu Perhatian</option>
-                  <option value="Insiden">Insiden</option>
-                </select>
+                <CustomSelect
+                  value={statusFilter}
+                  onChange={(val) => setStatusFilter(val)}
+                  options={[
+                    { value: 'all', label: 'Semua Status' },
+                    { value: 'Aman', label: 'Aman' },
+                    { value: 'Perlu Perhatian', label: 'Perlu Perhatian' },
+                    { value: 'Insiden', label: 'Insiden' },
+                  ]}
+                />
               </div>
 
               <div>
@@ -1724,11 +1724,9 @@ const SecurityBookPage = () => {
                     <label className="form-label">
                       Gedung yang Diperiksa <span className="required">*</span>
                     </label>
-                    <select
-                      className="form-select"
+                    <CustomSelect
                       value={selectedBuildingId}
-                      onChange={(e) => {
-                        const nextBuildingId = e.target.value;
+                      onChange={(nextBuildingId) => {
                         setSelectedBuildingId(nextBuildingId);
                         const nextFloors = getFloorsForBuilding(nextBuildingId);
                         setSelectedFloor((prevFloor) =>
@@ -1737,36 +1735,35 @@ const SecurityBookPage = () => {
                             : nextFloors[0] || ''
                         );
                       }}
-                      required
-                    >
-                      <option value="">-- Pilih Gedung --</option>
-                      {buildings.map((b) => (
-                        <option key={b.id} value={b.id}>{b.name}</option>
-                      ))}
-                    </select>
+                      placeholder="-- Pilih Gedung --"
+                      options={[
+                        { value: '', label: '-- Pilih Gedung --' },
+                        ...buildings.map((b) => ({ value: b.id, label: b.name })),
+                      ]}
+                    />
                   </div>
 
                   <div className="form-group">
                     <label className="form-label">
                       Lantai yang Diperiksa <span className="required">*</span>
                     </label>
-                    <select
-                      className="form-select"
+                    <CustomSelect
                       value={selectedFloor}
-                      onChange={(e) => setSelectedFloor(e.target.value)}
+                      onChange={(val) => setSelectedFloor(val)}
                       disabled={!selectedBuildingId || modalFloorOptions.length === 0}
-                      required
-                    >
-                      {!selectedBuildingId ? (
-                        <option value="">-- Pilih Gedung Terlebih Dahulu --</option>
-                      ) : modalFloorOptions.length === 0 ? (
-                        <option value="">-- Belum ada lantai aktif pada gedung ini --</option>
-                      ) : (
-                        modalFloorOptions.map((fl) => (
-                          <option key={fl} value={fl}>{fl}</option>
-                        ))
-                      )}
-                    </select>
+                      placeholder={
+                        !selectedBuildingId
+                          ? '-- Pilih Gedung Terlebih Dahulu --'
+                          : modalFloorOptions.length === 0
+                          ? '-- Belum ada lantai aktif pada gedung ini --'
+                          : '-- Pilih Lantai --'
+                      }
+                      options={
+                        !selectedBuildingId || modalFloorOptions.length === 0
+                          ? []
+                          : modalFloorOptions.map((fl) => ({ value: fl, label: fl }))
+                      }
+                    />
                     {selectedBuildingId && modalFloorOptions.length === 0 && (
                       <div style={{ fontSize: '0.75rem', color: '#dc2626', marginTop: 4 }}>
                         Belum ada data lantai aktif untuk gedung ini di Master Data Lantai Gedung.

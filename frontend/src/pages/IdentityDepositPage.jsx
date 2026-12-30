@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { useAutoRefresh, notifyLiveDataChange } from '../hooks/useAutoRefresh';
 import StatusBadge from '../components/StatusBadge';
 import ConfirmationDialog from '../components/ConfirmationDialog';
+import CustomSelect from '../components/CustomSelect';
 import { Search, RotateCcw, CheckCircle2 } from 'lucide-react';
 
 const IdentityDepositPage = () => {
@@ -115,15 +116,15 @@ const IdentityDepositPage = () => {
           </div>
 
           <div style={{ flex: '1 1 180px', minWidth: 0 }}>
-            <select
-              className="form-select"
+            <CustomSelect
               value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-            >
-              <option value="all">Semua Status ID</option>
-              <option value="Dititipkan">Sedang Dititipkan</option>
-              <option value="Sudah Dikembalikan">Sudah Dikembalikan</option>
-            </select>
+              onChange={(val) => setStatusFilter(val)}
+              options={[
+                { value: 'all', label: 'Semua Status ID' },
+                { value: 'Dititipkan', label: 'Sedang Dititipkan' },
+                { value: 'Sudah Dikembalikan', label: 'Sudah Dikembalikan' },
+              ]}
+            />
           </div>
         </div>
       </div>

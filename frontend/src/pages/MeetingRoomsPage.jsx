@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { useAutoRefresh } from '../hooks/useAutoRefresh';
 import { readFastCache, writeFastCache } from '../utils/fastCache';
 import { getWibDateString } from '../utils/dateTime';
+import CustomSelect from '../components/CustomSelect';
 import {
   DoorOpen,
   Calendar,
@@ -550,34 +551,30 @@ const MeetingRoomsPage = () => {
 
           <div>
             <label className="form-label">Ruangan Rapat (Lantai)</label>
-            <select
-              className="form-select"
+            <CustomSelect
               value={selectedFloor}
-              onChange={(e) => setSelectedFloor(e.target.value)}
-            >
-              <option value="all">Semua Lantai</option>
-              {(availableFloors || []).map((fl) => (
-                <option key={fl} value={fl}>
-                  {fl}
-                </option>
-              ))}
-            </select>
+              onChange={(val) => setSelectedFloor(val)}
+              options={[
+                { value: 'all', label: 'Semua Lantai' },
+                ...(availableFloors || []).map((fl) => ({ value: fl, label: fl })),
+              ]}
+            />
           </div>
 
           <div>
             <label className="form-label">Status / Jenis Rapat</label>
-            <select
-              className="form-select"
+            <CustomSelect
               value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-            >
-              <option value="all">Semua Jadwal</option>
-              <option value="ongoing">Sedang Berlangsung Sekarang</option>
-              <option value="approved">Disetujui</option>
-              <option value="pending">Menunggu</option>
-              <option value="external">Rapat Eksternal</option>
-              <option value="internal">Rapat Internal</option>
-            </select>
+              onChange={(val) => setStatusFilter(val)}
+              options={[
+                { value: 'all', label: 'Semua Jadwal' },
+                { value: 'ongoing', label: 'Sedang Berlangsung Sekarang' },
+                { value: 'approved', label: 'Disetujui' },
+                { value: 'pending', label: 'Menunggu' },
+                { value: 'external', label: 'Rapat Eksternal' },
+                { value: 'internal', label: 'Rapat Internal' },
+              ]}
+            />
           </div>
 
           <div>

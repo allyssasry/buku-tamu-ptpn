@@ -1,5 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { X, Plus } from 'lucide-react';
+import CustomSelect from './CustomSelect';
 
 export const VENDOR_ITEM_OPTIONS = [
   'Kabel (UTP / Fiber Optic / Power / HDMI)',
@@ -59,8 +60,7 @@ const VendorItemsSelect = ({
     onChange(items.join(', '));
   };
 
-  const handleDropdownChange = (e) => {
-    const chosen = e.target.value;
+  const handleDropdownChange = (chosen) => {
     setSelectVal('');
 
     if (!chosen) return;
@@ -102,23 +102,23 @@ const VendorItemsSelect = ({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      <select
-        className="form-select"
+      <CustomSelect
         value={selectVal}
         onChange={handleDropdownChange}
-        style={{ fontSize: '0.8125rem', background: '#ffffff' }}
-      >
-        <option value="">{placeholder}</option>
-        {VENDOR_ITEM_OPTIONS.map((opt) => {
-          const isPicked = selectedItems.includes(opt);
-          return (
-            <option key={opt} value={opt} disabled={isPicked && opt !== 'Tidak Membawa Barang'}>
-              {isPicked ? `✓ ${opt}` : opt}
-            </option>
-          );
-        })}
-        <option value="__OTHER__">+ Lainnya (Ketik Nama Barang Manual)...</option>
-      </select>
+        placeholder={placeholder}
+        controlStyle={{ fontSize: '0.8125rem', background: '#ffffff' }}
+        options={[
+          ...VENDOR_ITEM_OPTIONS.map((opt) => {
+            const isPicked = selectedItems.includes(opt);
+            return {
+              value: opt,
+              label: isPicked ? `✓ ${opt}` : opt,
+              disabled: isPicked && opt !== 'Tidak Membawa Barang',
+            };
+          }),
+          { value: '__OTHER__', label: '+ Lainnya (Ketik Nama Barang Manual)...' },
+        ]}
+      />
 
       {showCustomInput && (
         <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>

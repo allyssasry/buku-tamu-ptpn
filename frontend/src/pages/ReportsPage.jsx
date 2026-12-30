@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import api from '../api/client';
 import StatusBadge from '../components/StatusBadge';
 import ImageModal from '../components/ImageModal';
+import CustomSelect from '../components/CustomSelect';
 import * as XLSX from 'xlsx';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -260,16 +261,16 @@ const ReportsPage = () => {
       <div className="glass-card" style={{ padding: '16px 20px', marginBottom: 24 }}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))', gap: 12, alignItems: 'center' }}>
           <div>
-            <select
-              className="form-select"
+            <CustomSelect
               value={period}
-              onChange={(e) => setPeriod(e.target.value)}
-            >
-              <option value="today">Hari Ini</option>
-              <option value="this_week">Minggu Ini</option>
-              <option value="this_month">Bulan Ini</option>
-              <option value="custom">Pilih Rentang Tanggal</option>
-            </select>
+              onChange={(val) => setPeriod(val)}
+              options={[
+                { value: 'today', label: 'Hari Ini' },
+                { value: 'this_week', label: 'Minggu Ini' },
+                { value: 'this_month', label: 'Bulan Ini' },
+                { value: 'custom', label: 'Pilih Rentang Tanggal' },
+              ]}
+            />
           </div>
 
           {period === 'custom' && (
@@ -291,46 +292,45 @@ const ReportsPage = () => {
 
           {activeTab === 'guests' && (
             <div>
-              <select
-                className="form-select"
+              <CustomSelect
                 value={categoryFilter}
-                onChange={(e) => setCategoryFilter(e.target.value)}
-                style={{
+                onChange={(val) => setCategoryFilter(val)}
+                controlStyle={{
                   fontWeight: 600,
-                  color: categoryFilter === 'magang' ? '#7e22ce' : (categoryFilter === 'tamu' ? '#047857' : undefined),
-                  background: categoryFilter === 'magang' ? '#faf5ff' : (categoryFilter === 'tamu' ? '#f0fdf4' : undefined)
+                  color: categoryFilter === 'magang' ? '#7e22ce' : (categoryFilter === 'tamu' ? '#047857' : '#0f172a'),
+                  background: categoryFilter === 'magang' ? '#faf5ff' : (categoryFilter === 'tamu' ? '#f0fdf4' : '#ffffff'),
                 }}
-              >
-                <option value="all">Semua Kategori</option>
-                <option value="tamu">Tamu Umum</option>
-                <option value="magang">Anak Magang / PKL</option>
-                <option value="vendor">Vendor / Kontraktor</option>
-              </select>
+                options={[
+                  { value: 'all', label: 'Semua Kategori' },
+                  { value: 'tamu', label: 'Tamu Umum' },
+                  { value: 'magang', label: 'Anak Magang / PKL' },
+                  { value: 'vendor', label: 'Vendor / Kontraktor' },
+                ]}
+              />
             </div>
           )}
 
           <div>
-            <select
-              className="form-select"
+            <CustomSelect
               value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-            >
-              <option value="all">Semua Status</option>
-              {activeTab === 'guests' ? (
-                <>
-                  <option value="Menunggu Verifikasi">Menunggu Verifikasi</option>
-                  <option value="Terverifikasi">Terverifikasi</option>
-                  <option value="Sedang Berkunjung">Sedang Berkunjung</option>
-                  <option value="Sudah Keluar">Sudah Keluar</option>
-                </>
-              ) : (
-                <>
-                  <option value="Aman">Aman</option>
-                  <option value="Perlu Perhatian">Perlu Perhatian</option>
-                  <option value="Insiden">Insiden</option>
-                </>
-              )}
-            </select>
+              onChange={(val) => setStatusFilter(val)}
+              options={
+                activeTab === 'guests'
+                  ? [
+                      { value: 'all', label: 'Semua Status' },
+                      { value: 'Menunggu Verifikasi', label: 'Menunggu Verifikasi' },
+                      { value: 'Terverifikasi', label: 'Terverifikasi' },
+                      { value: 'Sedang Berkunjung', label: 'Sedang Berkunjung' },
+                      { value: 'Sudah Keluar', label: 'Sudah Keluar' },
+                    ]
+                  : [
+                      { value: 'all', label: 'Semua Status' },
+                      { value: 'Aman', label: 'Aman' },
+                      { value: 'Perlu Perhatian', label: 'Perlu Perhatian' },
+                      { value: 'Insiden', label: 'Insiden' },
+                    ]
+              }
+            />
           </div>
         </div>
       </div>

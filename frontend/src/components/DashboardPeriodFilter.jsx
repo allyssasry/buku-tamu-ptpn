@@ -1,5 +1,6 @@
 import React from 'react';
 import { Calendar } from 'lucide-react';
+import CustomSelect from './CustomSelect';
 
 /**
  * Converts UI filter value ('month' | 'all' | 'week' | 'today' | 'custom:YYYY-MM')
@@ -97,34 +98,24 @@ const DashboardPeriodFilter = ({
         }}
       >
         <Calendar size={15} style={{ color: '#047857', flexShrink: 0 }} />
-        <select
+        <CustomSelect
+          variant="inline"
+          ariaLabel="Pilih Bulan atau Rentang Waktu"
           value={value}
-          onChange={(e) => onChange(e.target.value)}
-          aria-label="Pilih Bulan atau Rentang Waktu"
-          style={{
-            border: 'none',
-            outline: 'none',
-            background: 'transparent',
-            fontSize: '0.8125rem',
-            fontWeight: 600,
-            color: '#0f172a',
-            cursor: 'pointer',
-          }}
-        >
-          <option value="month">Bulan Ini ({Number(thisMonthCount || 0).toLocaleString('id-ID')})</option>
-          <option value="all">Semua Waktu ({Number(allTimeCount || 0).toLocaleString('id-ID')})</option>
-          <option value="week">Minggu Ini</option>
-          <option value="today">Hari Ini</option>
-          {availableMonths.length > 0 && (
-            <optgroup label="Pilih Bulan Tertentu">
-              {availableMonths.map((m) => (
-                <option key={m.value} value={`custom:${m.value}`}>
-                  {m.label} ({Number(m.count || 0).toLocaleString('id-ID')})
-                </option>
-              ))}
-            </optgroup>
-          )}
-        </select>
+          onChange={onChange}
+          menuMinWidth={230}
+          options={[
+            { value: 'month', label: `Bulan Ini (${Number(thisMonthCount || 0).toLocaleString('id-ID')})` },
+            { value: 'all', label: `Semua Waktu (${Number(allTimeCount || 0).toLocaleString('id-ID')})` },
+            { value: 'week', label: 'Minggu Ini' },
+            { value: 'today', label: 'Hari Ini' },
+            ...availableMonths.map((m) => ({
+              value: `custom:${m.value}`,
+              label: `${m.label} (${Number(m.count || 0).toLocaleString('id-ID')})`,
+              group: 'Pilih Bulan Tertentu',
+            })),
+          ]}
+        />
       </div>
     </div>
   );

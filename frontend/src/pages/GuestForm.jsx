@@ -5,6 +5,7 @@ import { notifyLiveDataChange } from '../hooks/useAutoRefresh';
 import CameraCapture from '../components/CameraCapture';
 import VendorItemsSelect from '../components/VendorItemsSelect';
 import SearchableSelect from '../components/SearchableSelect';
+import CustomSelect from '../components/CustomSelect';
 import { dataUriToBlobInfo } from '../utils/documentHelper';
 import {
   Shield,
@@ -961,20 +962,18 @@ const GuestForm = () => {
                 </div>
 
                 <PillField label="Jenis Identitas yang Dititipkan ke Security" required>
-                  <select
-                    style={pillControlStyle}
-                    onFocus={handleFocusStyle}
-                    onBlur={handleBlurStyle}
+                  <CustomSelect
+                    variant="pill"
                     value={formData.identity_type}
-                    onChange={(e) => handleChange('identity_type', e.target.value)}
-                    required
-                  >
-                    <option value="KTP">KTP (Kartu Tanda Penduduk)</option>
-                    <option value="SIM">SIM (Surat Izin Mengemudi)</option>
-                    <option value="ID Card">ID Card Vendor / Pegawai</option>
-                    <option value="Passport">Passport</option>
-                    <option value="Lainnya">Lainnya</option>
-                  </select>
+                    onChange={(val) => handleChange('identity_type', val)}
+                    options={[
+                      { value: 'KTP', label: 'KTP (Kartu Tanda Penduduk)' },
+                      { value: 'SIM', label: 'SIM (Surat Izin Mengemudi)' },
+                      { value: 'ID Card', label: 'ID Card Vendor / Pegawai' },
+                      { value: 'Passport', label: 'Passport' },
+                      { value: 'Lainnya', label: 'Lainnya' },
+                    ]}
+                  />
                 </PillField>
 
                 <CameraCapture
@@ -1117,20 +1116,18 @@ const GuestForm = () => {
 
               <SectionCard title="Identitas & Foto Diri Tamu">
                 <PillField label="Jenis Identitas yang Dititipkan ke Security" required>
-                  <select
-                    style={pillControlStyle}
-                    onFocus={handleFocusStyle}
-                    onBlur={handleBlurStyle}
+                  <CustomSelect
+                    variant="pill"
                     value={formData.identity_type}
-                    onChange={(e) => handleChange('identity_type', e.target.value)}
-                    required
-                  >
-                    <option value="KTP">KTP (Kartu Tanda Penduduk)</option>
-                    <option value="SIM">SIM (Surat Izin Mengemudi)</option>
-                    <option value="ID Card">ID Card Pegawai / Mitra</option>
-                    <option value="Passport">Passport</option>
-                    <option value="Lainnya">Lainnya</option>
-                  </select>
+                    onChange={(val) => handleChange('identity_type', val)}
+                    options={[
+                      { value: 'KTP', label: 'KTP (Kartu Tanda Penduduk)' },
+                      { value: 'SIM', label: 'SIM (Surat Izin Mengemudi)' },
+                      { value: 'ID Card', label: 'ID Card Pegawai / Mitra' },
+                      { value: 'Passport', label: 'Passport' },
+                      { value: 'Lainnya', label: 'Lainnya' },
+                    ]}
+                  />
                 </PillField>
 
                 <CameraCapture

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import ConfirmationDialog from '../components/ConfirmationDialog';
+import CustomSelect from '../components/CustomSelect';
 import { Building, Building2, Plus, Edit2, Trash2, CheckCircle2, XCircle, Search, AlertCircle, X, Layers } from 'lucide-react';
 
 const MasterAreasPage = () => {
@@ -275,39 +276,35 @@ const MasterAreasPage = () => {
           </div>
 
           <div style={{ flex: '1 1 180px', minWidth: 0 }}>
-            <select
-              className="form-select"
+            <CustomSelect
               value={buildingFilter}
-              onChange={(e) => {
-                setBuildingFilter(e.target.value);
+              onChange={(val) => {
+                setBuildingFilter(val);
                 setFloorFilter('all');
               }}
-            >
-              <option value="all">Semua Gedung</option>
-              {buildings.map((b) => (
-                <option key={b.id} value={b.id}>{b.name}</option>
-              ))}
-            </select>
+              options={[
+                { value: 'all', label: 'Semua Gedung' },
+                ...buildings.map((b) => ({ value: b.id, label: b.name })),
+              ]}
+            />
           </div>
 
           <div style={{ flex: '1 1 160px', minWidth: 0 }}>
-            <select
-              className="form-select"
+            <CustomSelect
               value={floorFilter}
-              onChange={(e) => setFloorFilter(e.target.value)}
-            >
-              <option value="all">Semua Lantai</option>
-              {Array.from(
-                new Set(
-                  (buildingFilter !== 'all'
-                    ? floors.filter((f) => String(f.building_id) === String(buildingFilter))
-                    : floors
-                  ).map((f) => f.name)
-                )
-              ).map((floorName) => (
-                <option key={floorName} value={floorName}>{floorName}</option>
-              ))}
-            </select>
+              onChange={(val) => setFloorFilter(val)}
+              options={[
+                { value: 'all', label: 'Semua Lantai' },
+                ...Array.from(
+                  new Set(
+                    (buildingFilter !== 'all'
+                      ? floors.filter((f) => String(f.building_id) === String(buildingFilter))
+                      : floors
+                    ).map((f) => f.name)
+                  )
+                ).map((floorName) => ({ value: floorName, label: floorName })),
+              ]}
+            />
           </div>
         </div>
       </div>
@@ -572,11 +569,9 @@ const MasterAreasPage = () => {
 
                 <div className="form-group">
                   <label className="form-label">Gedung <span className="required">*</span></label>
-                  <select
-                    className="form-select"
+                  <CustomSelect
                     value={formData.building_id}
-                    onChange={(e) => {
-                      const nextBuildingId = e.target.value;
+                    onChange={(nextBuildingId) => {
                       const nextFloors = getFloorsForBuilding(nextBuildingId);
                       const keepCurrent = nextFloors.some((f) => f.name === formData.floor);
                       setFormData((p) => ({
@@ -585,13 +580,12 @@ const MasterAreasPage = () => {
                         floor: keepCurrent ? p.floor : (nextFloors[0]?.name || ''),
                       }));
                     }}
-                    required
-                  >
-                    <option value="">-- Pilih Gedung --</option>
-                    {buildings.map((b) => (
-                      <option key={b.id} value={b.id}>{b.name}</option>
-                    ))}
-                  </select>
+                    placeholder="-- Pilih Gedung --"
+                    options={[
+                      { value: '', label: '-- Pilih Gedung --' },
+                      ...buildings.map((b) => ({ value: b.id, label: b.name })),
+                    ]}
+                  />
                 </div>
 
                 <div className="form-group">
@@ -612,27 +606,25 @@ const MasterAreasPage = () => {
                     const buildingFloors = getFloorsForBuilding(formData.building_id);
                     const hasCurrentInList =
                       !formData.floor || buildingFloors.some((f) => f.name === formData.floor);
+                    const floorPlaceholder = !formData.building_id
+                      ? '-- Pilih Gedung Terlebih Dahulu --'
+                      : buildingFloors.length === 0
+                      ? '-- Belum ada lantai di Master Lantai --'
+                      : '-- Pilih Tingkat Lantai --';
+                    const floorOpts = [
+                      { value: '', label: floorPlaceholder },
+                      ...(!hasCurrentInList && formData.floor
+                        ? [{ value: formData.floor, label: formData.floor }]
+                        : []),
+                      ...buildingFloors.map((fl) => ({ value: fl.name, label: fl.name })),
+                    ];
                     return (
-                      <select
-                        className="form-select"
+                      <CustomSelect
                         value={formData.floor}
-                        onChange={(e) => setFormData((p) => ({ ...p, floor: e.target.value }))}
-                        required
-                      >
-                        <option value="">
-                          {!formData.building_id
-                            ? '-- Pilih Gedung Terlebih Dahulu --'
-                            : buildingFloors.length === 0
-                            ? '-- Belum ada lantai di Master Lantai --'
-                            : '-- Pilih Tingkat Lantai --'}
-                        </option>
-                        {!hasCurrentInList && formData.floor && (
-                          <option value={formData.floor}>{formData.floor}</option>
-                        )}
-                        {buildingFloors.map((fl) => (
-                          <option key={fl.id} value={fl.name}>{fl.name}</option>
-                        ))}
-                      </select>
+                        onChange={(val) => setFormData((p) => ({ ...p, floor: val }))}
+                        placeholder={floorPlaceholder}
+                        options={floorOpts}
+                      />
                     );
                   })()}
                   <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: 4 }}>

@@ -9,6 +9,7 @@ import StatusBadge from '../components/StatusBadge';
 import ImageModal from '../components/ImageModal';
 import ConfirmationDialog from '../components/ConfirmationDialog';
 import VendorItemsSelect from '../components/VendorItemsSelect';
+import CustomSelect from '../components/CustomSelect';
 import { loadGuestDocumentForPreview } from '../utils/documentHelper';
 import {
   Users,
@@ -584,51 +585,51 @@ const GuestList = () => {
 
           {/* Category Filter */}
           <div>
-            <select
-              className="form-select"
+            <CustomSelect
               value={category}
-              onChange={(e) => setCategory(e.target.value)}
-              style={{
+              onChange={(val) => setCategory(val)}
+              controlStyle={{
                 fontWeight: 600,
                 color: category === 'magang' ? '#7e22ce' : (category === 'vendor' ? '#a16207' : (category === 'tamu' ? '#047857' : undefined)),
-                background: category === 'magang' ? '#faf5ff' : (category === 'vendor' ? '#fefce8' : (category === 'tamu' ? '#f0fdf4' : undefined)),
+                background: category === 'magang' ? '#faf5ff' : (category === 'vendor' ? '#fefce8' : (category === 'tamu' ? '#f0fdf4' : '#ffffff')),
               }}
-            >
-              <option value="all">Semua Kategori</option>
-              <option value="tamu">Tamu Umum</option>
-              <option value="magang">Anak Magang / PKL</option>
-              <option value="vendor">Vendor / Kontraktor</option>
-            </select>
+              options={[
+                { value: 'all', label: 'Semua Kategori' },
+                { value: 'tamu', label: 'Tamu Umum' },
+                { value: 'magang', label: 'Anak Magang / PKL' },
+                { value: 'vendor', label: 'Vendor / Kontraktor' },
+              ]}
+            />
           </div>
 
           {/* Status Filter */}
           <div>
-            <select
-              className="form-select"
+            <CustomSelect
               value={status}
-              onChange={(e) => setStatus(e.target.value)}
-            >
-              <option value="all">Semua Status</option>
-              <option value="Menunggu Verifikasi">Menunggu Verifikasi</option>
-              <option value="Terverifikasi">Terverifikasi</option>
-              <option value="Sedang Berkunjung">Sedang Berkunjung</option>
-              <option value="Sudah Keluar">Sudah Keluar</option>
-              <option value="Dibatalkan">Dibatalkan</option>
-            </select>
+              onChange={(val) => setStatus(val)}
+              options={[
+                { value: 'all', label: 'Semua Status' },
+                { value: 'Menunggu Verifikasi', label: 'Menunggu Verifikasi' },
+                { value: 'Terverifikasi', label: 'Terverifikasi' },
+                { value: 'Sedang Berkunjung', label: 'Sedang Berkunjung' },
+                { value: 'Sudah Keluar', label: 'Sudah Keluar' },
+                { value: 'Dibatalkan', label: 'Dibatalkan' },
+              ]}
+            />
           </div>
 
           {/* Floor Filter */}
           <div>
-            <select
-              className="form-select"
+            <CustomSelect
               value={floor}
-              onChange={(e) => setFloor(e.target.value)}
-            >
-              <option value="all">Semua Lantai</option>
-              <option value="Lantai 11">Lantai 11</option>
-              <option value="Lantai 15">Lantai 15</option>
-              <option value="Lantai 16">Lantai 16</option>
-            </select>
+              onChange={(val) => setFloor(val)}
+              options={[
+                { value: 'all', label: 'Semua Lantai' },
+                { value: 'Lantai 11', label: 'Lantai 11' },
+                { value: 'Lantai 15', label: 'Lantai 15' },
+                { value: 'Lantai 16', label: 'Lantai 16' },
+              ]}
+            />
           </div>
 
           {/* Date Filter */}
@@ -1571,16 +1572,16 @@ const GuestList = () => {
                     <Building2 size={16} style={{ color: '#0284c7' }} />
                     <span>Lantai Tujuan:</span>
                   </label>
-                  <select
-                    className="form-select"
+                  <CustomSelect
                     value={actionConfirm.destinationFloor || 'Lantai 11'}
-                    onChange={(e) => setActionConfirm(p => ({ ...p, destinationFloor: e.target.value }))}
-                    style={{ fontSize: '0.875rem', fontWeight: 600, color: '#0f172a' }}
-                  >
-                    <option value="Lantai 11">Lantai 11</option>
-                    <option value="Lantai 15">Lantai 15</option>
-                    <option value="Lantai 16">Lantai 16</option>
-                  </select>
+                    onChange={(val) => setActionConfirm(p => ({ ...p, destinationFloor: val }))}
+                    controlStyle={{ fontSize: '0.875rem', fontWeight: 600, color: '#0f172a' }}
+                    options={[
+                      { value: 'Lantai 11', label: 'Lantai 11' },
+                      { value: 'Lantai 15', label: 'Lantai 15' },
+                      { value: 'Lantai 16', label: 'Lantai 16' },
+                    ]}
+                  />
                 </div>
 
                 {/* 2. Nomor Kartu Akses Fisik (Input Manual Security) */}
@@ -1643,18 +1644,18 @@ const GuestList = () => {
                         <label style={{ fontSize: '0.75rem', fontWeight: 600, color: '#065f46', marginBottom: 4, display: 'block' }}>
                           Jenis Identitas yang Dititipkan (Cek Ulang Security):
                         </label>
-                        <select
-                          className="form-select"
+                        <CustomSelect
                           value={actionConfirm.identityType || 'KTP'}
-                          onChange={(e) => setActionConfirm(p => ({ ...p, identityType: e.target.value }))}
-                          style={{ fontSize: '0.8125rem', fontWeight: 600, background: '#ffffff' }}
-                        >
-                          <option value="KTP">KTP (Kartu Tanda Penduduk)</option>
-                          <option value="SIM">SIM (Surat Izin Mengemudi)</option>
-                          <option value="ID Card">ID Card Pegawai / Vendor / Pelajar</option>
-                          <option value="Passport">Passport</option>
-                          <option value="Lainnya">Lainnya</option>
-                        </select>
+                          onChange={(val) => setActionConfirm(p => ({ ...p, identityType: val }))}
+                          controlStyle={{ fontSize: '0.8125rem', fontWeight: 600, background: '#ffffff' }}
+                          options={[
+                            { value: 'KTP', label: 'KTP (Kartu Tanda Penduduk)' },
+                            { value: 'SIM', label: 'SIM (Surat Izin Mengemudi)' },
+                            { value: 'ID Card', label: 'ID Card Pegawai / Vendor / Pelajar' },
+                            { value: 'Passport', label: 'Passport' },
+                            { value: 'Lainnya', label: 'Lainnya' },
+                          ]}
+                        />
                       </div>
                       <span style={{ fontSize: '0.7rem', color: '#15803d' }}>
                         *Otomatis mengikuti pilihan dari form tamu. Petugas security dapat mengecek ulang atau mengubah jenis identitas via dropdown.

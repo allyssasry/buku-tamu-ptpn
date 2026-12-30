@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import ConfirmationDialog from '../components/ConfirmationDialog';
+import CustomSelect from '../components/CustomSelect';
 import { Layers, Building2, Plus, Edit2, Trash2, CheckCircle2, Search, AlertCircle, X } from 'lucide-react';
 
 const MasterFloorsPage = () => {
@@ -249,16 +250,14 @@ const MasterFloorsPage = () => {
           </div>
 
           <div style={{ flex: '1 1 180px', minWidth: 0 }}>
-            <select
-              className="form-select"
+            <CustomSelect
               value={buildingFilter}
-              onChange={(e) => setBuildingFilter(e.target.value)}
-            >
-              <option value="all">Semua Gedung</option>
-              {buildings.map((b) => (
-                <option key={b.id} value={b.id}>{b.name}</option>
-              ))}
-            </select>
+              onChange={(val) => setBuildingFilter(val)}
+              options={[
+                { value: 'all', label: 'Semua Gedung' },
+                ...buildings.map((b) => ({ value: b.id, label: b.name })),
+              ]}
+            />
           </div>
         </div>
       </div>
@@ -531,17 +530,15 @@ const MasterFloorsPage = () => {
 
                 <div className="form-group">
                   <label className="form-label">Gedung (dari Master Data Gedung) <span className="required">*</span></label>
-                  <select
-                    className="form-select"
+                  <CustomSelect
                     value={formData.building_id}
-                    onChange={(e) => setFormData((p) => ({ ...p, building_id: e.target.value }))}
-                    required
-                  >
-                    <option value="">-- Pilih Gedung --</option>
-                    {buildings.map((b) => (
-                      <option key={b.id} value={b.id}>{b.name}</option>
-                    ))}
-                  </select>
+                    onChange={(val) => setFormData((p) => ({ ...p, building_id: val }))}
+                    placeholder="-- Pilih Gedung --"
+                    options={[
+                      { value: '', label: '-- Pilih Gedung --' },
+                      ...buildings.map((b) => ({ value: b.id, label: b.name })),
+                    ]}
+                  />
                 </div>
 
                 <div className="form-group">

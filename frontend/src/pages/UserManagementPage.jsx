@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import api from '../api/client';
 import ConfirmationDialog from '../components/ConfirmationDialog';
+import CustomSelect from '../components/CustomSelect';
 import { UserCog, Plus, Edit2, Trash2, Shield, Search, User, Mail, Phone, Lock } from 'lucide-react';
 
 const UserManagementPage = () => {
@@ -140,17 +141,17 @@ const UserManagementPage = () => {
           </div>
 
           <div style={{ flex: '1 1 180px', minWidth: 0 }}>
-            <select
-              className="form-select"
+            <CustomSelect
               value={roleFilter}
-              onChange={(e) => setRoleFilter(e.target.value)}
-            >
-              <option value="all">Semua Peran (Role)</option>
-              <option value="admin">Admin</option>
-              <option value="security">Security</option>
-              <option value="pimpinan">Pimpinan</option>
-              <option value="tamu">Tamu</option>
-            </select>
+              onChange={(val) => setRoleFilter(val)}
+              options={[
+                { value: 'all', label: 'Semua Peran (Role)' },
+                { value: 'admin', label: 'Admin' },
+                { value: 'security', label: 'Security' },
+                { value: 'pimpinan', label: 'Pimpinan' },
+                { value: 'tamu', label: 'Tamu' },
+              ]}
+            />
           </div>
         </div>
       </div>
@@ -271,17 +272,16 @@ const UserManagementPage = () => {
 
                 <div className="form-group">
                   <label className="form-label">Peran (Role) Akses <span className="required">*</span></label>
-                  <select
-                    className="form-select"
+                  <CustomSelect
                     value={formData.role}
-                    onChange={(e) => setFormData(p => ({ ...p, role: e.target.value }))}
-                    required
-                  >
-                    <option value="admin">Admin (Akses Penuh)</option>
-                    <option value="security">Security (Operasional & Patroli)</option>
-                    <option value="pimpinan">Pimpinan (Monitoring Read-Only)</option>
-                    <option value="tamu">Tamu (Kiosk Form)</option>
-                  </select>
+                    onChange={(val) => setFormData(p => ({ ...p, role: val }))}
+                    options={[
+                      { value: 'admin', label: 'Admin (Akses Penuh)' },
+                      { value: 'security', label: 'Security (Operasional & Patroli)' },
+                      { value: 'pimpinan', label: 'Pimpinan (Monitoring Read-Only)' },
+                      { value: 'tamu', label: 'Tamu (Kiosk Form)' },
+                    ]}
+                  />
                 </div>
 
                 <div className="form-group">
