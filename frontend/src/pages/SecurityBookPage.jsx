@@ -123,6 +123,7 @@ const SecurityBookPage = () => {
   );
   const [masterFloors] = useState([]);
   const [areas, setAreas] = useState([]);
+  const [officers, setOfficers] = useState(() => initialTemplateCache?.officers || []);
 
   // History sessions table state (main Security Book landing view)
   const [sessions, setSessions] = useState(() => initialSessionsCache?.sessions || []);
@@ -186,7 +187,7 @@ const SecurityBookPage = () => {
 
   const fetchTemplateAndAreas = useCallback(async () => {
     try {
-      const tplRes = await api.get('/security-checklists/template');
+      const tplRes = await api.get('/security-checklists/template', { params: { _ts: Date.now() } });
       const tplData = tplRes.data || {};
       const bList = tplData.buildings || [];
       setBuildings(bList);
@@ -200,6 +201,9 @@ const SecurityBookPage = () => {
         setAllFloors(tplData.all_floors);
       } else if (tplData.floors?.length) {
         setAllFloors(tplData.floors);
+      }
+      if (Array.isArray(tplData.officers)) {
+        setOfficers(tplData.officers);
       }
 
       const defaultId =
@@ -459,6 +463,7 @@ const SecurityBookPage = () => {
 
   // Open "+ Tambah Pengecekan Area" modal (Step 1: Pilih Gedung, Lantai, Petugas Jaga & Waktu Otomatis)
   const handleOpenAddCheckModal = () => {
+    fetchTemplateAndAreas();
     const defaultBuilding =
       buildings.find((b) => b.name?.toLowerCase().includes('agro plaza'))?.id ||
       buildings[0]?.id ||
@@ -1773,17 +1778,27 @@ const SecurityBookPage = () => {
                       Nama Petugas Jaga <span className="required">*</span>
                     </label>
                     <div style={{ position: 'relative' }}>
-                      <User size={16} style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
-                      <input
-                        type="text"
-                        className="form-input"
+                      <User size={16} style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: '#94a3b8', pointerEvents: 'none' }} />
+                      <select
+                        className="form-select"
                         style={{ paddingLeft: 38 }}
-                        placeholder="Masukkan nama petugas jaga (contoh: Budi Santoso)"
                         value={officerName}
                         onChange={(e) => setOfficerName(e.target.value)}
                         required
-                      />
+                      >
+                        <option value="">-- Pilih Nama Petugas Jaga --</option>
+                        {officers.map((of) => (
+                          <option key={of.id} value={of.name}>
+                            {of.name}{of.position ? ` — ${of.position}` : ''}
+                          </option>
+                        ))}
+                      </select>
                     </div>
+                    {officers.length === 0 && (
+                      <div style={{ fontSize: '0.75rem', color: '#b45309', marginTop: 4 }}>
+                        Belum ada daftar petugas aktif di Master Security. Silakan tambahkan melalui akun Super Admin.
+                      </div>
+                    )}
                   </div>
 
                   <div

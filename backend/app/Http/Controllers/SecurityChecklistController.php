@@ -9,6 +9,7 @@ use App\Models\Floor;
 use App\Models\SecurityCheckItem;
 use App\Models\SecurityCheckPhoto;
 use App\Models\SecurityCheckSession;
+use App\Models\SecurityOfficer;
 use App\Services\FileStorageService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -326,12 +327,23 @@ class SecurityChecklistController extends Controller
             ? ($floorsByBuilding[(string) $agro->id] ?? self::DEFAULT_FLOORS)
             : self::DEFAULT_FLOORS;
 
+        $activeOfficers = collect();
+        try {
+            SecurityOfficerController::ensureOfficerSchema();
+            $activeOfficers = SecurityOfficer::where('active', true)
+                ->orderBy('name')
+                ->get(['id', 'name', 'badge_number', 'position']);
+        } catch (\Throwable $e) {
+            $activeOfficers = collect();
+        }
+
         return response()->json([
             'buildings' => $buildings,
             'default_building_id' => $agro?->id,
             'floors' => !empty($defaultBuildingFloors) ? $defaultBuildingFloors : self::DEFAULT_FLOORS,
             'floors_by_building' => $floorsByBuilding,
             'all_floors' => $allFloors,
+            'officers' => $activeOfficers,
             'templates' => self::FLOOR_CHECKLIST_TEMPLATES,
         ]);
     }

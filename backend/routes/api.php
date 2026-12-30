@@ -12,6 +12,7 @@ use App\Http\Controllers\MeetingRoomController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SecurityChecklistController;
 use App\Http\Controllers\SecurityLogController;
+use App\Http\Controllers\SecurityOfficerController;
 use App\Http\Controllers\UserController;
 use App\Models\AuditLog;
 use Illuminate\Http\Request;
@@ -50,6 +51,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/security-checklists/template', [SecurityChecklistController::class, 'template']);
         Route::get('/security-checklists', [SecurityChecklistController::class, 'index']);
         Route::get('/security-checklists/{id}', [SecurityChecklistController::class, 'show']);
+
+        Route::get('/security-officers', [SecurityOfficerController::class, 'index']);
 
         Route::get('/dashboard', [DashboardController::class, 'index']);
         Route::get('/dashboard/drilldown', [DashboardController::class, 'drilldown']);
@@ -110,6 +113,12 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/floors/bulk-deactivate', [FloorController::class, 'bulkDeactivate']);
         Route::put('/floors/{id}', [FloorController::class, 'update']);
         Route::delete('/floors/{id}', [FloorController::class, 'destroy']);
+
+        Route::post('/security-officers', [SecurityOfficerController::class, 'store']);
+        Route::post('/security-officers/bulk-delete', [SecurityOfficerController::class, 'bulkDestroy']);
+        Route::post('/security-officers/bulk-deactivate', [SecurityOfficerController::class, 'bulkDeactivate']);
+        Route::put('/security-officers/{id}', [SecurityOfficerController::class, 'update']);
+        Route::delete('/security-officers/{id}', [SecurityOfficerController::class, 'destroy']);
 
         Route::get('/users', [UserController::class, 'index']);
         Route::post('/users', [UserController::class, 'store']);

@@ -16,7 +16,8 @@ import {
   QrCode,
   Shield,
   Layers,
-  DoorOpen
+  DoorOpen,
+  UserCheck
 } from 'lucide-react';
 
 const Sidebar = ({ mobileOpen = false, onClose }) => {
@@ -177,6 +178,11 @@ const Sidebar = ({ mobileOpen = false, onClose }) => {
             <NavLink to="/admin/areas" style={navItemStyle}>
               <Building size={18} />
               <span>Master Area Gedung</span>
+            </NavLink>
+
+            <NavLink to="/admin/security-officers" style={navItemStyle}>
+              <UserCheck size={18} />
+              <span>Master Security</span>
             </NavLink>
 
             <NavLink to="/admin/users" style={navItemStyle}>

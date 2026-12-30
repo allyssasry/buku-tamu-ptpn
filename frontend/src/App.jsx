@@ -19,6 +19,7 @@ import AiAnalysisPage from './pages/AiAnalysisPage';
 import MasterBuildingsPage from './pages/MasterBuildingsPage';
 import MasterFloorsPage from './pages/MasterFloorsPage';
 import MasterAreasPage from './pages/MasterAreasPage';
+import MasterSecurityOfficersPage from './pages/MasterSecurityOfficersPage';
 import UserManagementPage from './pages/UserManagementPage';
 import AuditLogsPage from './pages/AuditLogsPage';
 
@@ -217,6 +218,14 @@ function App() {
                   element={
                     <RoleRoute allowedRoles={['admin']}>
                       <MasterAreasPage />
+                    </RoleRoute>
+                  }
+                />
+                <Route
+                  path="/admin/security-officers"
+                  element={
+                    <RoleRoute allowedRoles={['admin']}>
+                      <MasterSecurityOfficersPage />
                     </RoleRoute>
                   }
                 />
