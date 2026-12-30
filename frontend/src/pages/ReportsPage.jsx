@@ -29,6 +29,44 @@ import {
   CartesianGrid
 } from 'recharts';
 
+const formatWibDateTime = (val) => {
+  if (!val) return '-';
+  const d = val instanceof Date ? val : new Date(val);
+  if (Number.isNaN(d.getTime())) return '-';
+  return (
+    d.toLocaleString('id-ID', {
+      timeZone: 'Asia/Jakarta',
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    }) + ' WIB'
+  );
+};
+
+const formatPeriodLabel = (period, selectedDate, startDate, endDate) => {
+  if (period === 'date') {
+    if (!selectedDate) return 'Pilih Tanggal';
+    const d = new Date(`${selectedDate}T00:00:00`);
+    if (Number.isNaN(d.getTime())) return `Tanggal ${selectedDate}`;
+    return `Tanggal ${d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })}`;
+  }
+  if (period === 'today') return 'Hari Ini';
+  if (period === 'this_week') return 'Minggu Ini';
+  if (period === 'this_month') return 'Bulan Ini';
+  if (period === 'all') return 'Semua Waktu';
+  if (period === 'custom') return `${startDate || '-'} s/d ${endDate || '-'}`;
+  return period || '-';
+};
+
+const formatCategoryLabel = (cat) => {
+  if (cat === 'tamu') return 'Tamu Umum';
+  if (cat === 'magang') return 'Anak Magang / PKL';
+  if (cat === 'vendor') return 'Vendor / Kontraktor';
+  return 'Semua Kategori';
+};
+
 const fetchImageAsJpegDataUrl = async (url) => {
   if (!url) return null;
   try {
@@ -191,35 +229,49 @@ const ReportsPage = () => {
     doc.setFontSize(16);
     doc.text("HOLDING MONITORING SYSTEM - REKAP LAPORAN BUKU TAMU, MAGANG & VENDOR", 14, 15);
     doc.setFontSize(10);
-    const periodLabel = period === 'date'
-      ? `Tanggal ${selectedDate || '-'}`
-      : period === 'custom'
-      ? `${startDate || '-'} s/d ${endDate || '-'}`
-      : period;
-    doc.text(`Periode: ${periodLabel} | Kategori: ${categoryFilter} | Dicetak: ${new Date().toLocaleString('id-ID')}`, 14, 22);
+    const periodLabel = formatPeriodLabel(period, selectedDate, startDate, endDate);
+    const categoryLabel = formatCategoryLabel(categoryFilter);
+    doc.text(`Periode: ${periodLabel} | Kategori: ${categoryLabel} | Dicetak: ${formatWibDateTime(new Date())}`, 14, 22);
 
-    const headers = [["No", "Waktu", "Kategori", "Nama Pengunjung", "Instansi / Vendor", "No. Kartu", "Tujuan", "Lantai", "Status"]];
-    const data = guestReport.data.map((g, i) => [
-      i + 1,
-      new Date(g.submitted_at).toLocaleString('id-ID'),
-      g.category === 'magang' ? 'Magang' : (g.category === 'vendor' ? 'Vendor' : 'Tamu'),
-      g.name,
-      g.institution,
-      g.card_number || '-',
-      `${g.meeting_with} (${g.destination_division})`,
-      g.destination_floor,
-      g.status === 'Sudah Keluar' && (g.check_out_at || g.updated_at)
-        ? `Sudah Keluar (${new Date(g.check_out_at || g.updated_at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })} WIB)`
-        : g.status,
-    ]);
+    const headers = [[
+      "No",
+      "Waktu Daftar",
+      "Waktu Check-Out",
+      "Kategori",
+      "Nama Pengunjung",
+      "Instansi / Vendor",
+      "No. Kartu",
+      "Tujuan",
+      "Lantai",
+      "Status",
+    ]];
+    const data = guestReport.data.map((g, i) => {
+      const checkoutSource = g.check_out_at || (g.status === 'Sudah Keluar' ? g.updated_at : null);
+      const cleanFloor =
+        g.destination_floor && g.destination_floor !== '-' && g.destination_floor !== 'Lantai Penempatan'
+          ? g.destination_floor
+          : '-';
+      return [
+        i + 1,
+        formatWibDateTime(g.submitted_at),
+        checkoutSource ? formatWibDateTime(checkoutSource) : '-',
+        g.category === 'magang' ? 'Magang' : (g.category === 'vendor' ? 'Vendor' : 'Tamu'),
+        g.name,
+        g.institution,
+        g.card_number || '-',
+        `${g.meeting_with} (${g.destination_division})`,
+        cleanFloor,
+        g.status,
+      ];
+    });
 
     autoTable(doc, {
       startY: 28,
       head: headers,
       body: data,
       theme: 'grid',
-      styles: { fontSize: 8 },
-      headStyles: { fillColor: [37, 99, 235] },
+      styles: { fontSize: 7.5 },
+      headStyles: { fillColor: [4, 120, 87] },
     });
 
     doc.save(`Laporan_Buku_Tamu_Magang_${getWibDateString()}.pdf`);
@@ -258,13 +310,9 @@ const ReportsPage = () => {
       doc.setFontSize(16);
       doc.text("HOLDING MONITORING SYSTEM - REKAP SECURITY BOOK & PATROLI", 14, 15);
       doc.setFontSize(10);
-      const periodLabel = period === 'date'
-        ? `Tanggal ${selectedDate || '-'}`
-        : period === 'custom'
-        ? `${startDate || '-'} s/d ${endDate || '-'}`
-        : period;
+      const periodLabel = formatPeriodLabel(period, selectedDate, startDate, endDate);
       const officerLabel = officerFilter !== 'all' ? officerFilter : 'Semua Security';
-      doc.text(`Periode: ${periodLabel} | Petugas: ${officerLabel} | Dicetak: ${new Date().toLocaleString('id-ID')}`, 14, 22);
+      doc.text(`Periode: ${periodLabel} | Petugas: ${officerLabel} | Dicetak: ${formatWibDateTime(new Date())}`, 14, 22);
 
       const headers = [["No", "Waktu Inspeksi", "Petugas", "Area / Lantai", "Status", "Deskripsi Pengamatan", "Foto"]];
       const data = rows.map((l, i) => [
@@ -624,7 +672,8 @@ const ReportsPage = () => {
               <thead>
                 <tr>
                   <th>No</th>
-                  <th>Waktu</th>
+                  <th>Waktu Daftar</th>
+                  <th>Waktu Check-Out</th>
                   <th>Kategori</th>
                   <th>Nama Pengunjung</th>
                   <th>Instansi / Kampus</th>
@@ -636,10 +685,15 @@ const ReportsPage = () => {
               </thead>
               <tbody>
                 {guestReport.data && guestReport.data.length > 0 ? (
-                  guestReport.data.map((g, idx) => (
+                  guestReport.data.map((g, idx) => {
+                    const checkoutSource = g.check_out_at || (g.status === 'Sudah Keluar' ? g.updated_at : null);
+                    return (
                     <tr key={g.id}>
                       <td>{idx + 1}</td>
-                      <td style={{ fontSize: '0.8125rem' }}>{new Date(g.submitted_at).toLocaleString('id-ID')}</td>
+                      <td style={{ fontSize: '0.8125rem' }}>{formatWibDateTime(g.submitted_at)}</td>
+                      <td style={{ fontSize: '0.8125rem', color: checkoutSource ? '#0f172a' : '#94a3b8' }}>
+                        {checkoutSource ? formatWibDateTime(checkoutSource) : '-'}
+                      </td>
                       <td>
                         {g.category === 'magang' ? (
                           <span style={{
@@ -719,20 +773,21 @@ const ReportsPage = () => {
                         <StatusBadge status={g.status} />
                         {g.status === 'Sudah Keluar' && (g.check_out_at || g.updated_at) && (
                           <div style={{ fontSize: '0.6875rem', color: '#64748b', marginTop: 3, fontWeight: 600 }}>
-                            Keluar: {new Date(g.check_out_at || g.updated_at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })} WIB
+                            Keluar: {formatWibDateTime(g.check_out_at || g.updated_at)}
                           </div>
                         )}
                         {g.status === 'Sedang Berkunjung' && g.check_in_at && (
                           <div style={{ fontSize: '0.6875rem', color: '#0284c7', marginTop: 3, fontWeight: 500 }}>
-                            Masuk: {new Date(g.check_in_at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })} WIB
+                            Masuk: {formatWibDateTime(g.check_in_at)}
                           </div>
                         )}
                       </td>
                     </tr>
-                  ))
+                  );
+                })
                 ) : (
                   <tr>
-                    <td colSpan={9} style={{ textAlign: 'center', padding: '40px 16px', color: '#64748b' }}>
+                    <td colSpan={10} style={{ textAlign: 'center', padding: '40px 16px', color: '#64748b' }}>
                       <div style={{ fontSize: '0.9375rem', fontWeight: 600, color: '#334155', marginBottom: 4 }}>
                         Belum Ada Data Kunjungan
                       </div>
