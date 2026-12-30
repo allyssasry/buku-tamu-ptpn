@@ -31,11 +31,14 @@ import {
 
 const ReportsPage = () => {
   const [activeTab, setActiveTab] = useState('guests');
-  const [period, setPeriod] = useState('this_month');
+  const [period, setPeriod] = useState('date');
+  const [selectedDate, setSelectedDate] = useState(() => getWibDateString());
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
-  const [categoryFilter, setCategoryFilter] = useState('all'); // 'all', 'tamu', 'magang'
+  const [categoryFilter, setCategoryFilter] = useState('all'); // 'all', 'tamu', 'magang', 'vendor'
+  const [officerFilter, setOfficerFilter] = useState('all');
+  const [officerOptions, setOfficerOptions] = useState([]);
 
   const [guestReport, setGuestReport] = useState(null);
   const [securityReport, setSecurityReport] = useState(null);
@@ -44,16 +47,31 @@ const ReportsPage = () => {
 
   const [photoModal, setPhotoModal] = useState({ isOpen: false, src: '', title: '' });
 
+  useEffect(() => {
+    api.get('/security-officers', { params: { _ts: Date.now() } })
+      .then((res) => {
+        const names = (Array.isArray(res.data) ? res.data : [])
+          .map((o) => String(o.name || '').trim())
+          .filter(Boolean);
+        if (names.length > 0) {
+          setOfficerOptions((prev) => Array.from(new Set([...prev, ...names])).sort((a, b) => a.localeCompare(b, 'id')));
+        }
+      })
+      .catch(() => {});
+  }, []);
+
   const fetchReports = async () => {
     try {
       setLoading(true);
       setErrorMessage('');
       const params = {
         period,
+        date: period === 'date' && selectedDate ? selectedDate : undefined,
         start_date: period === 'custom' ? startDate : undefined,
         end_date: period === 'custom' ? endDate : undefined,
         status: statusFilter !== 'all' ? statusFilter : undefined,
         category: categoryFilter !== 'all' ? categoryFilter : undefined,
+        officer_name: activeTab === 'security' && officerFilter !== 'all' ? officerFilter : undefined,
         _ts: Date.now(),
       };
 
@@ -63,6 +81,11 @@ const ReportsPage = () => {
       } else {
         const res = await api.get('/reports/security', { params, timeout: 30000 });
         setSecurityReport(res.data);
+        if (Array.isArray(res.data?.available_officers)) {
+          setOfficerOptions((prev) =>
+            Array.from(new Set([...prev, ...res.data.available_officers])).sort((a, b) => a.localeCompare(b, 'id'))
+          );
+        }
       }
     } catch (err) {
       console.error("Gagal memuat rekap laporan:", err);
@@ -78,7 +101,7 @@ const ReportsPage = () => {
 
   useEffect(() => {
     fetchReports();
-  }, [activeTab, period, startDate, endDate, statusFilter, categoryFilter]);
+  }, [activeTab, period, selectedDate, startDate, endDate, statusFilter, categoryFilter, officerFilter]);
 
   const exportGuestsExcel = () => {
     if (!guestReport?.data) return;
@@ -118,7 +141,12 @@ const ReportsPage = () => {
     doc.setFontSize(16);
     doc.text("HOLDING MONITORING SYSTEM - REKAP LAPORAN BUKU TAMU, MAGANG & VENDOR", 14, 15);
     doc.setFontSize(10);
-    doc.text(`Periode: ${period} | Kategori: ${categoryFilter} | Dicetak: ${new Date().toLocaleString('id-ID')}`, 14, 22);
+    const periodLabel = period === 'date'
+      ? `Tanggal ${selectedDate || '-'}`
+      : period === 'custom'
+      ? `${startDate || '-'} s/d ${endDate || '-'}`
+      : period;
+    doc.text(`Periode: ${periodLabel} | Kategori: ${categoryFilter} | Dicetak: ${new Date().toLocaleString('id-ID')}`, 14, 22);
 
     const headers = [["No", "Waktu", "Kategori", "Nama Pengunjung", "Instansi / Vendor", "No. Kartu", "Tujuan", "Lantai", "Status"]];
     const data = guestReport.data.map((g, i) => [
@@ -173,7 +201,13 @@ const ReportsPage = () => {
     doc.setFontSize(16);
     doc.text("HOLDING MONITORING SYSTEM - REKAP SECURITY BOOK & PATROLI", 14, 15);
     doc.setFontSize(10);
-    doc.text(`Periode: ${period} | Dicetak: ${new Date().toLocaleString('id-ID')}`, 14, 22);
+    const periodLabel = period === 'date'
+      ? `Tanggal ${selectedDate || '-'}`
+      : period === 'custom'
+      ? `${startDate || '-'} s/d ${endDate || '-'}`
+      : period;
+    const officerLabel = officerFilter !== 'all' ? officerFilter : 'Semua Security';
+    doc.text(`Periode: ${periodLabel} | Petugas: ${officerLabel} | Dicetak: ${new Date().toLocaleString('id-ID')}`, 14, 22);
 
     const headers = [["No", "Waktu Inspeksi", "Petugas", "Area / Lantai", "Status", "Deskripsi Pengamatan", "Tindak Lanjut"]];
     const data = securityReport.data.map((l, i) => [
@@ -259,46 +293,73 @@ const ReportsPage = () => {
 
       {/* Filters Card */}
       <div className="glass-card" style={{ padding: '16px 20px', marginBottom: 24 }}>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))', gap: 12, alignItems: 'center' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 170px), 1fr))', gap: 12, alignItems: 'end' }}>
           <div>
+            <label className="form-label">Filter Waktu</label>
             <CustomSelect
               value={period}
-              onChange={(val) => setPeriod(val)}
+              onChange={(val) => {
+                setPeriod(val);
+                if (val === 'date' && !selectedDate) {
+                  setSelectedDate(getWibDateString());
+                }
+              }}
               options={[
+                { value: 'date', label: 'Pilih Tanggal' },
                 { value: 'today', label: 'Hari Ini' },
                 { value: 'this_week', label: 'Minggu Ini' },
                 { value: 'this_month', label: 'Bulan Ini' },
                 { value: 'custom', label: 'Pilih Rentang Tanggal' },
+                { value: 'all', label: 'Semua Waktu' },
               ]}
             />
           </div>
 
+          {period === 'date' && (
+            <div>
+              <label className="form-label">Tanggal</label>
+              <input
+                type="date"
+                className="form-input"
+                value={selectedDate}
+                onChange={(e) => setSelectedDate(e.target.value)}
+              />
+            </div>
+          )}
+
           {period === 'custom' && (
             <>
-              <input
-                type="date"
-                className="form-input"
-                value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
-              />
-              <input
-                type="date"
-                className="form-input"
-                value={endDate}
-                onChange={(e) => setEndDate(e.target.value)}
-              />
+              <div>
+                <label className="form-label">Dari Tanggal</label>
+                <input
+                  type="date"
+                  className="form-input"
+                  value={startDate}
+                  onChange={(e) => setStartDate(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="form-label">Sampai Tanggal</label>
+                <input
+                  type="date"
+                  className="form-input"
+                  value={endDate}
+                  onChange={(e) => setEndDate(e.target.value)}
+                />
+              </div>
             </>
           )}
 
-          {activeTab === 'guests' && (
+          {activeTab === 'guests' ? (
             <div>
+              <label className="form-label">Kategori Tamu</label>
               <CustomSelect
                 value={categoryFilter}
                 onChange={(val) => setCategoryFilter(val)}
                 controlStyle={{
                   fontWeight: 600,
-                  color: categoryFilter === 'magang' ? '#7e22ce' : (categoryFilter === 'tamu' ? '#047857' : '#0f172a'),
-                  background: categoryFilter === 'magang' ? '#faf5ff' : (categoryFilter === 'tamu' ? '#f0fdf4' : '#ffffff'),
+                  color: categoryFilter === 'magang' ? '#7e22ce' : (categoryFilter === 'vendor' ? '#a16207' : (categoryFilter === 'tamu' ? '#047857' : '#0f172a')),
+                  background: categoryFilter === 'magang' ? '#faf5ff' : (categoryFilter === 'vendor' ? '#fefce8' : (categoryFilter === 'tamu' ? '#f0fdf4' : '#ffffff')),
                 }}
                 options={[
                   { value: 'all', label: 'Semua Kategori' },
@@ -308,9 +369,22 @@ const ReportsPage = () => {
                 ]}
               />
             </div>
+          ) : (
+            <div>
+              <label className="form-label">Petugas Security</label>
+              <CustomSelect
+                value={officerFilter}
+                onChange={(val) => setOfficerFilter(val)}
+                options={[
+                  { value: 'all', label: 'Semua Security' },
+                  ...officerOptions.map((name) => ({ value: name, label: name })),
+                ]}
+              />
+            </div>
           )}
 
           <div>
+            <label className="form-label">Status</label>
             <CustomSelect
               value={statusFilter}
               onChange={(val) => setStatusFilter(val)}

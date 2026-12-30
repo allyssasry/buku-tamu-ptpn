@@ -5,10 +5,13 @@ namespace App\Http\Controllers;
 use App\Models\Area;
 use App\Models\Guest;
 use App\Models\SecurityLog;
+use App\Models\SecurityOfficer;
+use App\Models\User;
 use App\Services\FileStorageService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class ReportController extends Controller
 {
@@ -18,7 +21,12 @@ class ReportController extends Controller
 
         // Date Period Filtering
         $period = $request->input('period', 'today');
-        if ($period === 'today') {
+        if ($request->filled('date') || $period === 'date') {
+            $targetDate = $request->filled('date')
+                ? Carbon::parse($request->input('date'))->toDateString()
+                : Carbon::today()->toDateString();
+            $query->whereDate('submitted_at', $targetDate);
+        } elseif ($period === 'today') {
             $query->whereDate('submitted_at', Carbon::today());
         } elseif ($period === 'this_week') {
             $query->where('submitted_at', '>=', Carbon::now()->startOfWeek());
@@ -137,10 +145,20 @@ class ReportController extends Controller
         $period = $request->input('period', 'today');
         $rangeStart = null;
         $rangeEnd = null;
-        if ($period === 'today') {
+        $singleTargetDate = null;
+
+        if ($request->filled('date') || $period === 'date') {
+            $singleTargetDate = $request->filled('date')
+                ? Carbon::parse($request->input('date'))->toDateString()
+                : Carbon::today()->toDateString();
+            $rangeStart = Carbon::parse($singleTargetDate)->startOfDay();
+            $rangeEnd = Carbon::parse($singleTargetDate)->endOfDay();
+            $query->whereDate('checked_at', $singleTargetDate);
+        } elseif ($period === 'today') {
+            $singleTargetDate = Carbon::today()->toDateString();
             $rangeStart = Carbon::today();
             $rangeEnd = Carbon::now()->endOfDay();
-            $query->whereDate('checked_at', Carbon::today());
+            $query->whereDate('checked_at', $singleTargetDate);
         } elseif ($period === 'this_week') {
             $rangeStart = Carbon::now()->startOfWeek();
             $rangeEnd = Carbon::now()->endOfDay();
@@ -157,8 +175,18 @@ class ReportController extends Controller
             }
         }
 
+        $targetOfficer = ($request->filled('officer_name') && $request->officer_name !== 'all')
+            ? strtolower(trim((string) $request->officer_name))
+            : null;
+
         if ($request->filled('security_id') && $request->security_id !== 'all') {
             $query->where('security_id', $request->security_id);
+        }
+
+        if ($targetOfficer !== null) {
+            $query->whereHas('security', function ($sq) use ($targetOfficer) {
+                $sq->whereRaw('LOWER(TRIM(name)) = ?', [$targetOfficer]);
+            });
         }
 
         if ($request->filled('area_id') && $request->area_id !== 'all') {
@@ -243,14 +271,25 @@ class ReportController extends Controller
                     'b.name as joined_building_name',
                 ]);
 
-            if ($period === 'today') {
-                $chkQuery->whereDate('ci.checked_at', Carbon::today());
+            if ($singleTargetDate !== null) {
+                $chkQuery->whereDate('ci.checked_at', $singleTargetDate);
             } elseif ($rangeStart && $rangeEnd) {
                 $chkQuery->whereBetween('ci.checked_at', [$rangeStart, $rangeEnd]);
             }
 
             if ($request->filled('security_id') && $request->security_id !== 'all') {
                 $chkQuery->where('cs.security_id', $request->security_id);
+            }
+
+            if ($targetOfficer !== null) {
+                $chkQuery->where(function ($q) use ($targetOfficer) {
+                    $q->whereRaw('LOWER(TRIM(COALESCE(ci.checked_by_name, ""))) = ?', [$targetOfficer])
+                      ->orWhere(function ($q2) use ($targetOfficer) {
+                          $q2->where(function ($empty) {
+                              $empty->whereNull('ci.checked_by_name')->orWhere('ci.checked_by_name', '');
+                          })->whereRaw('LOWER(TRIM(cs.officer_name)) = ?', [$targetOfficer]);
+                      });
+                });
             }
 
             if ($request->filled('area_id') && $request->area_id !== 'all') {
@@ -342,6 +381,41 @@ class ReportController extends Controller
         $inspectedAreas = $allAreas->filter(fn ($a) => in_array($a->id, $inspectedAreaIds))->values();
         $uninspectedAreas = $allAreas->filter(fn ($a) => !in_array($a->id, $inspectedAreaIds))->values();
 
+        // Gather list of Security Officers for filter dropdown (Master Security + existing records)
+        $availableOfficers = [];
+        $seenOfficers = [];
+        $pushOfficer = function ($rawName) use (&$availableOfficers, &$seenOfficers) {
+            $clean = trim((string) $rawName);
+            if ($clean === '') return;
+            $key = strtolower($clean);
+            if (!isset($seenOfficers[$key])) {
+                $seenOfficers[$key] = true;
+                $availableOfficers[] = $clean;
+            }
+        };
+
+        try {
+            SecurityOfficerController::ensureOfficerSchema();
+            foreach (SecurityOfficer::orderBy('name')->pluck('name') as $n) {
+                $pushOfficer($n);
+            }
+        } catch (\Throwable $e) {
+            // Skip if officer table unavailable
+        }
+        try {
+            if (Schema::hasTable('security_check_sessions')) {
+                foreach (DB::table('security_check_sessions')->whereNotNull('officer_name')->distinct()->pluck('officer_name') as $n) {
+                    $pushOfficer($n);
+                }
+            }
+        } catch (\Throwable $e) {
+            // Skip
+        }
+        foreach (User::where('role', 'security')->pluck('name') as $n) {
+            $pushOfficer($n);
+        }
+        sort($availableOfficers, SORT_NATURAL | SORT_FLAG_CASE);
+
         return response()->json([
             'summary' => [
                 'total_checks' => $totalChecks,
@@ -351,6 +425,7 @@ class ReportController extends Controller
                 'inspected_areas_count' => $inspectedAreas->count(),
                 'uninspected_areas_count' => $uninspectedAreas->count(),
             ],
+            'available_officers' => $availableOfficers,
             'inspected_areas' => $inspectedAreas,
             'uninspected_areas' => $uninspectedAreas,
             'data' => $logs,
