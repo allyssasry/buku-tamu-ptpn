@@ -29,8 +29,6 @@ import {
   FileText,
   ArrowRight,
   Trash2,
-  ListChecks,
-  History,
   PlayCircle,
   Clock
 } from 'lucide-react';
@@ -95,17 +93,9 @@ const SecurityBookPage = () => {
   const canDeleteSession = isSecurity || isAdmin;
   const [searchParams, setSearchParams] = useSearchParams();
 
-  // View tab: 'sessions' (main checklist history + Add Check) | 'legacy' (old logs)
-  const [activeTab, setActiveTab] = useState(() => {
-    const tabParam = searchParams.get('tab');
-    return tabParam === 'legacy' ? 'legacy' : 'sessions';
-  });
-
   // Master data & template (hydrated from fastCache for instant render)
   const [initialTemplateCache] = useState(() => readFastCache('security_book_template'));
-  const [initialSessionsCache] = useState(() =>
-    searchParams.get('tab') === 'legacy' ? null : readFastCache('security_book_sessions_p1')
-  );
+  const [initialSessionsCache] = useState(() => readFastCache('security_book_sessions_p1'));
   const initialSilentHistoryRef = useRef(Boolean(initialSessionsCache));
 
   const [buildings, setBuildings] = useState(() => initialTemplateCache?.buildings || []);
@@ -124,7 +114,7 @@ const SecurityBookPage = () => {
         : ['Lantai 11', 'Lantai 15']
   );
   const [masterFloors] = useState([]);
-  const [areas, setAreas] = useState([]);
+  const [areas] = useState([]);
   const [officers, setOfficers] = useState(() => initialTemplateCache?.officers || []);
 
   // History sessions table state (main Security Book landing view)
@@ -175,15 +165,6 @@ const SecurityBookPage = () => {
   const [deletingSession, setDeletingSession] = useState(false);
   const [feedbackNotice, setFeedbackNotice] = useState(null);
 
-  // Legacy patrol logs state (preserved)
-  const [logs, setLogs] = useState([]);
-  const [loadingLogs, setLoadingLogs] = useState(false);
-  const [statusFilter, setStatusFilter] = useState(() => searchParams.get('status') || 'all');
-  const [buildingFilter, setBuildingFilter] = useState(() => searchParams.get('building_id') || 'all');
-  const [areaFilter, setAreaFilter] = useState(() => searchParams.get('area_id') || 'all');
-  const [dateFilter, setDateFilter] = useState(() => searchParams.get('date') || '');
-  const [search, setSearch] = useState(() => searchParams.get('search') || '');
-
   // Image zoom modal
   const [photoModal, setPhotoModal] = useState({ isOpen: false, src: '', title: '' });
 
@@ -219,16 +200,6 @@ const SecurityBookPage = () => {
       console.error('Gagal memuat template Security Book:', err);
     }
   }, []);
-
-  const fetchLegacyAreas = useCallback(async () => {
-    if (areas.length > 0) return;
-    try {
-      const areasRes = await api.get('/areas', { params: { active_only: true } });
-      setAreas(areasRes.data || []);
-    } catch (err) {
-      console.error('Gagal memuat master area legacy:', err);
-    }
-  }, [areas.length]);
 
   const getFloorsForBuilding = useCallback(
     (buildingId) => {
@@ -349,29 +320,6 @@ const SecurityBookPage = () => {
     }
   }, [histPage, histBuilding, histFloor, histStatus, histDate, histSearch]);
 
-  const fetchLegacyLogs = useCallback(async ({ silent = false } = {}) => {
-    try {
-      if (!silent) {
-        setLoadingLogs(true);
-      }
-      const params = {
-        status: statusFilter !== 'all' ? statusFilter : undefined,
-        building_id: buildingFilter !== 'all' ? buildingFilter : undefined,
-        area_id: areaFilter !== 'all' ? areaFilter : undefined,
-        date: dateFilter || undefined,
-        search: search || undefined,
-      };
-      const res = await api.get('/security-logs', { params });
-      setLogs(res.data?.data || []);
-    } catch (err) {
-      console.error('Gagal memuat riwayat patroli lama:', err);
-    } finally {
-      if (!silent) {
-        setLoadingLogs(false);
-      }
-    }
-  }, [statusFilter, buildingFilter, areaFilter, dateFilter, search]);
-
   const loadSessionIntoModal = useCallback(async (sessionId, expandFirstUnchecked = true) => {
     if (!sessionId) return;
     try {
@@ -424,26 +372,17 @@ const SecurityBookPage = () => {
   }, [fetchTemplateAndAreas, isSecurity]);
 
   useEffect(() => {
-    if (activeTab === 'sessions') {
-      if (initialSilentHistoryRef.current) {
-        initialSilentHistoryRef.current = false;
-        fetchHistorySessions(null, { silent: true });
-      } else {
-        fetchHistorySessions();
-      }
-    } else if (activeTab === 'legacy') {
-      fetchLegacyAreas();
-      fetchLegacyLogs();
+    if (initialSilentHistoryRef.current) {
+      initialSilentHistoryRef.current = false;
+      fetchHistorySessions(null, { silent: true });
+    } else {
+      fetchHistorySessions();
     }
-  }, [activeTab, fetchHistorySessions, fetchLegacyAreas, fetchLegacyLogs]);
+  }, [fetchHistorySessions]);
 
   useAutoRefresh(
     () => {
-      if (activeTab === 'sessions') {
-        fetchHistorySessions(null, { silent: true });
-      } else if (activeTab === 'legacy') {
-        fetchLegacyLogs({ silent: true });
-      }
+      fetchHistorySessions(null, { silent: true });
     },
     {
       intervalMs: 3000,
@@ -918,26 +857,6 @@ const SecurityBookPage = () => {
     }
   };
 
-  // Legacy filters helper
-  const handleResetLegacyFilters = () => {
-    setStatusFilter('all');
-    setBuildingFilter('all');
-    setAreaFilter('all');
-    setDateFilter('');
-    setSearch('');
-  };
-
-  const getAreaBuildingId = (a) => {
-    if (a.building_id) return String(a.building_id);
-    if (a.building?.id) return String(a.building.id);
-    return String(buildings[0]?.id || '1');
-  };
-
-  const filteredLegacyAreas =
-    buildingFilter !== 'all'
-      ? areas.filter((a) => getAreaBuildingId(a) === String(buildingFilter))
-      : areas;
-
   const progressTotal = activeSession?.total_items || 0;
   const progressChecked = activeSession?.checked_items || 0;
   const progressPercent = progressTotal > 0 ? Math.round((progressChecked / progressTotal) * 100) : 0;
@@ -1002,39 +921,6 @@ const SecurityBookPage = () => {
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-          <div style={{ display: 'inline-flex', background: '#f1f5f9', padding: 3, borderRadius: 8, border: '1px solid #e2e8f0' }}>
-            <button
-              type="button"
-              onClick={() => setActiveTab('sessions')}
-              className="btn btn-sm"
-              style={{
-                background: activeTab === 'sessions' ? '#ffffff' : 'transparent',
-                color: activeTab === 'sessions' ? '#047857' : '#64748b',
-                boxShadow: activeTab === 'sessions' ? '0 1px 2px rgba(0,0,0,0.06)' : 'none',
-                border: 'none',
-                fontWeight: activeTab === 'sessions' ? 600 : 500,
-              }}
-            >
-              <ListChecks size={14} />
-              <span>Checklist Pemeriksaan</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('legacy')}
-              className="btn btn-sm"
-              style={{
-                background: activeTab === 'legacy' ? '#ffffff' : 'transparent',
-                color: activeTab === 'legacy' ? '#047857' : '#64748b',
-                boxShadow: activeTab === 'legacy' ? '0 1px 2px rgba(0,0,0,0.06)' : 'none',
-                border: 'none',
-                fontWeight: activeTab === 'legacy' ? 600 : 500,
-              }}
-            >
-              <History size={14} />
-              <span>Log Patroli Lama</span>
-            </button>
-          </div>
-
           {isSecurity && (
             <button
               type="button"
@@ -1050,10 +936,9 @@ const SecurityBookPage = () => {
       </div>
 
       {/* =================================================================== */}
-      {/* TAB 1 (DEFAULT): TABEL RIWAYAT CHECKLIST PEMERIKSAAN */}
+      {/* TABEL RIWAYAT CHECKLIST PEMERIKSAAN */}
       {/* =================================================================== */}
-      {activeTab === 'sessions' && (
-        <div>
+      <div>
           {/* Banner ringkas jika ada sesi yang sedang berjalan */}
           {isSecurity && inProgressRows.length > 0 && (
             <div
@@ -1469,176 +1354,7 @@ const SecurityBookPage = () => {
               </div>
             </div>
           )}
-        </div>
-      )}
-
-      {/* =================================================================== */}
-      {/* TAB 2: LOG PATROLI LAMA (LEGACY SECURITY_LOGS PRESERVED) */}
-      {/* =================================================================== */}
-      {activeTab === 'legacy' && (
-        <div>
-          <div className="glass-card" style={{ padding: '18px 20px', marginBottom: 20 }}>
-            <div style={{ display: 'flex', gap: 12, alignItems: 'center', marginBottom: 14, flexWrap: 'wrap' }}>
-              <div style={{ position: 'relative', flex: '1 1 200px', minWidth: 0 }}>
-                <Search size={16} style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
-                <input
-                  type="text"
-                  className="form-input"
-                  style={{ paddingLeft: 38 }}
-                  placeholder="Cari deskripsi patroli lama..."
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                />
-              </div>
-
-              {(statusFilter !== 'all' || buildingFilter !== 'all' || areaFilter !== 'all' || dateFilter || search) && (
-                <button
-                  type="button"
-                  onClick={handleResetLegacyFilters}
-                  className="btn btn-secondary btn-sm"
-                  style={{ color: '#dc2626', borderColor: '#fca5a5' }}
-                >
-                  <RotateCcw size={13} />
-                  <span>Reset Filter</span>
-                </button>
-              )}
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))', gap: 12 }}>
-              <div>
-                <label className="form-label">Gedung</label>
-                <CustomSelect
-                  value={buildingFilter}
-                  onChange={(val) => {
-                    setBuildingFilter(val);
-                    setAreaFilter('all');
-                  }}
-                  options={[
-                    { value: 'all', label: 'Semua Gedung' },
-                    ...buildings.map((b) => ({ value: b.id, label: b.name })),
-                  ]}
-                />
-              </div>
-
-              <div>
-                <label className="form-label">Area Kerja</label>
-                <CustomSelect
-                  value={areaFilter}
-                  onChange={(val) => setAreaFilter(val)}
-                  options={[
-                    { value: 'all', label: 'Semua Area Kerja' },
-                    ...filteredLegacyAreas.map((a) => ({ value: a.id, label: `${a.name} (${a.floor})` })),
-                  ]}
-                />
-              </div>
-
-              <div>
-                <label className="form-label">Status</label>
-                <CustomSelect
-                  value={statusFilter}
-                  onChange={(val) => setStatusFilter(val)}
-                  options={[
-                    { value: 'all', label: 'Semua Status' },
-                    { value: 'Aman', label: 'Aman' },
-                    { value: 'Perlu Perhatian', label: 'Perlu Perhatian' },
-                    { value: 'Insiden', label: 'Insiden' },
-                  ]}
-                />
-              </div>
-
-              <div>
-                <label className="form-label">Tanggal</label>
-                <input
-                  type="date"
-                  className="form-input"
-                  value={dateFilter}
-                  onChange={(e) => setDateFilter(e.target.value)}
-                />
-              </div>
-            </div>
-          </div>
-
-          <div className="table-container">
-            <table className="custom-table">
-              <thead>
-                <tr>
-                  <th>Tanggal & Jam</th>
-                  <th>Petugas Security</th>
-                  <th>Gedung & Area Kerja</th>
-                  <th>Status Kondisi</th>
-                  <th>Deskripsi Pengamatan</th>
-                  <th>Catatan / Tindak Lanjut</th>
-                  <th>Dokumentasi Foto</th>
-                </tr>
-              </thead>
-              <tbody>
-                {loadingLogs ? (
-                  <tr>
-                    <td colSpan={7} style={{ textAlign: 'center', padding: 40, color: '#94a3b8' }}>
-                      Memuat log patroli...
-                    </td>
-                  </tr>
-                ) : logs.length === 0 ? (
-                  <tr>
-                    <td colSpan={7} style={{ textAlign: 'center', padding: 40, color: '#94a3b8' }}>
-                      Belum ada catatan log patroli lama yang sesuai filter.
-                    </td>
-                  </tr>
-                ) : (
-                  logs.map((log) => (
-                    <tr key={log.id}>
-                      <td style={{ fontSize: '0.8125rem' }}>
-                        <div style={{ fontWeight: 600 }}>
-                          {new Date(log.checked_at).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })}
-                        </div>
-                        <div style={{ color: '#059669', fontWeight: 600 }}>
-                          {new Date(log.checked_at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })} WIB
-                        </div>
-                      </td>
-                      <td>
-                        <div style={{ fontWeight: 600, color: '#0f172a' }}>{log.security?.name || 'Security'}</div>
-                        <div style={{ fontSize: '0.75rem', color: '#64748b' }}>{log.security?.phone || 'Regu Pengamanan'}</div>
-                      </td>
-                      <td>
-                        <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#047857' }}>
-                          {log.area?.building?.name || 'Graha Nusa Tiga'}
-                        </div>
-                        <div style={{ fontWeight: 600, color: '#0f172a' }}>{log.area?.name || 'Area Kerja'}</div>
-                        <div style={{ fontSize: '0.75rem', color: '#64748b' }}>{log.area?.floor}</div>
-                      </td>
-                      <td>
-                        <StatusBadge status={log.status} />
-                      </td>
-                      <td style={{ maxWidth: 260, fontSize: '0.875rem' }}>{log.description}</td>
-                      <td style={{ maxWidth: 200, fontSize: '0.8125rem', color: '#475569' }}>{log.notes || '-'}</td>
-                      <td>
-                        {log.photo_url ? (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setPhotoModal({
-                                isOpen: true,
-                                src: log.photo_url,
-                                title: `Inspeksi ${log.area?.name} (${log.status})`,
-                              })
-                            }
-                            className="btn btn-secondary btn-sm"
-                          >
-                            <Eye size={13} />
-                            <span>Lihat Foto</span>
-                          </button>
-                        ) : (
-                          <span style={{ fontSize: '0.75rem', color: '#94a3b8' }}>-</span>
-                        )}
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
+      </div>
 
       {/* =================================================================== */}
       {/* MODAL TAMBAH PENGECEKAN AREA (STEP 1 SETUP -> STEP 2 TO-DO CHECKLIST) */}
