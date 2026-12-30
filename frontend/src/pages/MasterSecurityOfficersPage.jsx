@@ -13,8 +13,6 @@ import {
   Search,
   AlertCircle,
   X,
-  Phone,
-  BadgeCheck,
 } from 'lucide-react';
 
 const MasterSecurityOfficersPage = () => {
@@ -30,10 +28,7 @@ const MasterSecurityOfficersPage = () => {
   const [editingOfficer, setEditingOfficer] = useState(null);
   const [formData, setFormData] = useState({
     name: '',
-    badge_number: '',
     position: 'Anggota Security',
-    phone: '',
-    notes: '',
     active: true,
   });
   const [saving, setSaving] = useState(false);
@@ -75,10 +70,7 @@ const MasterSecurityOfficersPage = () => {
     setEditingOfficer(null);
     setFormData({
       name: '',
-      badge_number: '',
       position: 'Anggota Security',
-      phone: '',
-      notes: '',
       active: true,
     });
     setError('');
@@ -89,10 +81,7 @@ const MasterSecurityOfficersPage = () => {
     setEditingOfficer(officer);
     setFormData({
       name: officer.name || '',
-      badge_number: officer.badge_number || '',
       position: officer.position || 'Anggota Security',
-      phone: officer.phone || '',
-      notes: officer.notes || '',
       active: officer.active !== false,
     });
     setError('');
@@ -106,10 +95,7 @@ const MasterSecurityOfficersPage = () => {
     try {
       const payload = {
         name: formData.name.trim(),
-        badge_number: formData.badge_number.trim() || null,
         position: formData.position.trim() || null,
-        phone: formData.phone.trim() || null,
-        notes: formData.notes.trim() || null,
         active: Boolean(formData.active),
       };
       if (editingOfficer) {
@@ -255,7 +241,7 @@ const MasterSecurityOfficersPage = () => {
             type="text"
             className="form-input"
             style={{ paddingLeft: 38 }}
-            placeholder="Cari nama petugas, jabatan/regu, ID/NRP, atau no. HP..."
+            placeholder="Cari nama petugas atau jabatan/regu..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -419,8 +405,6 @@ const MasterSecurityOfficersPage = () => {
               <th style={{ width: 50 }}>No</th>
               <th>Nama Petugas Security</th>
               <th>Jabatan / Regu</th>
-              <th>No. Anggota / NRP</th>
-              <th>Kontak</th>
               <th>Riwayat Patroli</th>
               <th>Status Aktif</th>
               <th style={{ textAlign: 'right' }}>Aksi</th>
@@ -429,13 +413,13 @@ const MasterSecurityOfficersPage = () => {
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={isAdmin ? 9 : 8} style={{ textAlign: 'center', padding: 40, color: 'var(--text-muted)' }}>
+                <td colSpan={isAdmin ? 7 : 6} style={{ textAlign: 'center', padding: 40, color: 'var(--text-muted)' }}>
                   Memuat master petugas security...
                 </td>
               </tr>
             ) : officers.length === 0 ? (
               <tr>
-                <td colSpan={isAdmin ? 9 : 8} style={{ textAlign: 'center', padding: 40, color: 'var(--text-muted)' }}>
+                <td colSpan={isAdmin ? 7 : 6} style={{ textAlign: 'center', padding: 40, color: 'var(--text-muted)' }}>
                   Belum ada data petugas security yang terdaftar.
                 </td>
               </tr>
@@ -461,11 +445,6 @@ const MasterSecurityOfficersPage = () => {
                         <UserCheck size={14} style={{ color: '#047857' }} />
                         <span>{officer.name}</span>
                       </div>
-                      {officer.notes && (
-                        <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: 2 }}>
-                          {officer.notes}
-                        </div>
-                      )}
                     </td>
                     <td>
                       {officer.position ? (
@@ -485,22 +464,6 @@ const MasterSecurityOfficersPage = () => {
                       ) : (
                         <span style={{ color: '#94a3b8', fontSize: '0.8125rem' }}>-</span>
                       )}
-                    </td>
-                    <td style={{ fontSize: '0.8125rem', color: '#334155', fontFamily: officer.badge_number ? 'monospace' : undefined }}>
-                      {officer.badge_number ? (
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                          <BadgeCheck size={13} style={{ color: '#0284c7' }} />
-                          <span>{officer.badge_number}</span>
-                        </span>
-                      ) : '-'}
-                    </td>
-                    <td style={{ fontSize: '0.8125rem', color: '#475569' }}>
-                      {officer.phone ? (
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                          <Phone size={12} style={{ color: '#64748b' }} />
-                          <span>{officer.phone}</span>
-                        </span>
-                      ) : '-'}
                     </td>
                     <td>
                       <span style={{ fontSize: '0.8125rem', fontWeight: 600, color: '#334155' }}>
@@ -562,49 +525,14 @@ const MasterSecurityOfficersPage = () => {
                   />
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12 }}>
-                  <div className="form-group">
-                    <label className="form-label">Jabatan / Regu</label>
-                    <input
-                      type="text"
-                      className="form-input"
-                      placeholder="Contoh: Danru / Anggota Regu A"
-                      value={formData.position}
-                      onChange={(e) => setFormData((p) => ({ ...p, position: e.target.value }))}
-                    />
-                  </div>
-
-                  <div className="form-group">
-                    <label className="form-label">No. Anggota / NRP</label>
-                    <input
-                      type="text"
-                      className="form-input"
-                      placeholder="Contoh: SEC-001 (opsional)"
-                      value={formData.badge_number}
-                      onChange={(e) => setFormData((p) => ({ ...p, badge_number: e.target.value }))}
-                    />
-                  </div>
-                </div>
-
                 <div className="form-group">
-                  <label className="form-label">No. HP / WhatsApp</label>
+                  <label className="form-label">Jabatan / Regu</label>
                   <input
                     type="text"
                     className="form-input"
-                    placeholder="08xxxxxxxxxx (opsional)"
-                    value={formData.phone}
-                    onChange={(e) => setFormData((p) => ({ ...p, phone: e.target.value }))}
-                  />
-                </div>
-
-                <div className="form-group">
-                  <label className="form-label">Catatan / Pos Tugas</label>
-                  <textarea
-                    className="form-textarea"
-                    rows={2}
-                    placeholder="Keterangan tugas atau pos jaga (opsional)..."
-                    value={formData.notes}
-                    onChange={(e) => setFormData((p) => ({ ...p, notes: e.target.value }))}
+                    placeholder="Contoh: Danru / Anggota Regu A"
+                    value={formData.position}
+                    onChange={(e) => setFormData((p) => ({ ...p, position: e.target.value }))}
                   />
                 </div>
 
