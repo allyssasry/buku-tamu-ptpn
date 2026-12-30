@@ -8,6 +8,7 @@ import StatusBadge from '../components/StatusBadge';
 import CameraCapture from '../components/CameraCapture';
 import ConfirmationDialog from '../components/ConfirmationDialog';
 import ImageModal from '../components/ImageModal';
+import SearchableSelect from '../components/SearchableSelect';
 import {
   ShieldCheck,
   PlusCircle,
@@ -1777,23 +1778,19 @@ const SecurityBookPage = () => {
                     <label className="form-label">
                       Nama Petugas Jaga <span className="required">*</span>
                     </label>
-                    <div style={{ position: 'relative' }}>
-                      <User size={16} style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: '#94a3b8', pointerEvents: 'none' }} />
-                      <select
-                        className="form-select"
-                        style={{ paddingLeft: 38 }}
-                        value={officerName}
-                        onChange={(e) => setOfficerName(e.target.value)}
-                        required
-                      >
-                        <option value="">-- Pilih Nama Petugas Jaga --</option>
-                        {officers.map((of) => (
-                          <option key={of.id} value={of.name}>
-                            {of.name}{of.position ? ` — ${of.position}` : ''}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
+                    <SearchableSelect
+                      variant="box"
+                      leftIcon={<User size={16} color="#94a3b8" />}
+                      options={officers.map((of) => ({
+                        value: of.name,
+                        label: of.position ? `${of.name} — ${of.position}` : of.name,
+                      }))}
+                      value={officerName}
+                      onChange={(val) => setOfficerName(val)}
+                      placeholder="-- Pilih atau ketik Nama Petugas Jaga --"
+                      searchPlaceholder="Ketik nama petugas atau scroll daftar..."
+                      emptyText="Belum ada daftar petugas aktif di Master Security."
+                    />
                     {officers.length === 0 && (
                       <div style={{ fontSize: '0.75rem', color: '#b45309', marginTop: 4 }}>
                         Belum ada daftar petugas aktif di Master Security. Silakan tambahkan melalui akun Super Admin.

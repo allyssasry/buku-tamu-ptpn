@@ -1,8 +1,13 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { ChevronDown, X, Check, Search } from 'lucide-react';
 
+const normalizeOption = (opt) =>
+  typeof opt === 'string'
+    ? { value: opt, label: opt }
+    : { value: opt?.value ?? '', label: opt?.label ?? String(opt?.value ?? '') };
+
 /**
- * Searchable pill-style dropdown:
+ * Searchable dropdown:
  * - Users can scroll all options or type directly to float matching items to the top.
  * - Keeps non-matching items scrollable below a divider when typing.
  */
@@ -12,6 +17,9 @@ const SearchableSelect = ({
   onChange,
   placeholder = '-- Pilih --',
   searchPlaceholder = 'Ketik untuk mencari atau scroll...',
+  emptyText = 'Belum ada pilihan tersedia.',
+  leftIcon = null,
+  variant = 'pill',
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -31,21 +39,31 @@ const SearchableSelect = ({
     return () => document.removeEventListener('mousedown', handleOutsideClick);
   }, []);
 
+  const normalizedOptions = useMemo(
+    () => (options || []).map(normalizeOption),
+    [options]
+  );
+
+  const selectedOption = useMemo(
+    () => normalizedOptions.find((o) => o.value === value) || null,
+    [normalizedOptions, value]
+  );
+
   const { matchedOptions, otherOptions, orderedOptions } = useMemo(() => {
     const cleanQuery = query.trim().toLowerCase();
     if (!cleanQuery) {
       return {
-        matchedOptions: options,
+        matchedOptions: normalizedOptions,
         otherOptions: [],
-        orderedOptions: options,
+        orderedOptions: normalizedOptions,
       };
     }
 
     const scored = [];
     const rest = [];
 
-    options.forEach((opt) => {
-      const lower = opt.toLowerCase();
+    normalizedOptions.forEach((opt) => {
+      const lower = opt.label.toLowerCase();
       const idx = lower.indexOf(cleanQuery);
       if (idx === -1) {
         rest.push(opt);
@@ -65,7 +83,7 @@ const SearchableSelect = ({
       otherOptions: rest,
       orderedOptions: [...matched, ...rest],
     };
-  }, [options, query]);
+  }, [normalizedOptions, query]);
 
   useEffect(() => {
     setHighlightIndex(0);
@@ -75,7 +93,7 @@ const SearchableSelect = ({
   }, [query, isOpen]);
 
   const handleSelect = (option) => {
-    onChange(option);
+    onChange(option.value);
     setQuery('');
     setIsOpen(false);
   };
@@ -147,12 +165,15 @@ const SearchableSelect = ({
     );
   };
 
-  const displayInputValue = isOpen ? query : value;
+  const selectedDisplay = selectedOption?.label || value;
+  const displayInputValue = isOpen ? query : selectedDisplay;
   const activePlaceholder = isOpen
-    ? value
-      ? `Terpilih: ${value} (ketik untuk cari...)`
+    ? selectedDisplay
+      ? `Terpilih: ${selectedDisplay} (ketik untuk cari...)`
       : searchPlaceholder
     : placeholder;
+
+  const isBoxVariant = variant === 'box';
 
   return (
     <div ref={containerRef} style={{ position: 'relative', width: '100%' }}>
@@ -165,21 +186,31 @@ const SearchableSelect = ({
           display: 'flex',
           alignItems: 'center',
           width: '100%',
-          borderRadius: 9999,
-          background: isOpen ? '#ffffff' : '#f1f5f9',
-          border: isOpen ? '1.5px solid #047857' : '1.5px solid #e2e8f0',
+          borderRadius: isBoxVariant ? 10 : 9999,
+          background: isOpen ? '#ffffff' : isBoxVariant ? '#ffffff' : '#f1f5f9',
+          border: isOpen
+            ? '1.5px solid #047857'
+            : isBoxVariant
+            ? '1px solid #cbd5e1'
+            : '1.5px solid #e2e8f0',
           boxShadow: isOpen ? '0 0 0 3px rgba(4, 120, 87, 0.1)' : 'none',
-          padding: '0 12px 0 16px',
+          padding: isBoxVariant ? '0 10px 0 12px' : '0 12px 0 16px',
           transition: 'background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease',
           cursor: 'text',
         }}
       >
-        {isOpen && (
+        {isOpen ? (
           <Search
             size={15}
             color="#047857"
             style={{ flexShrink: 0, marginRight: 8 }}
           />
+        ) : (
+          leftIcon && (
+            <span style={{ display: 'inline-flex', alignItems: 'center', flexShrink: 0, marginRight: 8 }}>
+              {leftIcon}
+            </span>
+          )
         )}
 
         <input
@@ -283,7 +314,20 @@ const SearchableSelect = ({
             padding: 6,
           }}
         >
-          {query.trim() !== '' && matchedOptions.length === 0 && (
+          {normalizedOptions.length === 0 && (
+            <div
+              style={{
+                padding: '10px 12px',
+                fontSize: '0.8125rem',
+                color: '#64748b',
+                textAlign: 'center',
+              }}
+            >
+              {emptyText}
+            </div>
+          )}
+
+          {normalizedOptions.length > 0 && query.trim() !== '' && matchedOptions.length === 0 && (
             <div
               style={{
                 padding: '8px 12px',
@@ -299,11 +343,11 @@ const SearchableSelect = ({
           )}
 
           {matchedOptions.map((opt, idx) => {
-            const isSelected = value === opt;
+            const isSelected = value === opt.value;
             const isHighlighted = highlightIndex === idx;
             return (
               <button
-                key={opt}
+                key={opt.value}
                 type="button"
                 role="option"
                 aria-selected={isSelected}
@@ -330,7 +374,7 @@ const SearchableSelect = ({
                   color: isSelected ? '#047857' : '#0f172a',
                 }}
               >
-                <span>{renderHighlightedLabel(opt)}</span>
+                <span>{renderHighlightedLabel(opt.label)}</span>
                 {isSelected && <Check size={15} color="#047857" style={{ flexShrink: 0 }} />}
               </button>
             );
@@ -356,11 +400,11 @@ const SearchableSelect = ({
               )}
               {otherOptions.map((opt, i) => {
                 const flatIdx = matchedOptions.length + i;
-                const isSelected = value === opt;
+                const isSelected = value === opt.value;
                 const isHighlighted = highlightIndex === flatIdx;
                 return (
                   <button
-                    key={opt}
+                    key={opt.value}
                     type="button"
                     role="option"
                     aria-selected={isSelected}
@@ -387,7 +431,7 @@ const SearchableSelect = ({
                       color: isSelected ? '#047857' : '#64748b',
                     }}
                   >
-                    <span>{opt}</span>
+                    <span>{opt.label}</span>
                     {isSelected && <Check size={15} color="#047857" style={{ flexShrink: 0 }} />}
                   </button>
                 );
