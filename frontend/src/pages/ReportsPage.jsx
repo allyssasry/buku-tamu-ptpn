@@ -29,6 +29,55 @@ import {
   CartesianGrid
 } from 'recharts';
 
+const fetchImageAsJpegDataUrl = async (url) => {
+  if (!url) return null;
+  try {
+    const res = await api.get(url, { responseType: 'blob', timeout: 15000 });
+    const blob = res.data;
+    if (!blob || blob.size === 0) return null;
+
+    const objectUrl = URL.createObjectURL(blob);
+    try {
+      const dims = await new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => {
+          const maxDim = 480;
+          let w = img.naturalWidth || img.width || 320;
+          let h = img.naturalHeight || img.height || 240;
+          if (w > maxDim || h > maxDim) {
+            if (w > h) {
+              h = Math.round((h * maxDim) / w);
+              w = maxDim;
+            } else {
+              w = Math.round((w * maxDim) / h);
+              h = maxDim;
+            }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+          resolve({
+            dataUrl: canvas.toDataURL('image/jpeg', 0.82),
+            width: w,
+            height: h,
+          });
+        };
+        img.onerror = reject;
+        img.src = objectUrl;
+      });
+      return dims;
+    } finally {
+      URL.revokeObjectURL(objectUrl);
+    }
+  } catch {
+    return null;
+  }
+};
+
 const ReportsPage = () => {
   const [activeTab, setActiveTab] = useState('guests');
   const [period, setPeriod] = useState('date');
@@ -43,6 +92,7 @@ const ReportsPage = () => {
   const [guestReport, setGuestReport] = useState(null);
   const [securityReport, setSecurityReport] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [exportingPdf, setExportingPdf] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
   const [photoModal, setPhotoModal] = useState({ isOpen: false, src: '', title: '' });
@@ -186,7 +236,7 @@ const ReportsPage = () => {
       'Lantai': l.area?.floor || '-',
       'Status Kondisi': l.status,
       'Deskripsi': l.description,
-      'Catatan': l.notes || '-',
+      'Foto Dokumentasi': l.photo_url || '-',
     }));
 
     const ws = XLSX.utils.json_to_sheet(excelRows);
@@ -195,41 +245,82 @@ const ReportsPage = () => {
     XLSX.writeFile(wb, `Laporan_Security_Book_${getWibDateString()}.xlsx`);
   };
 
-  const exportSecurityPDF = () => {
-    if (!securityReport?.data) return;
-    const doc = new jsPDF('landscape');
-    doc.setFontSize(16);
-    doc.text("HOLDING MONITORING SYSTEM - REKAP SECURITY BOOK & PATROLI", 14, 15);
-    doc.setFontSize(10);
-    const periodLabel = period === 'date'
-      ? `Tanggal ${selectedDate || '-'}`
-      : period === 'custom'
-      ? `${startDate || '-'} s/d ${endDate || '-'}`
-      : period;
-    const officerLabel = officerFilter !== 'all' ? officerFilter : 'Semua Security';
-    doc.text(`Periode: ${periodLabel} | Petugas: ${officerLabel} | Dicetak: ${new Date().toLocaleString('id-ID')}`, 14, 22);
+  const exportSecurityPDF = async () => {
+    if (!securityReport?.data || exportingPdf) return;
+    setExportingPdf(true);
+    try {
+      const rows = securityReport.data;
+      const loadedPhotos = await Promise.all(
+        rows.map((l) => (l.photo_url ? fetchImageAsJpegDataUrl(l.photo_url) : Promise.resolve(null)))
+      );
 
-    const headers = [["No", "Waktu Inspeksi", "Petugas", "Area / Lantai", "Status", "Deskripsi Pengamatan", "Tindak Lanjut"]];
-    const data = securityReport.data.map((l, i) => [
-      i + 1,
-      new Date(l.checked_at).toLocaleString('id-ID'),
-      l.security?.name || '-',
-      `${l.area?.name} (${l.area?.floor})`,
-      l.status,
-      l.description,
-      l.notes || '-',
-    ]);
+      const doc = new jsPDF('landscape');
+      doc.setFontSize(16);
+      doc.text("HOLDING MONITORING SYSTEM - REKAP SECURITY BOOK & PATROLI", 14, 15);
+      doc.setFontSize(10);
+      const periodLabel = period === 'date'
+        ? `Tanggal ${selectedDate || '-'}`
+        : period === 'custom'
+        ? `${startDate || '-'} s/d ${endDate || '-'}`
+        : period;
+      const officerLabel = officerFilter !== 'all' ? officerFilter : 'Semua Security';
+      doc.text(`Periode: ${periodLabel} | Petugas: ${officerLabel} | Dicetak: ${new Date().toLocaleString('id-ID')}`, 14, 22);
 
-    autoTable(doc, {
-      startY: 28,
-      head: headers,
-      body: data,
-      theme: 'grid',
-      styles: { fontSize: 8 },
-      headStyles: { fillColor: [5, 150, 105] },
-    });
+      const headers = [["No", "Waktu Inspeksi", "Petugas", "Area / Lantai", "Status", "Deskripsi Pengamatan", "Foto"]];
+      const data = rows.map((l, i) => [
+        i + 1,
+        new Date(l.checked_at).toLocaleString('id-ID'),
+        l.security?.name || '-',
+        `${l.area?.name} (${l.area?.floor})`,
+        l.status,
+        l.description,
+        loadedPhotos[i] ? '' : '-',
+      ]);
 
-    doc.save(`Laporan_Security_Book_${getWibDateString()}.pdf`);
+      autoTable(doc, {
+        startY: 28,
+        head: headers,
+        body: data,
+        theme: 'grid',
+        styles: { fontSize: 8, valign: 'middle' },
+        headStyles: { fillColor: [5, 150, 105] },
+        columnStyles: {
+          0: { cellWidth: 10 },
+          1: { cellWidth: 32 },
+          2: { cellWidth: 26 },
+          3: { cellWidth: 44 },
+          4: { cellWidth: 24 },
+          5: { cellWidth: 95 },
+          6: { cellWidth: 38, halign: 'center' },
+        },
+        didParseCell: (cellData) => {
+          if (cellData.section === 'body' && cellData.column.index === 6) {
+            const img = loadedPhotos[cellData.row.index];
+            if (img) {
+              cellData.row.height = Math.max(cellData.row.height, 26);
+            }
+          }
+        },
+        didDrawCell: (cellData) => {
+          if (cellData.section === 'body' && cellData.column.index === 6) {
+            const img = loadedPhotos[cellData.row.index];
+            if (!img) return;
+            const maxW = cellData.cell.width - 6; // ~32mm
+            const maxH = cellData.cell.height - 4; // ~22mm
+            const ratio = Math.min(maxW / img.width, maxH / img.height);
+            const drawW = img.width * ratio;
+            const drawH = img.height * ratio;
+            const x = cellData.cell.x + (cellData.cell.width - drawW) / 2;
+            const y = cellData.cell.y + (cellData.cell.height - drawH) / 2;
+            doc.addImage(img.dataUrl, 'JPEG', x, y, drawW, drawH);
+          }
+        },
+      });
+
+      doc.save(`Laporan_Security_Book_${getWibDateString()}.pdf`);
+    } finally {
+      setExportingPdf(false);
+    }
   };
 
   return (
@@ -264,11 +355,12 @@ const ReportsPage = () => {
           </button>
           <button
             onClick={activeTab === 'guests' ? exportGuestsPDF : exportSecurityPDF}
+            disabled={exportingPdf}
             className="btn btn-secondary btn-sm"
-            style={{ color: '#dc2626', borderColor: '#fecaca', background: '#fef2f2' }}
+            style={{ color: '#dc2626', borderColor: '#fecaca', background: '#fef2f2', opacity: exportingPdf ? 0.7 : 1 }}
           >
             <FileText size={16} />
-            <span>Export PDF (.pdf)</span>
+            <span>{exportingPdf ? 'Menyiapkan PDF...' : 'Export PDF (.pdf)'}</span>
           </button>
         </div>
       </div>
