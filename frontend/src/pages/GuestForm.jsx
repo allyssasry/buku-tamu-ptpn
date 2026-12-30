@@ -368,7 +368,7 @@ const GuestForm = () => {
     { key: 'magang', label: 'Anak Magang', icon: GraduationCap, desc: 'Siswa / mahasiswa program magang & PKL' },
     { key: 'vendor', label: 'Vendor', icon: Wrench, desc: 'Teknisi, kontraktor, dan pekerjaan lapangan' },
   ];
-  const activeIndex = Math.max(0, categoryTabs.findIndex((t) => t.key === formData.category));
+  const activeCategoryLabel = categoryTabs.find((t) => t.key === formData.category)?.label || 'Tamu Umum';
 
   const handleChooseInitialCategory = (catKey) => {
     setError('');
@@ -609,7 +609,7 @@ const GuestForm = () => {
                 Buku Tamu Gedung Holding
               </h1>
               <p style={{ fontSize: '0.78rem', color: '#64748b', margin: '2px 0 0 0' }}>
-                Registrasi Tamu Umum, Anak Magang, dan Vendor / Kontraktor
+                Formulir Registrasi — <strong style={{ color: '#047857' }}>{activeCategoryLabel}</strong>
               </p>
             </div>
           </div>
@@ -638,75 +638,6 @@ const GuestForm = () => {
               <ArrowLeft size={13} />
               <span>Ganti Kategori</span>
             </button>
-
-            {/* Sliding Pill Switcher */}
-            <div
-              role="tablist"
-              aria-label="Kategori Kunjungan"
-              style={{
-                position: 'relative',
-                display: 'grid',
-                gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
-                background: '#e2e8f0',
-                borderRadius: 9999,
-                padding: 4,
-                width: 360,
-                maxWidth: '100%',
-                flexShrink: 0,
-                boxSizing: 'border-box',
-              }}
-            >
-              <div
-                aria-hidden="true"
-                style={{
-                  position: 'absolute',
-                  top: 4,
-                  bottom: 4,
-                  left: 4,
-                  width: 'calc((100% - 8px) / 3)',
-                  borderRadius: 9999,
-                  background: '#ffffff',
-                  boxShadow: '0 2px 6px rgba(15, 23, 42, 0.10)',
-                  transform: `translateX(${activeIndex * 100}%)`,
-                  transition: 'transform 0.26s cubic-bezier(0.22, 1, 0.36, 1)',
-                  pointerEvents: 'none',
-                }}
-              />
-              {categoryTabs.map((tab) => {
-                const IconComp = tab.icon;
-                const isActive = formData.category === tab.key;
-                return (
-                  <button
-                    key={tab.key}
-                    type="button"
-                    role="tab"
-                    aria-selected={isActive}
-                    onClick={() => handleChange('category', tab.key)}
-                    style={{
-                      position: 'relative',
-                      zIndex: 1,
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: 5,
-                      border: 'none',
-                      background: 'transparent',
-                      borderRadius: 9999,
-                      padding: '8px 10px',
-                      cursor: 'pointer',
-                      fontSize: '0.78rem',
-                      fontWeight: isActive ? 600 : 500,
-                      color: isActive ? '#047857' : '#475569',
-                      transition: 'color 0.2s ease',
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
-                    <IconComp size={14} style={{ flexShrink: 0 }} />
-                    <span>{tab.label}</span>
-                  </button>
-                );
-              })}
-            </div>
 
             {(import.meta.env.VITE_APP_MODE || 'all') !== 'guest' && (
               <button
