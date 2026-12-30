@@ -1192,9 +1192,9 @@ const SecurityDashboard = () => {
               </button>
             </div>
             <div className="modal-body">
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))', gap: 14, marginBottom: 18 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))', gap: 14, marginBottom: 14 }}>
                 <div>
-                  <div style={{ fontSize: '0.75rem', color: '#64748b' }}>Instansi / Perusahaan:</div>
+                  <div style={{ fontSize: '0.75rem', color: '#64748b' }}>Instansi / Kampus / Perusahaan:</div>
                   <div style={{ fontWeight: 600, color: '#0f172a' }}>{verifyingGuest.institution || '-'}</div>
                 </div>
                 <div>
@@ -1208,6 +1208,15 @@ const SecurityDashboard = () => {
                 <div>
                   <div style={{ fontSize: '0.75rem', color: '#64748b' }}>Jenis Identitas:</div>
                   <div style={{ fontWeight: 600, color: '#0f172a' }}>{verifyingGuest.identity_type || 'KTP'}</div>
+                </div>
+              </div>
+
+              <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 8, padding: '10px 12px', marginBottom: 16 }}>
+                <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b', marginBottom: 3 }}>
+                  Keperluan Kunjungan:
+                </div>
+                <div style={{ fontSize: '0.84rem', color: '#0f172a', lineHeight: 1.45, whiteSpace: 'pre-line' }}>
+                  {verifyingGuest.purpose || '-'}
                 </div>
               </div>
 

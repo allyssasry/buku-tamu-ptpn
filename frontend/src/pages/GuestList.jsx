@@ -1532,6 +1532,41 @@ const GuestList = () => {
             <p style={{ marginBottom: 14 }}>{actionConfirm.message}</p>
             {(actionConfirm.type === 'verify' || actionConfirm.type === 'checkin') && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                {/* Ringkasan Instansi / Kampus & Keperluan Kunjungan */}
+                {actionConfirm.guest && (
+                  <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 8, padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8 }}>
+                      <div>
+                        <div style={{ fontSize: '0.7rem', fontWeight: 600, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.02em' }}>
+                          Instansi / Kampus
+                        </div>
+                        <div style={{ fontSize: '0.84rem', fontWeight: 700, color: '#0f172a', marginTop: 2 }}>
+                          {actionConfirm.guest.institution || '-'}
+                        </div>
+                      </div>
+                      <div>
+                        <div style={{ fontSize: '0.7rem', fontWeight: 600, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.02em' }}>
+                          Divisi / Unit Tujuan
+                        </div>
+                        <div style={{ fontSize: '0.84rem', fontWeight: 600, color: '#047857', marginTop: 2 }}>
+                          {actionConfirm.guest.destination_division || '-'}
+                          {actionConfirm.guest.meeting_with && actionConfirm.guest.meeting_with !== '-'
+                            ? ` • ${actionConfirm.guest.meeting_with}`
+                            : ''}
+                        </div>
+                      </div>
+                    </div>
+                    <div style={{ borderTop: '1px solid #e2e8f0', paddingTop: 8 }}>
+                      <div style={{ fontSize: '0.7rem', fontWeight: 600, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.02em' }}>
+                        Keperluan Kunjungan
+                      </div>
+                      <div style={{ fontSize: '0.84rem', color: '#0f172a', marginTop: 2, lineHeight: 1.45, whiteSpace: 'pre-line' }}>
+                        {actionConfirm.guest.purpose || '-'}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
                 {/* Info Khusus Vendor: Surat Rekomendasi / Izin Kerja & Barang Bawaan Masuk */}
                 {actionConfirm.guest?.category === 'vendor' && (
                   <div style={{ background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 8, padding: 12 }}>
