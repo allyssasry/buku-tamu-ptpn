@@ -62,8 +62,8 @@ const formatPeriodLabel = (period, selectedDate, startDate, endDate) => {
 
 const formatCategoryLabel = (cat) => {
   if (cat === 'tamu') return 'Tamu Umum';
-  if (cat === 'magang') return 'Anak Magang / PKL';
-  if (cat === 'vendor') return 'Vendor / Kontraktor';
+  if (cat === 'magang') return 'Anak Magang';
+  if (cat === 'vendor') return 'Vendor';
   return 'Semua Kategori';
 };
 
@@ -196,7 +196,7 @@ const ReportsPage = () => {
     const excelRows = guestReport.data.map((g) => ({
       'ID Registrasi': g.id,
       'Waktu Pengisian': new Date(g.submitted_at).toLocaleString('id-ID'),
-      'Kategori': g.category === 'magang' ? 'Anak Magang / PKL' : (g.category === 'vendor' ? 'Vendor / Kontraktor' : 'Tamu Umum'),
+      'Kategori': g.category === 'magang' ? 'Anak Magang' : (g.category === 'vendor' ? 'Vendor' : 'Tamu Umum'),
       'Nama Pengunjung': g.name,
       'Instansi / Kampus': g.institution,
       'No. Kartu Akses': g.card_number || '-',
@@ -255,7 +255,7 @@ const ReportsPage = () => {
         i + 1,
         formatWibDateTime(g.submitted_at),
         checkoutSource ? formatWibDateTime(checkoutSource) : '-',
-        g.category === 'magang' ? 'Magang' : (g.category === 'vendor' ? 'Vendor' : 'Tamu'),
+        g.category === 'magang' ? 'Anak Magang' : (g.category === 'vendor' ? 'Vendor' : 'Tamu Umum'),
         g.name,
         g.institution,
         g.card_number || '-',
@@ -504,8 +504,8 @@ const ReportsPage = () => {
                 options={[
                   { value: 'all', label: 'Semua Kategori' },
                   { value: 'tamu', label: 'Tamu Umum' },
-                  { value: 'magang', label: 'Anak Magang / PKL' },
-                  { value: 'vendor', label: 'Vendor / Kontraktor' },
+                  { value: 'magang', label: 'Anak Magang' },
+                  { value: 'vendor', label: 'Vendor' },
                 ]}
               />
             </div>
@@ -709,7 +709,7 @@ const ReportsPage = () => {
                             border: '1px solid #d8b4fe'
                           }}>
                             <GraduationCap size={12} />
-                            <span>Magang</span>
+                            <span>Anak Magang</span>
                           </span>
                         ) : g.category === 'vendor' ? (
                           <span style={{
@@ -739,7 +739,7 @@ const ReportsPage = () => {
                             color: '#047857',
                             border: '1px solid #a7f3d0'
                           }}>
-                            <span>Tamu</span>
+                            <span>Tamu Umum</span>
                           </span>
                         )}
                       </td>
